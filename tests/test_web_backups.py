@@ -2,7 +2,6 @@
 
 import json
 import os
-from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -83,8 +82,8 @@ def test_list_backup_files_prefers_metadata_timestamp(backup_dir):
 
     assert [b.filename for b in backups] == ["newer.json", "older.json"]
     assert backups[1].created_at == "2024-01-01T00:00:00Z"
-    expected_mtime = datetime.fromtimestamp(second_time).isoformat() + "Z"
-    assert backups[0].created_at == expected_mtime
+    # Epoch seconds are absolute. A Z suffix must be UTC on every host.
+    assert backups[0].created_at == "1970-01-01T00:33:20Z"
 
 
 def test_restore_backup_writes_to_storage(backup_dir):

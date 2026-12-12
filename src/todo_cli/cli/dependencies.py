@@ -1,457 +1,149 @@
-"""Task dependency management CLI commands."""
+"""Task dependency management, including links between projects."""
 
-import sys
-from typing import List, Set
+from graphlib import CycleError, TopologicalSorter
+
 import click
-from rich.table import Table
-from rich.panel import Panel
-from rich.text import Text
 
+from ..application.task_set import TaskSet
 from ..config import get_config
+from ..core.errors import ValidationError
 from ..storage import Storage
-from ..domain import Todo, TodoStatus, Priority
-from ..theme import get_themed_console
 
 
-def get_storage() -> Storage:
-    """Get initialized storage instance."""
-    config = get_config()
-    return Storage(config)
-
-
-def get_console():
-    """Get themed console."""
-    return get_themed_console()
-
-
-def find_todo_by_id(todo_id: int, project: str = None) -> tuple[Todo, str, List[Todo]] | None:
-    """Find a todo by ID across projects. Returns (todo, project_name, all_project_todos) or None."""
-    storage = get_storage()
-    config = get_config()
-    
-    if project:
-        projects = [project]
-    else:
-        projects = storage.list_projects()
-        if not projects:
-            projects = [config.default_project]
-    
-    for proj_name in projects:
-        proj, todos = storage.load_project(proj_name)
-        for todo in todos:
-            if todo.id == todo_id:
-                return todo, proj_name, todos
-    
-    return None
-
-
-def validate_dependencies(todo: Todo, all_todos: List[Todo]) -> tuple[bool, List[str]]:
-    """Validate a todo's dependencies. Returns (is_valid, error_messages)."""
-    errors = []
-    
-    # Check if dependencies exist
-    todo_ids = {t.id for t in all_todos}
-    for dep_id in todo.depends_on:
-        if dep_id not in todo_ids:
-            errors.append(f"Dependency todo ID {dep_id} does not exist")
-    
-    # Check for circular dependencies
-    def has_circular_dependency(current_id: int, target_id: int, visited: Set[int]) -> bool:
-        if current_id in visited:
-            return True
-        if current_id == target_id:
-            return True
-        
-        visited.add(current_id)
-        current_todo = next((t for t in all_todos if t.id == current_id), None)
-        if not current_todo:
-            return False
-        
-        for dep_id in current_todo.depends_on:
-            if has_circular_dependency(dep_id, target_id, visited.copy()):
-                return True
-        
-        return False
-    
-    for dep_id in todo.depends_on:
-        if has_circular_dependency(dep_id, todo.id, set()):
-            errors.append(f"Circular dependency detected with todo ID {dep_id}")
-    
-    return len(errors) == 0, errors
-
-
-def is_blocked(todo: Todo, all_todos: List[Todo]) -> bool:
-    """Check if a todo is blocked by incomplete dependencies."""
-    if not todo.depends_on:
-        return False
-    
-    for dep_id in todo.depends_on:
-        dep_todo = next((t for t in all_todos if t.id == dep_id), None)
-        if dep_todo and not dep_todo.completed:
-            return True
-    
-    return False
+def _check_cycles(tasks: TaskSet, roots: list[int]) -> None:
+    pending, graph = roots.copy(), {}
+    while pending:
+        task_id = pending.pop()
+        if task_id in graph:
+            continue
+        task = tasks.require(task_id)
+        graph[task_id] = task.depends_on
+        pending.extend(task.depends_on)
+    try:
+        TopologicalSorter(graph).prepare()
+    except CycleError as exc:
+        chain = " -> ".join(map(str, exc.args[1]))
+        raise ValidationError(f"Circular dependency: {chain}") from exc
 
 
 @click.group(name="dep")
 def dependencies():
-    """Manage task dependencies."""
-    pass
+    """Link tasks, inspect prerequisites and check for cycles."""
+
+
+def _change_link(todo_id: int, depends_on_id: int, project: str | None, add: bool):
+    storage = Storage(get_config())
+    with storage.transaction():
+        tasks = TaskSet(storage)
+        task = tasks.require(todo_id, project)
+        other = tasks.require(depends_on_id) if add else tasks.find(depends_on_id)
+        tasks.editing(task)
+        if other:
+            tasks.editing(other)
+        if add and other is not None:
+            if depends_on_id not in task.depends_on:
+                task.depends_on.append(depends_on_id)
+            if todo_id not in other.blocks:
+                other.blocks.append(todo_id)
+            _check_cycles(tasks, [todo_id])
+        else:
+            task.depends_on = [i for i in task.depends_on if i != depends_on_id]
+            if other:
+                other.blocks = [i for i in other.blocks if i != todo_id]
+        tasks.save()
+    action = "depends on" if add else "no longer depends on"
+    click.echo(f"Task {todo_id} {action} {depends_on_id}.")
 
 
 @dependencies.command(name="add")
-@click.argument("todo_id", type=int)
-@click.argument("depends_on_id", type=int)
-@click.option("--project", "-p", help="Project name (searches all if not specified)")
-def add_dependency(todo_id: int, depends_on_id: int, project: str):
-    """Add a dependency relationship. TODO_ID depends on DEPENDS_ON_ID."""
-    
-    if todo_id == depends_on_id:
-        get_console().print("[red]❌ A todo cannot depend on itself[/red]")
-        sys.exit(1)
-    
-    # Find the main todo
-    result = find_todo_by_id(todo_id, project)
-    if not result:
-        get_console().print(f"[red]❌ Todo with ID {todo_id} not found[/red]")
-        sys.exit(1)
-    
-    todo, proj_name, todos = result
-    
-    # Check if dependency todo exists
-    dep_result = find_todo_by_id(depends_on_id)
-    if not dep_result:
-        get_console().print(f"[red]❌ Dependency todo with ID {depends_on_id} not found[/red]")
-        sys.exit(1)
-    
-    dep_todo, dep_proj_name, dep_todos = dep_result
-    
-    # Check if dependency already exists
-    if depends_on_id in todo.depends_on:
-        get_console().print(f"[yellow]⚠️  Todo {todo_id} already depends on {depends_on_id}[/yellow]")
-        return
-    
-    # Add dependency
-    todo.depends_on.append(depends_on_id)
-    
-    # Add reverse relationship (blocks)
-    if todo_id not in dep_todo.blocks:
-        dep_todo.blocks.append(todo_id)
-    
-    # Validate dependencies
-    all_todos = []
-    storage = get_storage()
-    config = get_config()
-    
-    for proj in storage.list_projects() or [config.default_project]:
-        _, project_todos = storage.load_project(proj)
-        all_todos.extend(project_todos)
-    
-    is_valid, errors = validate_dependencies(todo, all_todos)
-    if not is_valid:
-        # Rollback changes
-        todo.depends_on.remove(depends_on_id)
-        if todo_id in dep_todo.blocks:
-            dep_todo.blocks.remove(todo_id)
-        
-        get_console().print("[red]❌ Cannot add dependency:[/red]")
-        for error in errors:
-            get_console().print(f"  [red]• {error}[/red]")
-        sys.exit(1)
-    
-    # Save both projects
-    storage = get_storage()
-    
-    # Save main todo's project
-    main_proj, _ = storage.load_project(proj_name)
-    if not storage.save_project(main_proj, todos):
-        get_console().print("[red]❌ Failed to save main todo's project[/red]")
-        sys.exit(1)
-    
-    # Save dependency todo's project if different
-    if dep_proj_name != proj_name:
-        dep_proj, _ = storage.load_project(dep_proj_name)
-        if not storage.save_project(dep_proj, dep_todos):
-            get_console().print("[red]❌ Failed to save dependency todo's project[/red]")
-            sys.exit(1)
-    
-    get_console().print(
-        f"[green]✅ Added dependency: Todo {todo_id} '{todo.text}' now depends on {depends_on_id} '{dep_todo.text}'[/green]"
-    )
+@click.argument("todo_id", type=click.IntRange(min=1))
+@click.argument("depends_on_id", type=click.IntRange(min=1))
+@click.option("--project", "-p", help="Project of the first task")
+def add_dependency(todo_id, depends_on_id, project):
+    """Make TODO_ID depend on DEPENDS_ON_ID."""
+    _change_link(todo_id, depends_on_id, project, True)
 
 
 @dependencies.command(name="remove")
-@click.argument("todo_id", type=int)
-@click.argument("depends_on_id", type=int)
-@click.option("--project", "-p", help="Project name (searches all if not specified)")
-def remove_dependency(todo_id: int, depends_on_id: int, project: str):
-    """Remove a dependency relationship."""
-    
-    # Find the main todo
-    result = find_todo_by_id(todo_id, project)
-    if not result:
-        get_console().print(f"[red]❌ Todo with ID {todo_id} not found[/red]")
-        sys.exit(1)
-    
-    todo, proj_name, todos = result
-    
-    # Check if dependency exists
-    if depends_on_id not in todo.depends_on:
-        get_console().print(f"[yellow]⚠️  Todo {todo_id} does not depend on {depends_on_id}[/yellow]")
-        return
-    
-    # Find the dependency todo to update its blocks
-    dep_result = find_todo_by_id(depends_on_id)
-    if dep_result:
-        dep_todo, dep_proj_name, dep_todos = dep_result
-        if todo_id in dep_todo.blocks:
-            dep_todo.blocks.remove(todo_id)
-        
-        # Save dependency todo's project if different
-        if dep_proj_name != proj_name:
-            storage = get_storage()
-            dep_proj, _ = storage.load_project(dep_proj_name)
-            storage.save_project(dep_proj, dep_todos)
-    
-    # Remove dependency
-    todo.depends_on.remove(depends_on_id)
-    
-    # Save main todo's project
-    storage = get_storage()
-    main_proj, _ = storage.load_project(proj_name)
-    if storage.save_project(main_proj, todos):
-        get_console().print(f"[green]✅ Removed dependency: Todo {todo_id} no longer depends on {depends_on_id}[/green]")
-    else:
-        get_console().print("[red]❌ Failed to save changes[/red]")
-        sys.exit(1)
+@click.argument("todo_id", type=click.IntRange(min=1))
+@click.argument("depends_on_id", type=click.IntRange(min=1))
+@click.option("--project", "-p", help="Project of the first task")
+def remove_dependency(todo_id, depends_on_id, project):
+    """Remove a prerequisite and its reverse link."""
+    _change_link(todo_id, depends_on_id, project, False)
 
 
 @dependencies.command(name="list")
 @click.option("--project", "-p", help="Filter by project")
-@click.option("--todo-id", "-t", type=int, help="Show dependencies for specific todo")
-@click.option("--blocked-only", is_flag=True, help="Show only blocked todos")
-def list_dependencies(project: str, todo_id: int, blocked_only: bool):
-    """List task dependencies."""
-    storage = get_storage()
-    config = get_config()
-    
-    # Get all todos
-    all_todos = []
-    
-    if project:
-        projects = [project]
-    else:
-        projects = storage.list_projects()
-        if not projects:
-            projects = [config.default_project]
-    
-    for proj_name in projects:
-        proj, todos = storage.load_project(proj_name)
-        if todos:
-            all_todos.extend([(todo, proj_name) for todo in todos])
-    
-    if not all_todos:
-        get_console().print("[yellow]No todos found.[/yellow]")
-        return
-    
-    # Filter by specific todo if requested
-    if todo_id:
-        all_todos = [(todo, proj) for todo, proj in all_todos if todo.id == todo_id]
-        if not all_todos:
-            get_console().print(f"[red]❌ Todo with ID {todo_id} not found[/red]")
-            sys.exit(1)
-    
-    # Filter todos with dependencies or blocks
-    todos_with_deps = []
-    for todo, proj_name in all_todos:
-        if todo.depends_on or todo.blocks:
-            if blocked_only and not is_blocked(todo, [t for t, _ in all_todos]):
-                continue
-            todos_with_deps.append((todo, proj_name))
-    
-    if not todos_with_deps:
-        if blocked_only:
-            get_console().print("[green]✅ No blocked todos found.[/green]")
-        else:
-            get_console().print("[muted]No todos have dependencies.[/muted]")
-        return
-    
-    # Create dependency table
-    table = Table(title="📋 Task Dependencies", show_header=True, header_style="bold blue")
-    table.add_column("ID", style="cyan", min_width=4)
-    table.add_column("Task", style="white", min_width=25)
-    table.add_column("Status", min_width=8)
-    table.add_column("Depends On", style="yellow", min_width=12)
-    table.add_column("Blocks", style="red", min_width=12)
-    table.add_column("Blocked", style="magenta", min_width=8)
-    table.add_column("Project", style="blue", min_width=8)
-    
-    flat_todos = [t for t, _ in all_todos]
-    
-    for todo, proj_name in todos_with_deps:
-        # Status with emoji
-        status_emoji = {
-            TodoStatus.PENDING: "⏳",
-            TodoStatus.IN_PROGRESS: "🔄",
-            TodoStatus.COMPLETED: "✅",
-            TodoStatus.CANCELLED: "❌",
-            TodoStatus.BLOCKED: "🚫"
-        }.get(todo.status, "❓")
-        
-        # Dependencies
-        deps_str = ", ".join(str(dep_id) for dep_id in todo.depends_on) if todo.depends_on else "-"
-        
-        # What this blocks
-        blocks_str = ", ".join(str(block_id) for block_id in todo.blocks) if todo.blocks else "-"
-        
-        # Is blocked?
-        blocked = "🚫 YES" if is_blocked(todo, flat_todos) else "✅ No"
-        
-        # Truncate long text
-        text = todo.text[:30] + "..." if len(todo.text) > 30 else todo.text
-        
-        table.add_row(
-            str(todo.id),
-            text,
-            f"{status_emoji} {todo.status.value.title()}",
-            deps_str,
-            blocks_str,
-            blocked,
-            proj_name
-        )
-    
-    get_console().print(table)
+@click.option("--todo-id", "-t", type=click.IntRange(min=1), help="Show a specific task")
+@click.option("--blocked-only", is_flag=True, help="Show only tasks with unmet prerequisites")
+def list_dependencies(project, todo_id, blocked_only):
+    """List links, including prerequisites in other projects."""
+    tasks = TaskSet(Storage(get_config()))
+    shown = 0
+    for task in [tasks.require(todo_id, project)] if todo_id else tasks.tasks:
+        if project and task.project != project:
+            continue
+        needs = [tasks.find(i) for i in task.depends_on]
+        blocked = any(not r or not r.completed for r in needs)
+        if (blocked_only and not blocked) or not (task.depends_on or task.blocks or todo_id):
+            continue
+        click.echo(f"{task.id}  {task.text}  #{task.project}  {'waiting' if blocked else 'ready'}")
+        for other_id, other in zip(task.depends_on, needs):
+            label = "missing" if not other else ("done" if other.completed else "open")
+            click.echo(f"  needs   {other_id}  {other.text if other else ''}  [{label}]")
+        for other_id in task.blocks:
+            other = tasks.find(other_id)
+            click.echo(f"  blocks  {other_id}  {other.text if other else '[missing]'}")
+        shown += 1
+    if not shown:
+        click.echo("No matching dependencies.")
 
 
 @dependencies.command(name="check")
-@click.option("--project", "-p", help="Check specific project only")
-def check_dependencies(project: str):
-    """Check for dependency issues across all todos."""
-    storage = get_storage()
-    config = get_config()
-    
-    # Get all todos
-    all_todos = []
-    
-    if project:
-        projects = [project]
-    else:
-        projects = storage.list_projects()
-        if not projects:
-            projects = [config.default_project]
-    
-    for proj_name in projects:
-        proj, todos = storage.load_project(proj_name)
-        if todos:
-            all_todos.extend(todos)
-    
-    if not all_todos:
-        get_console().print("[yellow]No todos found.[/yellow]")
-        return
-    
-    # Check for issues
-    issues = []
-    todo_ids = {todo.id for todo in all_todos}
-    
-    for todo in all_todos:
-        # Check for non-existent dependencies
-        for dep_id in todo.depends_on:
-            if dep_id not in todo_ids:
-                issues.append(f"Todo {todo.id} '{todo.text}' depends on non-existent todo {dep_id}")
-        
-        # Check for inconsistent reverse relationships
-        for dep_id in todo.depends_on:
-            dep_todo = next((t for t in all_todos if t.id == dep_id), None)
-            if dep_todo and todo.id not in dep_todo.blocks:
-                issues.append(f"Inconsistent relationship: Todo {todo.id} depends on {dep_id}, but {dep_id} doesn't list {todo.id} in its blocks")
-        
-        # Validate dependencies
-        is_valid, errors = validate_dependencies(todo, all_todos)
-        if not is_valid:
-            for error in errors:
-                issues.append(f"Todo {todo.id} '{todo.text}': {error}")
-    
-    # Display results
-    if not issues:
-        get_console().print("[green]✅ All dependencies are valid![/green]")
-    else:
-        get_console().print(f"[red]❌ Found {len(issues)} dependency issues:[/red]")
-        for i, issue in enumerate(issues, 1):
-            get_console().print(f"  {i}. [red]{issue}[/red]")
+@click.option("--project", "-p", help="Check dependencies originating in this project")
+def check_dependencies(project):
+    """Check for missing tasks, cycles and inconsistent reverse links."""
+    tasks = TaskSet(Storage(get_config()))
+    selected = [t for t in tasks.tasks if not project or t.project == project]
+    _check_cycles(tasks, [t.id for t in selected])
+    for task in selected:
+        for dep_id in task.depends_on:
+            if task.id not in tasks.require(dep_id).blocks:
+                raise ValidationError(f"Missing reverse link. Repair with todo dep add {task.id} {dep_id}.")
+        for other_id in task.blocks:
+            if task.id not in tasks.require(other_id).depends_on:
+                raise ValidationError(f"Stale reverse link. Repair with todo dep remove {other_id} {task.id}.")
+    click.echo(f"Checked {len(selected)} tasks. No dependency issues.")
 
 
 @dependencies.command(name="unblock")
-@click.argument("todo_id", type=int)
-@click.option("--project", "-p", help="Project name (searches all if not specified)")
-@click.option("--force", is_flag=True, help="Force unblock by completing dependencies")
-def unblock_todo(todo_id: int, project: str, force: bool):
-    """Show what's blocking a todo or forcefully unblock it."""
-    
-    result = find_todo_by_id(todo_id, project)
-    if not result:
-        get_console().print(f"[red]❌ Todo with ID {todo_id} not found[/red]")
-        sys.exit(1)
-    
-    todo, proj_name, todos = result
-    
-    if not todo.depends_on:
-        get_console().print(f"[green]✅ Todo {todo_id} has no dependencies[/green]")
-        return
-    
-    storage = get_storage()
-    config = get_config()
-    
-    # Get all todos for checking
-    all_todos = []
-    for proj in storage.list_projects() or [config.default_project]:
-        _, project_todos = storage.load_project(proj)
-        all_todos.extend(project_todos)
-    
-    blocking_deps = []
-    for dep_id in todo.depends_on:
-        dep_todo = next((t for t in all_todos if t.id == dep_id), None)
-        if dep_todo and not dep_todo.completed:
-            blocking_deps.append(dep_todo)
-    
-    if not blocking_deps:
-        get_console().print(f"[green]✅ Todo {todo_id} is not blocked (all dependencies completed)[/green]")
-        return
-    
-    # Show blocking dependencies
-    get_console().print(f"[yellow]⚠️  Todo {todo_id} '{todo.text}' is blocked by {len(blocking_deps)} incomplete dependencies:[/yellow]")
-    
-    for dep in blocking_deps:
-        status_emoji = {
-            TodoStatus.PENDING: "⏳",
-            TodoStatus.IN_PROGRESS: "🔄",
-            TodoStatus.BLOCKED: "🚫"
-        }.get(dep.status, "❓")
-        
-        get_console().print(f"  • {dep.id}: {status_emoji} '{dep.text}' ({dep.status.value})")
-    
-    if force:
-        get_console().print("\n[bold red]⚠️  Force completing blocking dependencies...[/bold red]")
-        
-        # Mark all blocking dependencies as completed
-        changes_made = []
-        for dep in blocking_deps:
-            dep.complete()
-            changes_made.append((dep, dep.project))
-        
-        # Save all affected projects
-        projects_to_save = set()
-        for dep, dep_proj in changes_made:
-            projects_to_save.add(dep_proj)
-        
-        for proj_name in projects_to_save:
-            proj, project_todos = storage.load_project(proj_name)
-            storage.save_project(proj, project_todos)
-        
-        get_console().print(f"[green]✅ Force completed {len(blocking_deps)} dependencies. Todo {todo_id} is now unblocked.[/green]")
-    else:
-        get_console().print("\n[muted]Use --force to automatically complete blocking dependencies[/muted]")
+@click.argument("todo_id", type=click.IntRange(min=1))
+@click.option("--project", "-p", help="Project of the blocked task")
+@click.option("--force", is_flag=True, help="Complete all listed direct prerequisites")
+def unblock_todo(todo_id, project, force):
+    """Inspect unfinished prerequisites. Only --force changes tasks."""
+    storage = Storage(get_config())
+    with storage.transaction():
+        tasks = TaskSet(storage)
+        todo = tasks.require(todo_id, project)
+        _check_cycles(tasks, [todo.id])
+        dependencies = [tasks.require(i) for i in todo.depends_on]
+        pending = [task for task in dependencies if not task.completed]
+        if not pending:
+            click.echo(f"Task {todo_id} has no unfinished prerequisites.")
+            return
+        for task in pending:
+            click.echo(f"  {task.id}  {task.text}  #{task.project}")
+        if not force:
+            click.echo("Use --force to complete these tasks.")
+            return
+        for task in pending:
+            tasks.editing(task)
+            task.complete()
+        tasks.save()
+    click.echo(f"Completed {len(pending)} prerequisites.")
 
 
 def get_dependencies_commands():
-    """Get the dependencies command group."""
     return dependencies

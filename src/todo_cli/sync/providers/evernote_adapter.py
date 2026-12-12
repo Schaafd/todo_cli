@@ -246,7 +246,7 @@ class EvernoteAdapter(SyncAdapter):
             raise AuthenticationError("No Evernote token provided")
 
         try:
-            async with EvernoteAPI(self.evernote_token) as api:
+            async with EvernoteAPI(self._required_credential(self.evernote_token)) as api:
                 user_info = await api.get_user()
                 if user_info and user_info.get("username"):
                     self.logger.info(
@@ -277,7 +277,7 @@ class EvernoteAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with EvernoteAPI(self.evernote_token) as api:
+            async with EvernoteAPI(self._required_credential(self.evernote_token)) as api:
                 filter_params = None
                 if since:
                     filter_params = {"updatedAfter": since.isoformat()}
@@ -312,7 +312,7 @@ class EvernoteAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with EvernoteAPI(self.evernote_token) as api:
+            async with EvernoteAPI(self._required_credential(self.evernote_token)) as api:
                 payload = self.map_todo_to_external(todo)
                 notebook = self.notebook_guid or payload.pop("notebookGuid", "default")
                 created = await api.create_note(notebook, payload)
@@ -331,7 +331,7 @@ class EvernoteAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with EvernoteAPI(self.evernote_token) as api:
+            async with EvernoteAPI(self._required_credential(self.evernote_token)) as api:
                 payload = self.map_todo_to_external(todo)
                 await api.update_note(external_id, payload)
                 self.log_sync_operation("update", f"Updated note {external_id}: {todo.text}")
@@ -348,7 +348,7 @@ class EvernoteAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with EvernoteAPI(self.evernote_token) as api:
+            async with EvernoteAPI(self._required_credential(self.evernote_token)) as api:
                 await api.delete_note(external_id)
                 self.log_sync_operation("delete", f"Deleted note {external_id}")
                 return True
@@ -364,7 +364,7 @@ class EvernoteAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with EvernoteAPI(self.evernote_token) as api:
+            async with EvernoteAPI(self._required_credential(self.evernote_token)) as api:
                 notebooks = await api.get_notebooks()
                 project_map: Dict[str, str] = {}
                 for nb in notebooks:

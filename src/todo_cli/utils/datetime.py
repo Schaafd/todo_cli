@@ -5,7 +5,7 @@ operations in the Todo CLI are timezone-aware and use UTC consistently.
 """
 
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Optional, overload
 
 
 def now_utc() -> datetime:
@@ -17,6 +17,14 @@ def now_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
+@overload
+def ensure_aware(dt: datetime) -> datetime: ...
+
+
+@overload
+def ensure_aware(dt: None) -> None: ...
+
+
 def ensure_aware(dt: Optional[datetime]) -> Optional[datetime]:
     """Ensure datetime is timezone-aware, assuming UTC if naive.
     
@@ -24,7 +32,7 @@ def ensure_aware(dt: Optional[datetime]) -> Optional[datetime]:
         dt: Datetime to check/convert, or None
         
     Returns:
-        Timezone-aware datetime in UTC, or None if input was None
+        An aware datetime preserving its original offset, or None for empty input
     """
     if dt is None:
         return None

@@ -6,7 +6,7 @@ Rich console integration with caching for performance.
 """
 
 import re
-from typing import Dict, Optional, Any, Tuple, List
+from typing import Dict, Optional, Any, Tuple, List, Literal
 from pathlib import Path
 from functools import lru_cache
 import logging
@@ -56,7 +56,7 @@ class ThemeEngine:
         self._console_cache: Dict[str, Console] = {}
         
         # Track current theme for cache invalidation
-        self._current_theme = None
+        self._current_theme: str | None = None
         
         logger.debug(f"ThemeEngine initialized with capability: {self.terminal_capability}")
     
@@ -621,9 +621,9 @@ class ThemeEngine:
         # Build adapted style
         return build_rich_style(components, self.terminal_capability)
     
-    def _get_color_system(self) -> Optional[str]:
+    def _get_color_system(self) -> Literal["truecolor", "256", "standard"] | None:
         """Get the color system string for Rich Console."""
-        mapping = {
+        mapping: dict[TerminalCapability, Literal["truecolor", "256", "standard"] | None] = {
             TerminalCapability.TRUECOLOR: "truecolor",
             TerminalCapability.COLOR_256: "256",
             TerminalCapability.COLOR_16: "standard",

@@ -1,0 +1,9 @@
+include LICENSE README.md INSTALLATION.md CHANGELOG.md WARP.md
+include install.sh completion_setup.sh uv.lock .python-version
+include docs/commands.md docs/analytics_guide.md docs/TERMINAL_REVIEW.md
+include docs/performance_baseline.md docs/BIDIRECTIONAL_SYNC.md docs/CALENDAR_SYNC.md
+include docs/MULTI_APP_SYNC_OVERVIEW.md docs/APPLE_REMINDERS_SYNC.md
+include docs/troubleshooting-sync.md docs/PWA_SETUP.md docs/PROJECT_STATUS.md
+include docs/images/compact.png docs/images/dashboard.png docs/images/editor.png docs/images/splash.png
+include scripts/check_install.py scripts/check_terminal.py scripts/check_wheel.py scripts/benchmark_cli_startup.py
+recursive-include tests *.py

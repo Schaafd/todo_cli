@@ -6,9 +6,10 @@ synchronization across multiple external applications and services.
 
 import asyncio
 import logging
+from copy import deepcopy
 from datetime import datetime, timezone
 from inspect import isawaitable
-from typing import Dict, List, Optional, Set, Tuple, Any
+from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple, Any
 from dataclasses import dataclass, field
 
 from .app_sync_models import (
@@ -26,6 +27,10 @@ from .app_sync_models import (
 from .app_sync_adapter import AppSyncAdapter, AppSyncError
 from ..domain import Todo
 from ..storage import Storage
+
+if TYPE_CHECKING:
+    from ..credential_manager import CredentialManager
+    from .sync_mapping_store import SyncMappingStore
 
 
 logger = logging.getLogger(__name__)
@@ -98,9 +103,9 @@ class AppSyncManager:
         self.logger = logging.getLogger(__name__)
         
         # Will be initialized when first needed
-        self._mapping_store = None
-        self._mapping_store_wrapper = None
-        self._credential_manager = None
+        self._mapping_store: Optional["SyncMappingStore"] = None
+        self._mapping_store_wrapper: Optional[_AsyncMappingStoreProxy] = None
+        self._credential_manager: Optional["CredentialManager"] = None
     
     @property
     def mapping_store(self):
@@ -223,7 +228,9 @@ class AppSyncManager:
             result = results[i]
             operation = operations[provider]
             
-            if isinstance(result, Exception):
+            if isinstance(result, BaseException):
+                if not isinstance(result, Exception):
+                    raise result
                 # Handle exception
                 sync_result = SyncResult(
                     status=SyncStatus.ERROR,
@@ -328,15 +335,25 @@ class AppSyncManager:
                 await self._pull_remote_changes(adapter, remote_items, mapping_dict, result)
             
             # Always attempt bidirectional sync - conflicts shouldn't block new item creation
-            if config.sync_direction.value in ['bidirectional', 'push_only']:
-                await self._push_local_changes(adapter, local_todos, mapping_dict, result)
+            if config.sync_direction in (SyncDirection.BIDIRECTIONAL, SyncDirection.PUSH_ONLY):
+                if config.sync_direction == SyncDirection.BIDIRECTIONAL:
+                    # Pull can change both files and mappings. Never push stale rows.
+                    local_todos = await self._get_local_todos_for_sync(provider)
+                    mappings = await self.mapping_store.get_mappings_for_provider(provider)
+                    mapping_dict = {m.todo_id: m for m in mappings}
+                if not result.errors:
+                    await self._push_local_changes(adapter, local_todos, mapping_dict, result)
             
             # Handle conflicts if any were detected (after both pull and push operations)
             if result.conflicts_detected > 0:
                 await self._resolve_conflicts(provider, effective_strategy, result)
             
             # Update last sync time
-            await self._update_last_sync_time(provider)
+            if not result.errors and result.conflicts_detected > result.conflicts_resolved:
+                result.status = SyncStatus.CONFLICT
+            result.items_synced = result.items_created + result.items_updated + result.items_deleted
+            if result.status == SyncStatus.SUCCESS:
+                await self._update_last_sync_time(provider)
             
             result.complete()
             self.logger.info(f"Sync completed for {provider.value}: {result.items_synced} items synced")
@@ -356,11 +373,9 @@ class AppSyncManager:
         conflicted_todo_ids = {conflict.todo_id for conflict in conflicts}
         
         # Track which local todos we've seen (for deletion detection)
-        seen_todo_ids = set()
         
         for todo in local_todos:
             try:
-                seen_todo_ids.add(todo.id)
                 
                 # Skip todos that have pending conflicts - they'll be handled in conflict resolution
                 if todo.id in conflicted_todo_ids:
@@ -387,28 +402,10 @@ class AppSyncManager:
                         if success:
                             result.items_updated += 1
                             # Update mapping - remote hash will be updated during pull
-                            existing_mapping.update_sync(local_hash, existing_mapping.remote_hash or "")
+                            existing_mapping.update_sync(local_hash, "")
                             await self.mapping_store.save_mapping(existing_mapping)
                         else:
-                            # Update failed, likely because remote task doesn't exist
-                            # Remove the stale mapping and create a new task
-                            self.logger.info(f"Removing stale mapping for todo {todo.id} and creating new task")
-                            await self.mapping_store.delete_mapping(todo.id, adapter.provider)
-                            
-                            # Create new item instead
-                            external_id = await adapter.create_item(todo)
-                            result.items_created += 1
-                            
-                            # Create new mapping
-                            new_mapping = SyncMapping(
-                                todo_id=todo.id,
-                                external_id=external_id,
-                                provider=adapter.provider,
-                                last_synced=datetime.now(timezone.utc),
-                                sync_hash=local_hash,
-                                local_hash=local_hash
-                            )
-                            await self.mapping_store.save_mapping(new_mapping)
+                            result.add_error(f"Could not update task {todo.id}. Original link retained.")
                 else:
                     # Create new item
                     external_id = await adapter.create_item(todo)
@@ -430,72 +427,75 @@ class AppSyncManager:
                 result.add_error(f"Failed to push todo {todo.id}: {str(e)}")
         
         # Detect local deletions: mappings that exist but weren't seen in local todos
-        await self._detect_local_deletions(adapter, mapping_dict, seen_todo_ids, result)
-    
+
+    def _apply_incoming(self, local: Todo, incoming: Todo) -> Todo:
+        """Change only portable fields, leaving the original identity and local metadata intact."""
+        updated = deepcopy(local)
+        for field_name in ("text", "description", "tags", "priority", "due_date", "project"):
+            setattr(updated, field_name, getattr(incoming, field_name))
+        if incoming.completed != updated.completed:
+            if incoming.completed:
+                updated.complete()
+                updated.completed_date = incoming.completed_date
+            else:
+                updated.reopen()
+        updated.modified = incoming.modified
+        with self.storage.transaction():
+            if self.storage.get_todo(local.id) != local:
+                raise ValueError("Task changed during sync. Pull again before applying.")
+            if updated.project != local.project and (local.parent_id is not None or local.children):
+                raise ValueError("Move a parent and its children together before syncing.")
+            if not self.storage.update_todo(updated):
+                raise ValueError("Task no longer exists.")
+        return updated
+
     async def _pull_remote_changes(self, adapter: AppSyncAdapter, remote_items: List[ExternalTodoItem],
                                    mapping_dict: Dict[int, SyncMapping], result: SyncResult):
-        """Pull remote changes to local storage."""
-        # Create reverse mapping (external_id -> mapping)
-        external_mapping = {m.external_id: m for m in mapping_dict.values()}
-        
-        # Track which remote items we've seen (for deletion detection)
-        seen_external_ids = set()
-        
+        """Absence in an incremental or filtered listing never proves deletion."""
+        external = {mapping.external_id: mapping for mapping in mapping_dict.values()}
+        seen: set[str] = set()
         for item in remote_items:
             try:
-                seen_external_ids.add(item.external_id)
-                existing_mapping = external_mapping.get(item.external_id)
-                
-                if existing_mapping:
-                    # Update existing local todo
-                    local_todo = self.storage.get_todo(existing_mapping.todo_id)
-                    if local_todo:
-                        # Check for conflicts
-                        local_hash = self._compute_todo_hash(local_todo)
-                        remote_hash = item.compute_hash()
-                        
-                        if (existing_mapping.local_hash and 
-                            existing_mapping.local_hash != local_hash and 
-                            existing_mapping.remote_hash != remote_hash):
-                            # Conflict detected - both local and remote have changes
-                            await self._handle_sync_conflict(existing_mapping, local_todo, item, result)
-                        else:
-                            # No conflict, safe to update
-                            updated_todo = item.to_todo(existing_mapping.todo_id)
-                            self.storage.update_todo(updated_todo)
-                            result.items_updated += 1
-                            
-                            # Update mapping
-                            existing_mapping.update_sync(local_hash, remote_hash)
-                            await self.mapping_store.save_mapping(existing_mapping)
-                    else:
-                        # Local todo was deleted - this is a deletion conflict
-                        await self._handle_deletion_conflict(existing_mapping, None, item, result)
-                else:
-                    # Create new local todo
-                    new_todo = item.to_todo()
-                    new_todo_id = self.storage.add_todo(new_todo)
+                if not item.external_id or item.external_id in seen:
+                    raise ValueError("Expected one item per external ID.")
+                seen.add(item.external_id)
+                mapping = external.get(item.external_id)
+                remote_hash = item.compute_hash()
+                incoming = item.to_todo(mapping.todo_id if mapping else None)
+                if mapping is None:
+                    if not item.project:
+                        incoming.project = self.storage.config.default_project
+                    new_id = self.storage.add_todo(incoming)
                     result.items_created += 1
-                    
-                    # Create new mapping
-                    remote_hash = item.compute_hash()
-                    new_mapping = SyncMapping(
-                        todo_id=new_todo_id,
-                        external_id=item.external_id,
-                        provider=adapter.provider,
-                        last_synced=datetime.now(timezone.utc),
-                        sync_hash=remote_hash,
-                        remote_hash=remote_hash,
-                        local_hash=remote_hash
+                    mapping = SyncMapping(
+                        todo_id=new_id, external_id=item.external_id,
+                        provider=adapter.provider, last_synced=datetime.now(timezone.utc),
+                        sync_hash=remote_hash, remote_hash=remote_hash,
+                        local_hash=self._compute_todo_hash(incoming),
                     )
-                    await self.mapping_store.save_mapping(new_mapping)
-                    
-            except Exception as e:
-                result.add_error(f"Failed to pull remote item {item.external_id}: {str(e)}")
-        
-        # Detect deletions: mappings that exist but weren't seen in remote items
-        await self._detect_remote_deletions(adapter, mapping_dict, seen_external_ids, result)
-    
+                    await self.mapping_store.save_mapping(mapping)
+                    continue
+                local = self.storage.get_todo(mapping.todo_id)
+                if local is None:
+                    await self._handle_deletion_conflict(mapping, None, item, result)
+                    continue
+                local_hash = self._compute_todo_hash(local)
+                if mapping.remote_hash == remote_hash:
+                    continue
+                if not item.project:
+                    incoming.project = local.project
+                if local_hash != self._compute_todo_hash(incoming):
+                    if mapping.local_hash and mapping.local_hash != local_hash:
+                        await self._handle_sync_conflict(mapping, local, item, result)
+                        continue
+                    updated = self._apply_incoming(local, incoming)
+                    local_hash = self._compute_todo_hash(updated)
+                    result.items_updated += 1
+                mapping.update_sync(local_hash, remote_hash)
+                await self.mapping_store.save_mapping(mapping)
+            except Exception as exc:
+                result.add_error(f"Failed to pull remote item {item.external_id}: {exc}")
+
     async def _resolve_conflicts(self, provider: AppSyncProvider, strategy: ConflictStrategy, result: SyncResult):
         """Resolve sync conflicts based on strategy."""
         # Get pending conflicts for this provider
@@ -503,6 +503,9 @@ class AppSyncManager:
         
         for conflict in conflicts:
             try:
+                if not conflict.local_todo or not conflict.remote_item:
+                    # A missing record needs a separate, deliberate decision.
+                    continue
                 if strategy == ConflictStrategy.LOCAL_WINS:
                     # Keep local version, push to remote
                     await self._resolve_conflict_local_wins(conflict, result)
@@ -512,7 +515,7 @@ class AppSyncManager:
                 elif strategy == ConflictStrategy.NEWEST_WINS:
                     # Keep version with latest timestamp
                     await self._resolve_conflict_newest_wins(conflict, result)
-                elif strategy == ConflictStrategy.MANUAL:
+                elif strategy in (ConflictStrategy.MANUAL, ConflictStrategy.MERGE):
                     # Leave for manual resolution
                     continue
                 elif strategy == ConflictStrategy.SKIP:
@@ -525,41 +528,40 @@ class AppSyncManager:
             except Exception as e:
                 result.add_error(f"Failed to resolve conflict for todo {conflict.todo_id}: {str(e)}")
     
-    async def _resolve_conflict_local_wins(self, conflict: SyncConflict, result: SyncResult):
-        """Resolve conflict by keeping local version."""
-        if conflict.local_todo:
+    async def resolve_version(self, conflict: SyncConflict, prefer_local: bool) -> None:
+        """Persist a decision only after the selected version has been applied."""
+        if not conflict.local_todo or not conflict.remote_item:
+            raise ValueError("A task is missing. Review both sources and the link before syncing.")
+        current = self.storage.get_todo(conflict.todo_id)
+        if current != conflict.local_todo:
+            raise ValueError("Local task changed since the conflict. Sync again before resolving.")
+        mapping = await self.mapping_store.get_mapping(conflict.todo_id, conflict.provider)
+        if not mapping or mapping.external_id != conflict.external_id:
+            raise ValueError("Task link changed. Sync again before resolving.")
+        if prefer_local:
             adapter = self.adapters[conflict.provider]
-            mapping = await self.mapping_store.get_mapping(conflict.todo_id, conflict.provider)
-            
-            if mapping:
-                # Push local version to remote
-                await adapter.update_item(mapping.external_id, conflict.local_todo)
-                
-                # Update mapping
-                local_hash = self._compute_todo_hash(conflict.local_todo)
-                mapping.update_sync(local_hash, local_hash)  # Assume remote matches local now
-                await self.mapping_store.save_mapping(mapping)
-        
-        conflict.resolve("local_wins")
+            if not await adapter.update_item(mapping.external_id, current):
+                raise ValueError("Remote update failed. Conflict is still open.")
+            mapping.update_sync(self._compute_todo_hash(current), "")
+        else:
+            item = conflict.remote_item
+            incoming = item.to_todo(conflict.todo_id)
+            if not item.project:
+                incoming.project = current.project
+            updated = self._apply_incoming(current, incoming)
+            mapping.update_sync(self._compute_todo_hash(updated), item.compute_hash())
+        await self.mapping_store.save_mapping(mapping)
+        conflict.resolve("local_wins" if prefer_local else "remote_wins")
         await self.mapping_store.save_conflict(conflict)
-    
+
+    async def _resolve_conflict_local_wins(self, conflict: SyncConflict, result: SyncResult):
+        await self.resolve_version(conflict, True)
+        result.items_updated += 1
+
     async def _resolve_conflict_remote_wins(self, conflict: SyncConflict, result: SyncResult):
-        """Resolve conflict by keeping remote version."""
-        if conflict.remote_item:
-            # Update local todo with remote data
-            updated_todo = conflict.remote_item.to_todo(conflict.todo_id)
-            self.storage.update_todo(updated_todo)
-            
-            # Update mapping
-            mapping = await self.mapping_store.get_mapping(conflict.todo_id, conflict.provider)
-            if mapping:
-                remote_hash = conflict.remote_item.compute_hash()
-                mapping.update_sync(remote_hash, remote_hash)  # Assume local matches remote now
-                await self.mapping_store.save_mapping(mapping)
-        
-        conflict.resolve("remote_wins")
-        await self.mapping_store.save_conflict(conflict)
-    
+        await self.resolve_version(conflict, False)
+        result.items_updated += 1
+
     def _get_last_modified_timestamp(self, obj) -> Optional[datetime]:
         """Safely retrieve and normalize timestamps for both local and external items.
         
@@ -574,7 +576,7 @@ class AppSyncManager:
         
         # Define search order based on object type
         if hasattr(obj, 'modified'):  # Todo objects
-            attr_order = ("modified", "created", "updated_at", "created_at")
+            attr_order: tuple[str, ...] = ("modified", "created", "updated_at", "created_at")
         else:  # ExternalTodoItem and other objects
             attr_order = ("updated_at", "modified_at", "last_modified", "updated", "created_at", "created")
         
@@ -689,40 +691,6 @@ class AppSyncManager:
         else:
             await self._resolve_conflict_remote_wins(conflict, result)
     
-    async def _detect_remote_deletions(self, adapter: AppSyncAdapter, mapping_dict: Dict[int, SyncMapping], 
-                                      seen_external_ids: Set[str], result: SyncResult):
-        """Detect items that were deleted remotely."""
-        for mapping in mapping_dict.values():
-            if mapping.external_id not in seen_external_ids:
-                # This item wasn't in the remote fetch - it might be deleted
-                try:
-                    # Verify it's actually deleted by attempting to fetch it directly
-                    if hasattr(adapter, 'verify_item_exists'):
-                        exists = await adapter.verify_item_exists(mapping.external_id)
-                        if exists:
-                            continue  # Item still exists, just wasn't in the fetch
-                    
-                    # Item was deleted remotely
-                    local_todo = self.storage.get_todo(mapping.todo_id)
-                    if local_todo:
-                        # Check if local todo was also modified
-                        local_hash = self._compute_todo_hash(local_todo)
-                        if mapping.local_hash and mapping.local_hash != local_hash:
-                            # Deletion conflict - local was modified but remote was deleted
-                            await self._handle_deletion_conflict(mapping, local_todo, None, result)
-                        else:
-                            # Safe to delete locally
-                            self.storage.delete_todo(mapping.todo_id)
-                            await self.mapping_store.delete_mapping(mapping.todo_id, adapter.provider)
-                            result.items_deleted += 1
-                            self.logger.info(f"Deleted local todo {mapping.todo_id} (deleted remotely)")
-                    else:
-                        # Local todo already deleted, just clean up mapping
-                        await self.mapping_store.delete_mapping(mapping.todo_id, adapter.provider)
-                
-                except Exception as e:
-                    result.add_error(f"Failed to handle remote deletion for {mapping.external_id}: {str(e)}")
-    
     async def _handle_sync_conflict(self, mapping: SyncMapping, local_todo: Todo, 
                                    remote_item: ExternalTodoItem, result: SyncResult):
         """Handle sync conflicts between local and remote changes."""
@@ -740,34 +708,6 @@ class AppSyncManager:
         await self.mapping_store.save_conflict(conflict)
         result.conflicts_detected += 1
         self.logger.warning(f"Sync conflict detected for todo {local_todo.id}")
-    
-    async def _detect_local_deletions(self, adapter: AppSyncAdapter, mapping_dict: Dict[int, SyncMapping], 
-                                      seen_todo_ids: Set[int], result: SyncResult):
-        """Detect items that were deleted locally."""
-        for todo_id, mapping in mapping_dict.items():
-            if todo_id not in seen_todo_ids:
-                # This todo wasn't in the local fetch - it was deleted locally
-                try:
-                    exists = True
-                    if hasattr(adapter, 'verify_item_exists'):
-                        exists = await adapter.verify_item_exists(mapping.external_id)
-
-                    if exists:
-                        success = await adapter.delete_item(mapping.external_id)
-                        if success:
-                            result.items_deleted += 1
-                            self.logger.info(f"Deleted remote task {mapping.external_id} (deleted locally)")
-                        else:
-                            await self._handle_deletion_conflict(mapping, None, None, result)
-                    else:
-                        self.logger.info(
-                            f"Remote task {mapping.external_id} already deleted; cleaned up mapping"
-                        )
-
-                    await self.mapping_store.delete_mapping(mapping.todo_id, adapter.provider)
-                
-                except Exception as e:
-                    result.add_error(f"Failed to handle local deletion for todo {todo_id}: {str(e)}")
     
     async def _handle_deletion_conflict(self, mapping: SyncMapping, local_todo: Optional[Todo], 
                                        remote_item: Optional[ExternalTodoItem], result: SyncResult):
@@ -810,6 +750,8 @@ class AppSyncManager:
     async def _get_local_todos_for_sync(self, provider: AppSyncProvider) -> List[Todo]:
         """Get local todos that should be synced for a provider."""
         all_todos = self.storage.get_all_todos()
+        if len({task.id for task in all_todos}) != len(all_todos):
+            raise ValueError("Resolve duplicate local task IDs before syncing.")
         adapter = self.adapters[provider]
         
         # Filter todos based on sync criteria
@@ -863,7 +805,7 @@ class AppSyncManager:
         Returns:
             Dictionary with sync status information
         """
-        status = {
+        status: dict[str, Any] = {
             'providers': {},
             'active_operations': len(self.active_operations),
             'total_registered': len(self.adapters),

@@ -1,89 +1,23 @@
 """Storage layer for Todo CLI using markdown files with YAML frontmatter."""
 
+import json
 import os
 import re
-import json
-import importlib
-import importlib.util
 import tempfile
-from pathlib import Path
-from typing import List, Dict, Any, Optional, Tuple
+from contextlib import contextmanager
 from datetime import datetime, timezone
+from pathlib import Path
+from typing import List, Optional, Tuple
 
-_yaml_spec = importlib.util.find_spec("yaml")
-yaml = importlib.import_module("yaml") if _yaml_spec is not None else None
-
-_frontmatter_spec = importlib.util.find_spec("frontmatter")
-if _frontmatter_spec is not None:
-    frontmatter = importlib.import_module("frontmatter")
-else:
-    class _FallbackPost:
-        def __init__(self, content: str, **metadata: Any):
-            self.content = content
-            self.metadata = metadata
-
-    def _parse_metadata(text: str) -> Tuple[Dict[str, Any], str]:
-        lines = text.splitlines()
-        if not lines or lines[0].strip() != "---":
-            return {}, text
-
-        metadata_lines = []
-        i = 1
-        while i < len(lines) and lines[i].strip() != "---":
-            metadata_lines.append(lines[i])
-            i += 1
-
-        if i >= len(lines):
-            return {}, text
-
-        metadata_str = "\n".join(metadata_lines)
-        content = "\n".join(lines[i + 1 :])
-
-        if yaml is not None:
-            try:
-                metadata = yaml.safe_load(metadata_str) or {}
-            except Exception:
-                metadata = {}
-        else:
-            try:
-                metadata = json.loads(metadata_str) if metadata_str.strip() else {}
-            except json.JSONDecodeError:
-                metadata = {}
-                for line in metadata_lines:
-                    if ':' in line:
-                        key, value = line.split(':', 1)
-                        metadata[key.strip()] = value.strip().strip('"')
-
-        return metadata, content
-
-    class _FallbackFrontmatterModule:
-        Post = _FallbackPost
-
-        @staticmethod
-        def dumps(post: _FallbackPost) -> str:
-            if yaml is not None:
-                meta_str = yaml.dump(post.metadata, default_flow_style=False).strip()
-            else:
-                meta_str = json.dumps(post.metadata, indent=2)
-            return f"---\n{meta_str}\n---\n{post.content}"
-
-        @staticmethod
-        def loads(text: str) -> _FallbackPost:
-            metadata, content = _parse_metadata(text)
-            return _FallbackPost(content, **metadata)
-
-    frontmatter = _FallbackFrontmatterModule()
-
-from .domain import Todo, TodoStatus, Priority, Project
 from .config import ConfigModel
-from .core.errors import StorageError
-from .utils.datetime import now_utc, max_utc, min_utc, ensure_aware
-from .validation import validate_project_name, validate_todo_id
-
+from .core.errors import StorageError, ValidationError
+from .domain import Priority, Project, Todo, TodoStatus
+from .utils.datetime import ensure_aware, max_utc, min_utc, now_utc
+from .validation import validate_project_name, validate_removal, validate_todo_id
 
 # ID comment handling utilities
 ID_COMMENT_RE = re.compile(r"<!--\s*id\s*:\s*(\d+)\s*-->")
-TASK_LINE_RE = re.compile(r"^- \[( |/|x|-|!)\]\s+")
+TASK_LINE_RE = re.compile(r"^- \[( |/|[xX]|-|!)\]\s+")
 
 
 def extract_last_id_and_strip(text: str) -> Tuple[Optional[int], str]:
@@ -103,258 +37,155 @@ def extract_last_id_and_strip(text: str) -> Tuple[Optional[int], str]:
     return (int(ids[-1]) if ids else None, cleaned)
 
 
+# Metadata follows the ID boundary. A literal title can therefore contain tokens
+# such as "@work" or "[PINNED]" without changing on the next edit.
+_CHECKBOX = {
+    TodoStatus.PENDING: "- [ ]",
+    TodoStatus.IN_PROGRESS: "- [/]",
+    TodoStatus.COMPLETED: "- [x]",
+    TodoStatus.CANCELLED: "- [-]",
+    TodoStatus.BLOCKED: "- [!]",
+}
+_STATUS = {box: status for status, box in _CHECKBOX.items()}
+_LEGACY_CONTEXTS = {"home", "work", "phone", "office", "computer", "errands", "online"}
+_TOKEN = re.compile(
+    r"(?<!\S)(?:[@+&*][\w.-]+|ctx:[\w.-]+|[%][\w:-]+|[!^]\d{4}-\d\d-\d\d"
+    r"|~(?:low|medium|high|critical)|\[PINNED\]|\(waiting: [^)]+\)|\(parent: \d+\))(?=\s|$)"
+)
+_EXTRA = "<!-- todo:"
+_INLINE_FIELDS = {"id", "text", "project", "status", "completed", "priority", "pinned", "parent_id", "children"}
+
+
 class TodoMarkdownFormat:
-    """Handles conversion between Todo objects and markdown format."""
+    """Editable checkbox, literal title, stable ID, inline fields and compact extension data."""
 
     @staticmethod
     def to_markdown(todo: Todo) -> str:
-        """Convert Todo to markdown format with inline metadata."""
-        # Checkbox format based on status
-        checkbox_map = {
-            TodoStatus.PENDING: "- [ ]",
-            TodoStatus.IN_PROGRESS: "- [/]",
-            TodoStatus.COMPLETED: "- [x]",
-            TodoStatus.CANCELLED: "- [-]",
-            TodoStatus.BLOCKED: "- [!]",
+        title = todo.text.replace("&", "&amp;").replace("<!--", "&lt;!--")
+        if "\n" in title or "\r" in title:
+            raise ValueError("Task titles must fit on a single line.")
+        parts = [_CHECKBOX[todo.status], title, f"<!-- id:{todo.id} -->"]
+        extra = {
+            k: v
+            for k, v in todo.to_dict().items()
+            if k not in _INLINE_FIELDS and (v or (k == "time_estimate" and v is not None))
         }
-
-        checkbox = checkbox_map.get(todo.status, "- [ ]")
-
-        # Build task line with all metadata
-        task_line = f"{checkbox} {todo.text}"
-
-        # Add inline metadata
-        if todo.tags:
-            task_line += f" {' '.join(['@' + tag for tag in todo.tags])}"
-
-        if todo.context:
-            task_line += f" {' '.join(['@' + ctx for ctx in todo.context])}"
-
-        if todo.start_date:
-            task_line += f" ^{todo.start_date.strftime('%Y-%m-%d')}"
-
-        if todo.due_date:
-            task_line += f" !{todo.due_date.strftime('%Y-%m-%d')}"
-
+        if todo.energy_level == "medium":
+            extra.pop("energy_level", None)
+        if todo.completed:
+            extra.pop("progress", None)
+        for key, marker in (("tags", "@"), ("context", "ctx:"), ("assignees", "+"), ("stakeholders", "&")):
+            values = getattr(todo, key)
+            if all(_TOKEN.fullmatch(marker + value) for value in values):
+                parts.extend(marker + value for value in values)
+                extra.pop(key, None)
+        for key, marker in (("due_date", "!"), ("start_date", "^")):
+            value = getattr(todo, key)
+            if value:
+                parts.append(marker + value.date().isoformat())
+        for key, marker in (("effort", "*"), ("recurrence", "%")):
+            token = marker + (getattr(todo, key) or "")
+            if _TOKEN.fullmatch(token):
+                parts.append(token)
+                extra.pop(key, None)
         if todo.priority != Priority.MEDIUM:
-            task_line += f" ~{todo.priority.value}"
-
-        if todo.effort:
-            task_line += f" *{todo.effort}"
-
-        if todo.assignees:
-            task_line += f" {' '.join(['+' + assignee for assignee in todo.assignees])}"
-
-        if todo.stakeholders:
-            task_line += (
-                f" {' '.join(['&' + stakeholder for stakeholder in todo.stakeholders])}"
-            )
-
-        if todo.recurrence:
-            task_line += f" %{todo.recurrence}"
-
+            parts.append("~" + todo.priority.value)
         if todo.pinned:
-            task_line += " [PINNED]"
-
-        if todo.location:
-            task_line += f" @{todo.location}"
-
-        if todo.waiting_for:
-            task_line += f" (waiting: {', '.join(todo.waiting_for)})"
-
+            parts.append("[PINNED]")
         if todo.parent_id is not None:
-            task_line += f" (parent: {todo.parent_id})"
-
-        # Ensure no existing ID comments before adding the current one (defensive coding)
-        _, task_line = extract_last_id_and_strip(task_line)
-        task_line += f" <!-- id:{todo.id} -->"
-
-        # Add extended metadata as sub-items if present
-        if todo.description or todo.notes or todo.url or todo.files:
-            lines = [task_line]
-
-            if todo.description:
-                lines.extend([f"  - {line}" for line in todo.description.split("\n")])
-
-            if todo.url:
-                lines.append(f"  - URL: {todo.url}")
-
-            if todo.files:
-                lines.append(f"  - Files: {', '.join(todo.files)}")
-
-            if todo.progress > 0:
-                lines.append(f"  - Progress: {todo.progress:.0%}")
-
-            if todo.time_estimate:
-                lines.append(f"  - Estimate: {todo.time_estimate}m")
-
-            if todo.time_spent > 0:
-                lines.append(f"  - Time spent: {todo.time_spent}m")
-
-            if todo.notes:
-                for note in todo.notes:
-                    lines.append(f"  - Note: {note}")
-
-            return "\n".join(lines)
-
-        return task_line
+            parts.append(f"(parent: {todo.parent_id})")
+        payload = json.dumps(extra, ensure_ascii=False, separators=(",", ":"))
+        parts.append(_EXTRA + payload.replace("<", r"\u003c").replace(">", r"\u003e") + " -->")
+        return " ".join(parts)
 
     @staticmethod
     def from_markdown(
-        line: str, project: str = "inbox", line_id: Optional[int] = None
+        line: str, project: str = "inbox", line_id: Optional[int] = None, fallback_time: str | None = None
     ) -> Optional[Todo]:
-        """Parse markdown line back to Todo object."""
-        # Skip empty lines
-        line = line.strip()
-        if not line:
-            return None
-
-        # Only parse lines that match task checkbox pattern
         if not TASK_LINE_RE.match(line):
             return None
-
-        # Extract checkbox status
-        status_map = {
-            "- [ ]": TodoStatus.PENDING,
-            "- [/]": TodoStatus.IN_PROGRESS,
-            "- [x]": TodoStatus.COMPLETED,
-            "- [-]": TodoStatus.CANCELLED,
-            "- [!]": TodoStatus.BLOCKED,
-        }
-
-        status = TodoStatus.PENDING
-        for checkbox, todo_status in status_map.items():
-            if line.startswith(checkbox):
-                status = todo_status
-                line = line[len(checkbox) :].strip()
-                break
-
-        # Extract and strip all ID comments (use last one as authoritative)
-        parsed_id, line = extract_last_id_and_strip(line)
-        todo_id = parsed_id or (line_id or 1)
-
-        # Initialize metadata variables
-        start_date = due_date = None
-        priority = Priority.MEDIUM
-        effort = ""
-        recurrence = None
-        pinned = False
-        location = None
-        waiting_for = []
-        parent_id = None
-        tags, context, assignees, stakeholders = [], [], [], []
-
-        # Parse metadata with explicit assignments (no locals() usage)
-
-        # Parse @tags and @contexts
-        for m in re.finditer(r"@(\w+)", line):
-            token = m.group(1)
-            if token in {"home", "work", "phone", "office"}:
-                context.append(token)
-            else:
-                tags.append(token)
-
-        # Parse start date ^YYYY-MM-DD
-        m = re.search(r"\^(\d{4}-\d{2}-\d{2})", line)
-        if m:
-            try:
-                start_date = datetime.strptime(m.group(1), "%Y-%m-%d").replace(tzinfo=timezone.utc)
-            except ValueError:
-                pass  # Ignore invalid dates
-
-        # Parse due date !YYYY-MM-DD
-        m = re.search(r"!(\d{4}-\d{2}-\d{2})", line)
-        if m:
-            try:
-                due_date = datetime.strptime(m.group(1), "%Y-%m-%d").replace(tzinfo=timezone.utc)
-            except ValueError:
-                pass  # Ignore invalid dates
-
-        # Parse priority ~critical|high|medium|low
-        m = re.search(r"~(critical|high|medium|low)", line)
-        if m:
-            try:
-                priority = Priority(m.group(1))
-            except ValueError:
-                pass  # Keep default priority
-
-        # Parse effort *small|medium|large|etc
-        m = re.search(r"\*(\w+)", line)
-        if m:
-            effort = m.group(1)
-
-        # Parse assignees +person
-        for m in re.finditer(r"\+(\w+)", line):
-            assignees.append(m.group(1))
-
-        # Parse stakeholders &person
-        for m in re.finditer(r"&(\w+)", line):
-            stakeholders.append(m.group(1))
-
-        # Parse recurrence %daily|weekly:friday|etc
-        m = re.search(r"%(\w+:?\w*)", line)
-        if m:
-            recurrence = m.group(1)
-
-        # Parse pinned flag [PINNED]
-        if re.search(r"\[PINNED\]", line):
-            pinned = True
-
-        # Parse waiting for (waiting: thing1, thing2)
-        m = re.search(r"\(waiting: ([^)]+)\)", line)
-        if m:
-            waiting_for = [w.strip() for w in m.group(1).split(",")]
-
-        # Parse parent task link for subtasks
-        m = re.search(r"\(parent: (\d+)\)", line)
-        if m:
-            parent_id = int(m.group(1))
-
-        # Strip all metadata tokens from the text to get clean task text
-        text = line
-        metadata_patterns = [
-            r"@\w+",  # @tags and @contexts
-            r"\^\d{4}-\d{2}-\d{2}",  # ^start dates
-            r"!\d{4}-\d{2}-\d{2}",  # !due dates
-            r"~(critical|high|medium|low)",  # ~priority
-            r"\*\w+",  # *effort
-            r"\+\w+",  # +assignees
-            r"&\w+",  # &stakeholders
-            r"%\w+:?\w*",  # %recurrence
-            r"\[PINNED\]",  # [PINNED] flag
-            r"\(waiting: [^)]+\)",  # (waiting: ...) clause
-            r"\(parent: \d+\)",  # subtask parent link
-        ]
-
-        for pattern in metadata_patterns:
-            text = re.sub(pattern, "", text)
-
-        # Clean up the text (normalize whitespace)
-        text = re.sub(r"\s+", " ", text).strip()
-
-        # Create Todo object
-        todo = Todo(
-            id=todo_id,
-            text=text,
-            project=project,
-            status=status,
-            completed=(status == TodoStatus.COMPLETED),
-            tags=tags,
-            context=context,
-            start_date=start_date,
-            due_date=due_date,
-            priority=priority,
-            effort=effort,
-            assignees=assignees,
-            stakeholders=stakeholders,
-            recurrence=recurrence,
-            pinned=pinned,
-            location=location,
-            waiting_for=waiting_for,
-            parent_id=parent_id,
+        status = _STATUS[line[:5].lower()]
+        body = line[5:].strip()
+        body, marker, payload = body.partition(_EXTRA)
+        todo_id: int | None
+        if marker:
+            if not payload.endswith("-->"):
+                raise ValueError("Incomplete task metadata")
+            data = json.loads(payload[:-3])
+            ids = list(ID_COMMENT_RE.finditer(body))
+            if not ids:
+                raise ValueError("Missing task ID")
+            boundary = ids[-1]
+            todo_id = int(boundary[1])
+            text = (
+                ID_COMMENT_RE.sub("", body[: boundary.start()]).strip().replace("&lt;!--", "<!--").replace("&amp;", "&")
+            )
+            tokens = body[boundary.end() :]
+        else:
+            data = {}
+            todo_id, tokens = extract_last_id_and_strip(body)
+            text = ""
+        data.update(
+            id=todo_id or line_id or 1, project=project, status=status.value, completed=status == TodoStatus.COMPLETED
         )
+        # A legacy row has no timestamp. Repeated reads must identify the same
+        # task, especially when comparing state for a sync or undo.
+        if fallback_time:
+            data.setdefault("created", fallback_time)
+            data.setdefault("modified", fallback_time)
+            if status == TodoStatus.COMPLETED:
+                data.setdefault("completed_date", fallback_time)
+        dates = {"!": "due_date", "^": "start_date"}
+        original_dates = {key: data.pop(key, None) for key in dates.values()}
 
-        return todo
+        def extract(match: re.Match) -> str:
+            token = match[0]
+            prefix, value = token[0], token[1:]
+            if prefix in dates:
+                key = dates[prefix]
+                original = original_dates[key]
+                try:
+                    day = datetime.fromisoformat(value).replace(tzinfo=timezone.utc)
+                except ValueError:
+                    return token
+                data[key] = original if original and original[:10] == value else day.isoformat()
+            elif prefix in "@+&":
+                key = {"@": "tags", "+": "assignees", "&": "stakeholders"}[prefix]
+                if not marker and prefix == "@" and value in _LEGACY_CONTEXTS:
+                    key = "context"
+                data.setdefault(key, []).append(value)
+            elif token.startswith("ctx:"):
+                data.setdefault("context", []).append(token[4:])
+            elif token.startswith("(parent:"):
+                data["parent_id"] = int(token[9:-1])
+            elif token.startswith("(waiting:"):
+                data["waiting_for"] = [part.strip() for part in token[10:-1].split(",")]
+            elif token == "[PINNED]":
+                data["pinned"] = True
+            else:
+                data[{"~": "priority", "*": "effort", "%": "recurrence"}[prefix]] = value
+            return ""
+
+        remainder = " ".join(_TOKEN.sub(extract, tokens).split())
+        data["text"] = " ".join(filter(None, (text, remainder)))
+        return Todo.from_dict(data)
+
+    @staticmethod
+    def read_detail(todo: Todo, line: str) -> None:
+        """Recover indented details written by earlier releases."""
+        label, _, value = line.partition(": ")
+        if label == "URL":
+            todo.url = value
+        elif label == "Note":
+            todo.notes.append(value)
+        elif label == "Files":
+            todo.files = value.split(", ")
+        elif label == "Progress" and value.rstrip("%").isdigit():
+            todo.progress = int(value.rstrip("%")) / 100
+        elif label in {"Estimate", "Time spent"} and value.rstrip("m").isdigit():
+            setattr(todo, "time_estimate" if label == "Estimate" else "time_spent", int(value.rstrip("m")))
+        else:
+            todo.description = "\n".join(filter(None, (todo.description, line)))
 
 
 class ProjectMarkdownFormat:
@@ -365,6 +196,7 @@ class ProjectMarkdownFormat:
         """Convert project and todos to markdown file with YAML frontmatter."""
         # Create frontmatter
         frontmatter_data = project.to_dict()
+        notes = frontmatter_data.pop("markdown_notes", "")
 
         # Create markdown content
         content_lines = []
@@ -376,6 +208,9 @@ class ProjectMarkdownFormat:
         if project.description:
             content_lines.append(project.description)
             content_lines.append("")
+
+        if notes:
+            content_lines.extend([notes, ""])
 
         # Group todos by status and priority
         pinned_todos = [t for t in todos if t.pinned and not t.completed]
@@ -403,7 +238,7 @@ class ProjectMarkdownFormat:
             active_todos.sort(
                 key=lambda t: (
                     priority_order.get(t.priority, 2),
-                    ensure_aware(t.due_date) if getattr(t, 'due_date', None) else max_utc(),
+                    ensure_aware(t.due_date) if getattr(t, "due_date", None) else max_utc(),
                 )
             )
 
@@ -416,7 +251,7 @@ class ProjectMarkdownFormat:
             content_lines.append("")
             for todo in sorted(
                 completed_todos,
-                key=lambda t: ensure_aware(t.completed_date) if getattr(t, 'completed_date', None) else min_utc(),
+                key=lambda t: ensure_aware(t.completed_date) or min_utc(),
                 reverse=True,
             ):
                 content_lines.append(TodoMarkdownFormat.to_markdown(todo))
@@ -425,30 +260,69 @@ class ProjectMarkdownFormat:
         content = "\n".join(content_lines)
 
         # Create frontmatter post
+        import frontmatter
+
         post = frontmatter.Post(content, **frontmatter_data)
 
         return frontmatter.dumps(post)
 
     @staticmethod
-    def from_markdown(content: str) -> Tuple[Project, List[Todo]]:
-        """Parse markdown file back to Project and Todo objects."""
-        # Parse frontmatter
+    def from_markdown(
+        content: str, filename_project: str | None = None, file_stamp: datetime | None = None
+    ) -> Tuple[Project, List[Todo]]:
+        """Parse managed checkboxes, keeping prose and code distinct from tasks."""
+        import frontmatter
+
         post = frontmatter.loads(content)
-
-        # Create Project from frontmatter
-        project_data = post.metadata
+        project_data = dict(post.metadata)
+        if (
+            not project_data.get("name")
+            and filename_project
+            and any(TASK_LINE_RE.match(line) for line in post.content.splitlines())
+        ):
+            project_data.setdefault("name", filename_project)
+        if file_stamp:
+            project_data.setdefault("created", file_stamp)
+            project_data.setdefault("modified", file_stamp)
         project = Project.from_dict(project_data)
+        fallback_time = (file_stamp or project.modified).isoformat()
+        body = post.content
+        title = f"# {project.display_name or project.name}"
+        if body == title or body.startswith(title + "\n"):
+            body = body[len(title) :].lstrip("\n")
+        description = project.description or ""
+        if description and (body == description or body.startswith(description + "\n")):
+            body = body[len(description) :].lstrip("\n")
 
-        # Parse todos from content
         todos = []
-        lines = post.content.split("\n")
-        todo_id_counter = 1
-
-        for line in lines:
-            todo = TodoMarkdownFormat.from_markdown(line, project.name, todo_id_counter)
-            if todo:
-                todos.append(todo)
-                todo_id_counter = max(todo_id_counter, todo.id) + 1
+        notes = []
+        fence = None
+        last_task = None
+        headings = {"## Pinned Tasks", "## Active Tasks", "## Completed Tasks"}
+        todo_id_counter = max((int(m[1]) for m in ID_COMMENT_RE.finditer(body)), default=0) + 1
+        for line in body.split("\n"):
+            stripped = line.lstrip()
+            if fence or stripped.startswith(("```", "~~~")):
+                notes.append(line)
+                if fence is None:
+                    fence = stripped[:3]
+                elif stripped.startswith(fence) and not stripped.strip(fence[0]).strip():
+                    fence = None
+                last_task = None
+                continue
+            if line.startswith("  - ") and last_task is not None:
+                TodoMarkdownFormat.read_detail(last_task, line[4:])
+                continue
+            last_task = TodoMarkdownFormat.from_markdown(line, project.name, todo_id_counter, fallback_time)
+            if last_task is not None:
+                todos.append(last_task)
+                if last_task.id == todo_id_counter:
+                    todo_id_counter += 1
+            elif line not in headings:
+                notes.append(line)
+        if fence:
+            raise ValueError("Close the Markdown code fence before editing this project.")
+        project.markdown_notes = "\n".join(notes).strip("\n") or project.markdown_notes
 
         todos_by_id = {todo.id: todo for todo in todos}
         for todo in todos:
@@ -460,12 +334,75 @@ class ProjectMarkdownFormat:
         return project, todos
 
 
+def write_text_atomic(path: Path, content: str) -> None:
+    """Store UTF-8 without platform newline conversion, including iCalendar CRLF."""
+    write_bytes_atomic(path, content.encode("utf-8"))
+
+
+def write_bytes_atomic(path: Path, content: bytes) -> None:
+    """Write via a same-directory temp file and atomic replace."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = None
+
+    try:
+        with tempfile.NamedTemporaryFile(
+            "wb",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp_file:
+            tmp_path = Path(tmp_file.name)
+            tmp_file.write(content)
+            tmp_file.flush()
+            os.fsync(tmp_file.fileno())
+
+        tmp_path.replace(path)
+    except Exception:
+        if tmp_path is not None:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
+
+
 class Storage:
     """File-based storage for Todo CLI using markdown files."""
 
     def __init__(self, config: ConfigModel):
         self.config = config
+        self._originals: dict[Path, Optional[str]] | None = None
         self._ensure_directories()
+
+    @contextmanager
+    def transaction(self):
+        """Serialize local read/modify/write cycles. Roll back prior replacements on failure."""
+        from filelock import FileLock, Timeout
+
+        if self._originals is not None:
+            yield self
+            return
+        lock = FileLock(str(Path(self.config.data_dir) / ".write.lock"), timeout=10)
+        try:
+            lock.acquire()
+        except (Timeout, OSError) as exc:
+            raise StorageError(
+                "Cannot acquire the task write lock.", suggestion="Check permissions or retry shortly."
+            ) from exc
+        self._originals = {}
+        try:
+            yield self
+        except BaseException:
+            for path, original in reversed(self._originals.items()):
+                if original is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    self._write_text_atomic(path, original)
+            raise
+        finally:
+            self._originals = None
+            lock.release()
 
     def _ensure_directories(self):
         """Ensure necessary directories exist."""
@@ -473,35 +410,9 @@ class Storage:
         Path(self.config.data_dir, "projects").mkdir(parents=True, exist_ok=True)
         Path(self.config.backup_dir).mkdir(parents=True, exist_ok=True)
 
-    def _write_text_atomic(self, path: Path, content: str) -> None:
-        """Write text via a same-directory temp file and atomic replace."""
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp_path = None
+    _write_text_atomic = staticmethod(write_text_atomic)
 
-        try:
-            with tempfile.NamedTemporaryFile(
-                "w",
-                encoding="utf-8",
-                dir=path.parent,
-                prefix=f".{path.name}.",
-                suffix=".tmp",
-                delete=False,
-            ) as tmp_file:
-                tmp_path = Path(tmp_file.name)
-                tmp_file.write(content)
-                tmp_file.flush()
-                os.fsync(tmp_file.fileno())
-
-            tmp_path.replace(path)
-        except Exception:
-            if tmp_path is not None:
-                try:
-                    tmp_path.unlink(missing_ok=True)
-                except OSError:
-                    pass
-            raise
-
-    def load_project(self, project_name: str) -> Tuple[Optional[Project], List[Todo]]:
+    def load_project(self, project_name: str) -> Tuple[Project, List[Todo]]:
         """Load a project and its todos from markdown file."""
         project_name = validate_project_name(project_name)
         project_path = self.config.get_project_path(project_name)
@@ -514,8 +425,12 @@ class Storage:
         try:
             with open(project_path, "r", encoding="utf-8") as f:
                 content = f.read()
+                stamp = datetime.fromtimestamp(os.fstat(f.fileno()).st_mtime, tz=timezone.utc)
 
-            return ProjectMarkdownFormat.from_markdown(content)
+            project, todos = ProjectMarkdownFormat.from_markdown(content, project_name, stamp)
+            if project.name != project_name:
+                raise ValueError(f"File declares a different project ({project.name!r})")
+            return project, todos
 
         except Exception as e:
             raise StorageError(
@@ -531,9 +446,7 @@ class Storage:
         # Safety check: detect duplicate IDs before saving
         ids = [t.id for t in todos]
         if len(ids) != len(set(ids)):
-            raise ValueError(
-                f"Duplicate todo IDs detected in project '{project.name}': {ids}"
-            )
+            raise ValueError(f"Duplicate todo IDs detected in project '{project.name}': {ids}")
 
         try:
             # Update project stats
@@ -547,7 +460,12 @@ class Storage:
             # Generate markdown content
             content = ProjectMarkdownFormat.to_markdown(project, todos)
 
+            remember = self._originals is not None and project_path not in self._originals
+            if remember:
+                original = project_path.read_text(encoding="utf-8") if project_path.exists() else None
             self._write_text_atomic(project_path, content)
+            if remember and self._originals is not None:
+                self._originals[project_path] = original
 
             return True
 
@@ -566,7 +484,7 @@ class Storage:
             return []
 
         project_files = projects_dir.glob("*.md")
-        return [f.stem for f in project_files]
+        return sorted(f.stem for f in project_files if f.is_file())
 
     def delete_project(self, project_name: str) -> bool:
         """Delete a project file."""
@@ -575,7 +493,10 @@ class Storage:
 
         try:
             if project_path.exists():
-                self.backup_project(project_name)
+                if not self.backup_project(project_name):
+                    raise StorageError(f"Could not back up project '{project_name}' before removal.")
+                if self._originals is not None and project_path not in self._originals:
+                    self._originals[project_path] = project_path.read_text(encoding="utf-8")
                 project_path.unlink()
                 return True
             return False
@@ -585,9 +506,7 @@ class Storage:
                 suggestion="Check file permissions and try again.",
             ) from e
 
-    def backup_project(
-        self, project_name: str, backup_path: Optional[Path] = None
-    ) -> bool:
+    def backup_project(self, project_name: str, backup_path: Optional[Path] = None) -> bool:
         """Create a backup of a project file."""
         project_name = validate_project_name(project_name)
         project_path = self.config.get_project_path(project_name)
@@ -596,7 +515,7 @@ class Storage:
             return False
 
         if backup_path is None:
-            timestamp = now_utc().strftime("%Y-%m-%d_%H-%M-%S")
+            timestamp = now_utc().strftime("%Y-%m-%d_%H-%M-%S-%f")
             backup_dir = self.config.get_backup_path(timestamp)
             backup_dir.mkdir(parents=True, exist_ok=True)
             backup_path = backup_dir / f"{project_name}.md"
@@ -615,160 +534,142 @@ class Storage:
 
     def get_next_todo_id(self, project_name: Optional[str] = None) -> int:
         """Get the next available todo ID globally across all projects.
-        
+
         Args:
             project_name: Optional project name (kept for backward compatibility)
-            
+
         Returns:
             Next unique ID across all projects
         """
-        all_todos = self.get_all_todos()
-        if not all_todos:
-            return 1
+        return max((t.id for t in self.get_all_todos()), default=0) + 1
 
-        max_id = max(todo.id for todo in all_todos)
-        return max_id + 1
-    
     def get_all_projects(self) -> List[str]:
         """Get all project names (alias for list_projects)."""
         return self.list_projects()
-    
+
     def get_all_todos(self) -> List[Todo]:
         """Get all todos from all projects.
-        
+
         Returns:
             List of all todos across all projects
         """
         all_todos = []
         projects = self.list_projects()
-        
+
         # Include default project if no projects exist
         if not projects:
             projects = [self.config.default_project]
-        
+
         for project_name in projects:
             _, todos = self.load_project(project_name)
             if todos:
                 all_todos.extend(todos)
-        
+
         return all_todos
-    
+
     def get_todo(self, todo_id: int, project: Optional[str] = None) -> Optional[Todo]:
         """Get a specific todo by ID.
-        
+
         Args:
             todo_id: ID of the todo to find
             project: Optional project name to search in (searches all if None)
-            
+
         Returns:
             Todo object if found, None otherwise
         """
         todo_id = validate_todo_id(todo_id)
         project = validate_project_name(project)
 
-        if project:
-            # Search in specific project
-            _, todos = self.load_project(project)
+        found = self.find_task(todo_id, project)
+        return found[2] if found else None
+
+    def find_task(self, todo_id: int, project: Optional[str] = None):
+        """Resolve a legacy ID only if the supplied scope identifies exactly one row."""
+        found = None
+        for name in [project] if project else self.list_projects():
+            obj, todos = self.load_project(name)
             for todo in todos:
-                if todo.id == todo_id:
-                    return todo
-        else:
-            # Search all projects
-            for todo in self.get_all_todos():
-                if todo.id == todo_id:
-                    return todo
-        return None
-    
+                if todo.id != todo_id:
+                    continue
+                if found:
+                    raise StorageError(
+                        f"Task {todo_id} occurs in multiple projects or rows.",
+                        suggestion="Specify a project or repair duplicate IDs before continuing.",
+                    )
+                found = obj, todos, todo
+        return found
+
     def add_todo(self, todo: Todo) -> int:
         """Add a new todo to storage.
-        
+
         Args:
             todo: Todo object to add
-            
+
         Returns:
             ID of the added todo
         """
         project_name = validate_project_name(todo.project or self.config.default_project)
         todo.project = project_name
-        project, todos = self.load_project(project_name)
-        
-        # Ensure unique ID globally across all projects
-        if not todo.id:
-            todo.id = self.get_next_todo_id()
-        else:
-            # Check for duplicate IDs across all projects
-            all_todos = self.get_all_todos()
-            existing_ids = {t.id for t in all_todos}
-            if todo.id in existing_ids:
-                todo.id = self.get_next_todo_id()
-        
-        todos.append(todo)
-        self.save_project(project, todos)
-        return todo.id
-    
+        with self.transaction():
+            project, todos = self.load_project(project_name)
+            ids = {t.id for t in todos}
+            for name in self.list_projects():
+                if name != project_name:
+                    ids.update(t.id for t in self.load_project(name)[1])
+            if todo.id <= 0 or todo.id in ids:
+                todo.id = max(ids, default=0) + 1
+            todos.append(todo)
+            self.save_project(project, todos)
+            return todo.id
+
     def update_todo(self, todo: Todo) -> bool:
         """Update an existing todo in storage.
-        
+
         Args:
             todo: Todo object with updated data
-            
+
         Returns:
             True if updated successfully, False otherwise
         """
         todo.id = validate_todo_id(todo.id)
         project_name = validate_project_name(todo.project or self.config.default_project)
         todo.project = project_name
-        project, todos = self.load_project(project_name)
-        
-        # Find and update the todo
-        for i, existing_todo in enumerate(todos):
-            if existing_todo.id == todo.id:
-                todos[i] = todo
-                return self.save_project(project, todos)
-        
-        # If not found in the expected project, search all projects
-        for proj_name in self.list_projects():
-            if proj_name == project_name:
-                continue
-            project, todos = self.load_project(proj_name)
-            for i, existing_todo in enumerate(todos):
-                if existing_todo.id == todo.id:
-                    # Found in different project, remove from old and add to new
-                    todos.pop(i)
-                    self.save_project(project, todos)
-                    # Add to new project
-                    return self.add_todo(todo) is not None
-        
-        return False
-    
+        with self.transaction():
+            found = self.find_task(todo.id)
+            if not found:
+                return False
+            project, todos, existing = found
+            if project.name == project_name:
+                todos[todos.index(existing)] = todo
+            else:
+                target, destination = self.load_project(project_name)
+                self.save_project(target, [*destination, todo])
+                todos.remove(existing)
+            return self.save_project(project, todos)
+
     def delete_todo(self, todo_id: int, project: Optional[str] = None) -> bool:
         """Delete a todo from storage.
-        
+
         Args:
             todo_id: ID of the todo to delete
             project: Optional project name to search in (searches all if None)
-            
+
         Returns:
             True if deleted successfully, False otherwise
         """
         todo_id = validate_todo_id(todo_id)
         project = validate_project_name(project)
 
-        if project:
-            project_obj, todos = self.load_project(project)
-            original_count = len(todos)
-            todos = [t for t in todos if t.id != todo_id]
-            if len(todos) < original_count:
-                return self.save_project(project_obj, todos)
-        else:
-            # Search all projects
-            for proj_name in self.list_projects():
-                project_obj, todos = self.load_project(proj_name)
-                original_count = len(todos)
-                todos = [t for t in todos if t.id != todo_id]
-                if len(todos) < original_count:
-                    return self.save_project(project_obj, todos)
-        return False
+        with self.transaction():
+            found = self.find_task(todo_id, project)
+            if not found:
+                return False
+            project_obj, todos, todo = found
+            validate_removal(todo)
+            if todo.children:
+                raise ValidationError("Remove subtasks before deleting a parent.")
+            todos.remove(todo)
+            return self.save_project(project_obj, todos)
 
 
 # Global storage instance
@@ -777,17 +678,18 @@ _storage_instance: Optional[Storage] = None
 
 def get_storage() -> Storage:
     """Get the global storage instance.
-    
+
     Returns:
         Storage instance initialized with current config
     """
     global _storage_instance
-    
-    if _storage_instance is None:
-        from .config import get_config
-        config = get_config()
+
+    from .config import get_config
+
+    config = get_config()
+    if _storage_instance is None or _storage_instance.config is not config:
         _storage_instance = Storage(config)
-    
+
     return _storage_instance
 
 

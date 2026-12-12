@@ -14,7 +14,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -118,6 +118,7 @@ def run_once(config_path: Path, case: CommandCase, timeout: int) -> float:
     env = os.environ.copy()
     env["PYTHONPATH"] = str(SRC)
     env["NO_COLOR"] = "1"
+    env["HOME"] = str(config_path.parent.parent)
     start = time.perf_counter()
     result = subprocess.run(
         command_argv(config_path, case),
@@ -130,9 +131,7 @@ def run_once(config_path: Path, case: CommandCase, timeout: int) -> float:
     )
     elapsed_ms = (time.perf_counter() - start) * 1000
     if result.returncode != 0:
-        raise RuntimeError(
-            f"{case.name} failed with exit {result.returncode}: {result.stderr.strip()}"
-        )
+        raise RuntimeError(f"{case.name} failed with exit {result.returncode}: {result.stderr.strip()}")
     return elapsed_ms
 
 
@@ -166,15 +165,27 @@ def benchmark_dataset(
 ) -> dict[str, Any]:
     """Create one dataset and benchmark all command cases against it."""
     with tempfile.TemporaryDirectory(prefix=f"todo-cli-bench-{task_count}-") as tmp:
-        root = Path(tmp)
-        config_path = write_config(root)
-        seed_tasks(config_path, task_count)
+        # Isolate even code paths that read the default configuration on import.
+        with patch.dict(os.environ, HOME=tmp):
+            config_path = write_config(Path(tmp) / ".todo")
+            seed_tasks(config_path, task_count)
+        if task_count:
+            env = {**os.environ, "HOME": tmp, "PYTHONPATH": str(SRC), "NO_COLOR": "1"}
+            case = CommandCase("verify", ("list", "--all", "--limit", "0", "--json"))
+            result = subprocess.run(
+                command_argv(config_path, case),
+                env=env,
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=timeout,
+            )
+            if len(json.loads(result.stdout)) != task_count:
+                raise RuntimeError("The CLI did not read the requested benchmark dataset.")
         return {
             "task_count": task_count,
-            "commands": [
-                benchmark_case(config_path, case, warmups, runs, timeout)
-                for case in COMMANDS
-            ],
+            "commands": [benchmark_case(config_path, case, warmups, runs, timeout) for case in COMMANDS],
         }
 
 
@@ -192,10 +203,9 @@ def main() -> None:
     args = parser.parse_args()
 
     task_counts = [int(value.strip()) for value in args.task_counts.split(",") if value.strip()]
-    results = [
-        benchmark_dataset(count, args.warmups, args.runs, args.timeout)
-        for count in task_counts
-    ]
+    if not task_counts or min(task_counts) < 0 or args.runs < 1 or args.warmups < 0 or args.timeout <= 0:
+        parser.error("Use nonnegative sizes and warmups, and positive runs and timeout.")
+    results = [benchmark_dataset(count, args.warmups, args.runs, args.timeout) for count in task_counts]
 
     if args.json:
         print(json.dumps({"datasets": results}, indent=2))
@@ -206,8 +216,7 @@ def main() -> None:
     for dataset in results:
         for command in dataset["commands"]:
             print(
-                "| {tasks} | {command} | {median:.2f} | {p95:.2f} | "
-                "{min_ms:.2f} | {max_ms:.2f} | {runs} |".format(
+                "| {tasks} | {command} | {median:.2f} | {p95:.2f} | {min_ms:.2f} | {max_ms:.2f} | {runs} |".format(
                     tasks=dataset["task_count"],
                     command=command["command"],
                     median=command["median_ms"],

@@ -10,11 +10,12 @@ Bridges the web application with the existing CLI storage system, providing:
 
 from pathlib import Path
 from typing import List, Optional, Tuple, Dict, Set
-from datetime import datetime
+from datetime import UTC, datetime
 import json
 import threading
 
-from ..storage import Storage, ProjectMarkdownFormat, TodoMarkdownFormat
+from ..storage import Storage, write_text_atomic
+from ..validation import validate_project_name, validate_task_text
 from ..domain import Todo, Project, TodoStatus, Priority
 from ..config import ConfigModel, get_config
 from .database import DatabaseManager, User, get_db
@@ -27,9 +28,9 @@ from .database import DatabaseManager, User, get_db
 class UserPermissions:
     """Manages user permissions for projects"""
     
-    def __init__(self, db: DatabaseManager):
+    def __init__(self, db: DatabaseManager, profile: Optional[Path] = None):
         self.db = db
-        self.permissions_file = Path.home() / ".todo" / "web_permissions.json"
+        self.permissions_file = (profile or Path(get_config().data_dir)) / "web_permissions.json"
         self._lock = threading.Lock()
         self._ensure_permissions_file()
     
@@ -53,8 +54,7 @@ class UserPermissions:
     
     def _save_permissions(self, permissions: Dict[str, Dict[str, List[str]]]):
         """Save permissions to file"""
-        with open(self.permissions_file, 'w') as f:
-            json.dump(permissions, f, indent=2)
+        write_text_atomic(self.permissions_file, json.dumps(permissions, indent=2))
     
     def grant_project_access(
         self,
@@ -164,7 +164,7 @@ class StorageBridge:
         self.db = db or get_db()
         self.config = config or get_config()
         self.storage = Storage(self.config)
-        self.permissions = UserPermissions(self.db)
+        self.permissions = UserPermissions(self.db, Path(self.config.data_dir))
         self._lock = threading.Lock()
     
     # ========================================================================
@@ -210,24 +210,15 @@ class StorageBridge:
             Created Project object
         """
         # Create project
+        project_name = validate_project_name(project_name)
         project = Project(
-            name=project_name,
-            display_name=project_name,
-            description=description or "",
-            color=color
+            name=project_name, display_name=project_name, description=description or "", color=color or "blue"
         )
-        
-        # Save project
-        with self._lock:
+        with self._lock, self.storage.transaction():
+            if self.config.get_project_path(project_name).exists():
+                raise ValueError(f"Project '{project_name}' already exists.")
             self.storage.save_project(project, [])
-        
-        # Grant user full access
-        self.permissions.grant_project_access(
-            user_id,
-            project_name,
-            ["read", "write", "delete"]
-        )
-        
+            self.permissions.grant_project_access(user_id, project_name, ["read", "write", "delete"])
         return project
     
     def get_user_projects(self, user_id: str) -> List[Project]:
@@ -276,7 +267,8 @@ class StorageBridge:
         user_id: str,
         project_name: str,
         description: Optional[str] = None,
-        color: Optional[str] = None
+        color: Optional[str] = None,
+        display_name: Optional[str] = None,
     ) -> bool:
         """Update a project
         
@@ -294,12 +286,14 @@ class StorageBridge:
         """
         self._check_permission(user_id, project_name, "write")
         
-        with self._lock:
+        with self._lock, self.storage.transaction():
             project, todos = self.storage.load_project(project_name)
             
             if not project:
                 return False
             
+            if display_name is not None:
+                project.display_name = display_name
             if description is not None:
                 project.description = description
             if color is not None:
@@ -307,38 +301,32 @@ class StorageBridge:
             
             return self.storage.save_project(project, todos)
     
-    def delete_project(
-        self,
-        user_id: str,
-        project_name: str
-    ) -> bool:
-        """Delete a project
-        
-        Args:
-            user_id: User ID
-            project_name: Project name
-            
-        Returns:
-            True if deleted successfully
-            
-        Raises:
-            PermissionError: If user doesn't have delete permission
-        """
+    def delete_project(self, user_id: str, project_name: str, *, move_to: Optional[str] = None) -> bool:
+        """Back up and remove a project, optionally keeping all tasks together in another project."""
+        project_name = validate_project_name(project_name)
         self._check_permission(user_id, project_name, "delete")
-        
-        with self._lock:
-            # Backup before delete
-            self.storage.backup_project(project_name)
-            
-            # Delete project
-            success = self.storage.delete_project(project_name)
-            
-            if success:
-                # Revoke all permissions
-                self.permissions.revoke_project_access(user_id, project_name)
-            
-            return success
-    
+        if move_to is not None:
+            move_to = validate_project_name(move_to)
+            if move_to.casefold() == project_name.casefold():
+                raise ValueError("Choose a different project for the tasks.")
+            self._check_permission(user_id, move_to, "write")
+        with self._lock, self.storage.transaction():
+            if not self.config.get_project_path(project_name).exists():
+                return False
+            _, tasks = self.storage.load_project(project_name)
+            if tasks and move_to is None:
+                raise ValueError("Move the tasks before deleting the project.")
+            if move_to and tasks:
+                target, destination = self.storage.load_project(move_to)
+                for task in tasks:
+                    task.project = move_to
+                    task.modified = datetime.now(UTC)
+                self.storage.save_project(target, [*destination, *tasks])
+            if not self.storage.delete_project(project_name):
+                raise ValueError("Project changed before removal.")
+            self.permissions.revoke_project_access(user_id, project_name)
+        return True
+
     # ========================================================================
     # Task Operations
     # ========================================================================
@@ -462,7 +450,7 @@ class StorageBridge:
         """
         self._check_permission(user_id, project_name, "write")
         
-        with self._lock:
+        with self._lock, self.storage.transaction():
             # Load project
             project, todos = self.storage.load_project(project_name)
             
@@ -475,7 +463,7 @@ class StorageBridge:
             # Create todo
             todo = Todo(
                 id=next_id,
-                text=text,
+                text=validate_task_text(text),
                 project=project_name,
                 **kwargs
             )
@@ -517,23 +505,26 @@ class StorageBridge:
         task_project = task.project
         self._check_permission(user_id, task_project, "write")
         
-        with self._lock:
+        with self._lock, self.storage.transaction():
             # Load project
             project, todos = self.storage.load_project(task_project)
             
             # Find and update task
             for i, todo in enumerate(todos):
                 if todo.id == task_id:
-                    # Update fields
+                    if "text" in updates:
+                        updates["text"] = validate_task_text(updates["text"])
+                    if "completed" in updates:
+                        if updates["completed"]:
+                            todo.complete()
+                        else:
+                            todo.reopen()
                     for key, value in updates.items():
-                        if hasattr(todo, key):
+                        if key not in {"id", "project", "created", "completed"} and hasattr(todo, key):
                             setattr(todo, key, value)
-                    
+                    todo.modified = datetime.now(UTC)
                     todos[i] = todo
-                    
-                    # Save
                     self.storage.save_project(project, todos)
-                    
                     return todo
         
         return None
@@ -566,15 +557,8 @@ class StorageBridge:
         self._check_permission(user_id, task_project, "write")
         
         with self._lock:
-            # Load project
-            project, todos = self.storage.load_project(task_project)
-            
-            # Remove task
-            todos = [t for t in todos if t.id != task_id]
-            
-            # Save
-            return self.storage.save_project(project, todos)
-    
+            return self.storage.delete_todo(task_id, task_project)
+
     def toggle_task_completion(
         self,
         user_id: str,
@@ -607,7 +591,7 @@ class StorageBridge:
             project_name,
             status=new_status,
             completed=(new_status == TodoStatus.COMPLETED),
-            completed_date=datetime.utcnow() if new_status == TodoStatus.COMPLETED else None
+            completed_date=datetime.now(UTC) if new_status == TodoStatus.COMPLETED else None
         )
 
 

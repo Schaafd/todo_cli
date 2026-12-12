@@ -1,40 +1,18 @@
-#!/bin/bash
-
-# Shell completion setup for Productivity Ninja CLI
-# 
-# Usage:
-#   source completion_setup.sh
-#   
-# Or add to your shell profile:
-#   echo "source /path/to/completion_setup.sh" >> ~/.zshrc
-
-echo "Setting up shell completion for Productivity Ninja CLI..."
-
-# Detect shell
-if [ -n "$ZSH_VERSION" ]; then
-    # Zsh completion
-    echo "Detected Zsh shell"
-    eval "$(_TODO_COMPLETE=zsh_source todo)"
-    echo "✅ Zsh completion enabled for 'todo' command"
-elif [ -n "$BASH_VERSION" ]; then
-    # Bash completion
-    echo "Detected Bash shell"
-    eval "$(_TODO_COMPLETE=bash_source todo)"
-    echo "✅ Bash completion enabled for 'todo' command"
-else
-    echo "⚠️  Shell not detected. Supported shells: Zsh, Bash"
-    echo "To manually enable completion:"
-    echo "  Zsh: eval \"\$(_TODO_COMPLETE=zsh_source todo)\""
-    echo "  Bash: eval \"\$(_TODO_COMPLETE=bash_source todo)\""
+#!/usr/bin/env bash
+# Source this file from a running Bash or Zsh shell. No startup file is edited.
+if ! command -v todo >/dev/null 2>&1; then
+    printf '%s\n' 'Install todo and put it on PATH before enabling completion.' >&2
+    return 1 2>/dev/null || exit 1
 fi
 
-echo ""
-echo "🎉 Shell completion is now active!"
-echo "Try typing 'todo <TAB>' to see available commands"
-echo ""
-echo "To make this permanent, add this line to your shell profile:"
-if [ -n "$ZSH_VERSION" ]; then
-    echo "  echo 'eval \"\$(_TODO_COMPLETE=zsh_source todo)\"' >> ~/.zshrc"
-elif [ -n "$BASH_VERSION" ]; then
-    echo "  echo 'eval \"\$(_TODO_COMPLETE=bash_source todo)\"' >> ~/.bashrc"
+if [ -n "${ZSH_VERSION:-}" ]; then
+    if ! command -v compdef >/dev/null 2>&1; then
+        autoload -Uz compinit && compinit -D || return 1
+    fi
+    todo completion install --shell zsh && source "$HOME/.todo/completions/zsh/_todo"
+elif [ -n "${BASH_VERSION:-}" ]; then
+    todo completion install --shell bash && source "$HOME/.todo/completions/todo.bash"
+else
+    printf '%s\n' 'Use source ./completion_setup.sh in Bash or Zsh. For Fish use todo completion install --shell fish.' >&2
+    return 1 2>/dev/null || exit 1
 fi

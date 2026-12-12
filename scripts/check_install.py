@@ -1,0 +1,75 @@
+"""Install, update and uninstall in a temporary uv tool directory and home."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from check_terminal import check
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def verify(directory: Path) -> None:
+    uv = shutil.which("uv")
+    if not uv:
+        raise SystemExit("Install uv first.")
+    home, tools, bin_dir = directory / "home", directory / "tools", directory / "bin"
+    home.mkdir()
+    exe = bin_dir / "todo"
+    installer = ROOT / "install.sh"
+    env = {
+        **os.environ,
+        "HOME": str(home),
+        "UV_TOOL_DIR": str(tools),
+        "UV_TOOL_BIN_DIR": str(bin_dir),
+        "UV_CACHE_DIR": subprocess.check_output([uv, "cache", "dir"], text=True).strip(),
+        "XDG_CONFIG_HOME": str(home / ".config"),
+        "XDG_DATA_HOME": str(home / ".local/share"),
+        "PATH": os.pathsep.join((str(bin_dir), os.environ["PATH"])),
+        "TODO_PYTHON": sys.executable,
+        "PYTHON_KEYRING_BACKEND": "keyring.backends.null.Keyring",
+    }
+    for key in ("PYTHONPATH", "VIRTUAL_ENV", "_TODO_COMPLETE", "UV_PROJECT_ENVIRONMENT"):
+        env.pop(key, None)
+
+    def run(*args: str | Path) -> str:
+        return subprocess.check_output(args, cwd=directory, env=env, timeout=180, text=True)
+
+    # Fail closed if the active version of uv doesn't honor a sandbox path.
+    for args, expected in (([], tools), (["--bin"], bin_dir)):
+        if Path(run(uv, "tool", "dir", *args).strip()).resolve() != expected.resolve():
+            raise SystemExit("uv is not using the temporary tool directories.")
+    print(run(installer), end="")
+    if str(exe) not in run(installer, "status"):
+        raise SystemExit("Installation did not report the expected executable.")
+    run(exe, "quick", "Check [proofs]", "-p", "press", "--tag", "review")
+    data = home / ".todo"
+    saved = run(exe, "list", "--json")
+    rows = json.loads(saved)
+    if len(rows) != 1 or rows[0]["text"] != "Check [proofs]" or rows[0]["tags"] != ["review"]:
+        raise SystemExit("Could not read the task created with the installed tool.")
+    project = data / "projects" / "press.md"
+    original = {f: f.read_bytes() for f in (project, data / "config.yaml")}
+    run(installer, "update")
+    if saved != run(exe, "list", "--json"):
+        raise SystemExit("Update changed task data.")
+    run(exe, "completion", "install", "--shell", "zsh")
+    run(exe, "completion", "uninstall", "--shell", "zsh")
+    terminal_home = directory / "terminal"
+    terminal_home.mkdir()
+    check(str(exe), terminal_home)
+    run(installer, "uninstall")
+    if exe.exists() or exe.is_symlink() or any(f.read_bytes() != before for f, before in original.items()):
+        raise SystemExit("Uninstall left an executable or changed user files.")
+    print("Install, update, completion and uninstall passed. Project and config bytes are unchanged.")
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory(prefix="todo lifecycle ") as temp:
+        verify(Path(temp))

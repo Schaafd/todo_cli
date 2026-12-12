@@ -302,7 +302,7 @@ class ThingsAdapter(SyncAdapter):
         self._areas_id_cache: Dict[str, str] = {}  # id -> name
 
     def _make_api(self) -> ThingsAPI:
-        return ThingsAPI(self.token, self.base_url)
+        return ThingsAPI(self._required_credential(self.token), self.base_url)
 
     def get_required_credentials(self) -> List[str]:
         return ["things_token"]

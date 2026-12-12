@@ -1,10 +1,9 @@
 """Input validation helpers shared across CLI, application, and storage code."""
 
 import re
-from typing import Iterable, Optional
+from typing import Iterable, Optional, overload
 
 from .core.errors import ValidationError
-
 
 MAX_TASK_TEXT_LENGTH = 500
 TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -19,12 +18,22 @@ def validate_task_text(text: str, *, field_name: str = "task text") -> str:
             f"{field_name.capitalize()} cannot be empty.",
             suggestion="Add a short task description.",
         )
+    if CONTROL_CHARS.search(stripped):
+        raise ValidationError(f"{field_name.capitalize()} must be a single line without control characters.")
     if len(stripped) > MAX_TASK_TEXT_LENGTH:
         raise ValidationError(
             f"{field_name.capitalize()} is too long ({len(stripped)} characters). Maximum is {MAX_TASK_TEXT_LENGTH}.",
             suggestion="Keep the task title short and put details in notes or description.",
         )
     return stripped
+
+
+@overload
+def validate_project_name(project_name: str, *, field_name: str = "project") -> str: ...
+
+
+@overload
+def validate_project_name(project_name: None, *, field_name: str = "project") -> None: ...
 
 
 def validate_project_name(project_name: Optional[str], *, field_name: str = "project") -> Optional[str]:
@@ -83,3 +92,9 @@ def validate_parsed_task(parsed) -> None:
     parsed.project = validate_project_name(parsed.project)
     parsed.tags = validate_name_tokens(parsed.tags, field_name="tag")
     parsed.context = validate_name_tokens(parsed.context, field_name="context")
+
+
+def validate_removal(task, removing: set[int] | None = None) -> None:
+    linked = set(task.depends_on) | set(task.blocks)
+    if linked - (removing or set()):
+        raise ValidationError(f"Task {task.id} has dependencies. Remove links with todo dep remove first.")

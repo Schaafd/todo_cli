@@ -2,6 +2,7 @@
 
 import click
 from rich.console import Console
+from rich.markup import escape
 
 from ..config import get_config
 from ..storage import Storage
@@ -71,28 +72,29 @@ def status(test: bool) -> None:
 
     if test:
         get_console().print("\n[primary]📨 Testing notifications...[/primary]")
-        test_results = notification_manager.test_notifications()
-
-        for method, success in test_results.items():
-            icon = "✅" if success else "❌"
-            status_text = "Success" if success else "Failed"
-            get_console().print(f"  {icon} {method.title()}: {status_text}")
+        _report_delivery(notification_manager.test_notifications())
 
 
 @notify.command()
 @click.option("--enabled/--disabled", default=None, help="Enable or disable notifications")
 @click.option("--desktop/--no-desktop", default=None, help="Enable or disable desktop notifications")
 @click.option("--email/--no-email", default=None, help="Enable or disable email notifications")
-@click.option("--due-soon-hours", type=int, help="Hours before due date to notify")
-@click.option("--overdue-hours", type=int, help="Hours between overdue reminders")
-@click.option("--quiet-start", type=int, help="Quiet hours start (24-hour format)")
-@click.option("--quiet-end", type=int, help="Quiet hours end (24-hour format)")
+@click.option("--due-soon-hours", type=click.IntRange(min=1), help="Hours before due date to notify")
+@click.option("--overdue-hours", type=click.IntRange(min=1), help="Hours between overdue reminders")
+@click.option("--quiet-start", type=click.IntRange(0, 23), help="Quiet hours start (24-hour format)")
+@click.option("--quiet-end", type=click.IntRange(0, 23), help="Quiet hours end (24-hour format)")
 @click.option("--quiet/--no-quiet", default=None, help="Enable or disable quiet hours")
 @click.option("--email-address", help="Email address for notifications")
 @click.option("--smtp-server", help="SMTP server hostname")
-@click.option("--smtp-port", type=int, help="SMTP server port")
+@click.option("--smtp-port", type=click.IntRange(1, 65535), help="SMTP server port")
 @click.option("--smtp-username", help="SMTP username")
-@click.option("--smtp-password", help="SMTP password (use with caution)")
+@click.option(
+    "--smtp-password",
+    prompt="SMTP password",
+    prompt_required=False,
+    hide_input=True,
+    help="Prompt for a password to save in the system keyring.",
+)
 def config(
     enabled: bool | None,
     desktop: bool | None,
@@ -152,6 +154,9 @@ def config(
         changes_made = True
 
     if smtp_server:
+        if prefs.smtp_server != smtp_server:
+            prefs.smtp_keyring = False
+            prefs.smtp_password = None
         prefs.smtp_server = smtp_server
         changes_made = True
 
@@ -160,13 +165,13 @@ def config(
         changes_made = True
 
     if smtp_username:
+        if prefs.smtp_username != smtp_username:
+            prefs.smtp_keyring = False
+            prefs.smtp_password = None
         prefs.smtp_username = smtp_username
         changes_made = True
 
     if smtp_password:
-        get_console().print(
-            "[warning]⚠️  Warning: Passwords are stored in plain text. Consider using app-specific passwords.[/warning]"
-        )
         prefs.smtp_password = smtp_password
         changes_made = True
 
@@ -178,7 +183,7 @@ def config(
 
 
 @notify.command()
-@click.option("--limit", "-l", type=int, default=20, help="Number of notifications to show")
+@click.option("--limit", "-l", type=click.IntRange(min=1), default=20, help="Number of notifications to show")
 @click.option(
     "--type",
     "notification_type",
@@ -216,8 +221,8 @@ def history(limit: int, notification_type: str | None) -> None:
         icon = type_icons.get(notification.type, "🔔")
         status_text = "✅" if notification.sent_at else "⏸️"
 
-        get_console().print(f"{icon} {status_text} [{time_str}] [bold]{notification.title}[/bold]")
-        get_console().print(f"    [muted]{notification.message}[/muted]")
+        get_console().print(f"{icon} {status_text} [{time_str}] [bold]{escape(notification.title)}[/bold]")
+        get_console().print(f"    [muted]{escape(notification.message)}[/muted]")
 
         if notification.todo_id:
             get_console().print(f"    [muted]Task ID: {notification.todo_id}[/muted]")
@@ -235,55 +240,42 @@ def test(title: str, message: str) -> None:
     notification_manager = NotificationManager()
 
     if not notification_manager.preferences.enabled:
-        get_console().print("[error]❌ Notifications are disabled. Enable with: todo notify config --enabled[/error]")
-        return
+        raise click.ClickException("Notifications are disabled. Use todo notify config --enabled.")
+    results = notification_manager.test_notifications(title, message)
+    _report_delivery(results)
 
-    get_console().print("[primary]📨 Sending test notification...[/primary]")
 
-    results = {}
-    if notification_manager.preferences.desktop_enabled:
-        results["desktop"] = notification_manager.scheduler.test_notification(title, message)
-
-    if notification_manager.preferences.email_enabled:
-        results["email"] = notification_manager.scheduler.email_delivery.is_available()
-
-    success_count = 0
-    for method, success in results.items():
-        icon = "✅" if success else "❌"
-        status_text = "Success" if success else "Failed"
-        get_console().print(f"  {icon} {method.title()}: {status_text}")
-        if success:
-            success_count += 1
-
-    if success_count > 0:
-        get_console().print(f"\n[success]✅ Sent test notification via {success_count} method(s)[/success]")
-    else:
-        get_console().print("\n[error]❌ No test notifications could be sent[/error]")
-        get_console().print("[muted]Check your notification settings with: todo notify status[/muted]")
+def _report_delivery(results: dict[str, bool]) -> None:
+    if not results:
+        raise click.ClickException("Enable at least one delivery method first.")
+    for method, sent in results.items():
+        click.echo(f"{method.title()}: {'Sent' if sent else 'Not sent'}")
+    if not all(results.values()):
+        raise click.ClickException("Delivery failed or was suppressed. Check todo notify status and quiet hours.")
 
 
 @notify.command()
-def check() -> None:
+@click.option("--dry-run", is_flag=True, help="Preview eligible reminders without sending anything.")
+def check(dry_run: bool) -> None:
     """Check for due and overdue tasks and send notifications."""
     from ..services import NotificationManager
 
-    storage = get_storage()
-    config_data = get_config()
     notification_manager = NotificationManager()
-
     if not notification_manager.preferences.enabled:
-        get_console().print("[yellow]Notifications are disabled. Enable with: todo notify config --enabled[/yellow]")
+        click.echo("Notifications are disabled. Enable with todo notify config --enabled.")
         return
-
-    all_todos = []
-    projects = storage.list_projects()
-    if not projects:
-        projects = [config_data.default_project]
-
-    for project_name in projects:
-        _, todos = storage.load_project(project_name)
-        if todos:
-            all_todos.extend(todos)
+    all_todos = get_storage().get_all_todos()
+    if dry_run:
+        scheduler = notification_manager.scheduler
+        pending = [
+            *scheduler.create_due_soon_notifications(all_todos),
+            *scheduler.create_overdue_notifications(all_todos),
+        ]
+        eligible = [notice for notice in pending if scheduler.should_send_notification(notice)]
+        click.echo(f"{len(eligible)} eligible reminders. Dry run. Nothing sent.")
+        for notice in eligible:
+            click.echo(f"{notice.todo_id}  {notice.message}")
+        return
 
     get_console().print("[primary]🔍 Checking for due and overdue tasks...[/primary]")
 

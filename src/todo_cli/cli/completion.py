@@ -1,12 +1,9 @@
 """Shell completion commands for the Todo CLI."""
 
-import io
-from contextlib import redirect_stdout
 from pathlib import Path
 
 import click
-from click.shell_completion import shell_complete
-
+from click.shell_completion import get_completion_class
 
 SUPPORTED_SHELLS = ("bash", "zsh", "fish")
 
@@ -15,10 +12,16 @@ def create_completion_group(root_command: click.Command) -> click.Group:
     """Create completion commands bound to the root CLI command."""
 
     def completion_source(shell: str) -> str:
-        buffer = io.StringIO()
-        with redirect_stdout(buffer):
-            shell_complete(root_command, {}, "todo", "_TODO_COMPLETE", f"{shell}_source")
-        return buffer.getvalue()
+        generator = get_completion_class(shell)
+        if generator is None:
+            raise click.ClickException(f"No completion generator for {shell}.")
+        # Match the final newline in scripts previously generated via click.echo.
+        source = generator(root_command, {}, "todo", "_TODO_COMPLETE").source() + "\n"
+        if shell == "bash":
+            # macOS still ships Bash 3.2, without nosort or compopt.
+            source = source.replace("complete -o nosort -F", "complete -F")
+            source = source.replace("compopt -o ", "type compopt >/dev/null 2>&1 && compopt -o ")
+        return source
 
     def default_completion_path(shell: str) -> Path:
         home = Path.home()
@@ -28,14 +31,21 @@ def create_completion_group(root_command: click.Command) -> click.Group:
             return home / ".todo" / "completions" / "zsh" / "_todo"
         return home / ".todo" / "completions" / "todo.bash"
 
-    def write_completion_file(path: Path, source: str) -> bool:
-        if path.exists() and path.read_text(encoding="utf-8") == source:
-            return False
+    def check_file(path: Path, source: str) -> bool:
+        """Only manage a regular file containing our generated script."""
+        if not path.is_symlink():
+            if not path.exists():
+                return False
+            if path.is_file() and path.read_bytes() == source.encode("utf-8"):
+                return True
+        raise click.ClickException(f"Refusing to change {path}. Keep your file or select a different --path.")
 
+    def write_completion_file(path: Path, source: str) -> bool:
+        if check_file(path, source):
+            return False
         path.parent.mkdir(parents=True, exist_ok=True)
-        temp_path = path.with_name(f".{path.name}.tmp")
-        temp_path.write_text(source, encoding="utf-8")
-        temp_path.replace(path)
+        with path.open("x", encoding="utf-8", newline="") as stream:
+            stream.write(source)
         return True
 
     def activation_hint(shell: str, path: Path) -> str:
@@ -102,7 +112,7 @@ def create_completion_group(root_command: click.Command) -> click.Group:
     def completion_uninstall(shell, install_path):
         """Remove an installed shell completion script."""
         path = install_path or default_completion_path(shell)
-        if not path.exists():
+        if not check_file(path, completion_source(shell)):
             click.echo(f"No {shell} completion installed at {path}")
             return
 

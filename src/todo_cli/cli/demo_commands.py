@@ -15,7 +15,7 @@ def demo_group():
 
 
 @demo_group.command("populate")
-@click.option("--count", "-n", type=int, default=30, help="Number of tasks to generate")
+@click.option("--count", "-n", type=click.IntRange(min=1), default=30, help="Number of tasks to generate")
 @click.option("--seed", "-s", type=int, default=None, help="Random seed for reproducible data")
 @click.option("--yes", "-y", is_flag=True, help="Skip confirmation prompt")
 def populate(count: int, seed, yes: bool):
@@ -24,9 +24,7 @@ def populate(count: int, seed, yes: bool):
 
     existing = gen.get_demo_count()
     if existing > 0 and not yes:
-        if not click.confirm(
-            f"There are already {existing} demo tasks. Add {count} more?"
-        ):
+        if not click.confirm(f"There are already {existing} demo tasks. Add {count} more?"):
             console.print("[yellow]Aborted.[/yellow]")
             return
 

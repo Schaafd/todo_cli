@@ -241,7 +241,7 @@ class AppSyncConfigManager:
             
             # Convert provider configurations
             for provider, settings in self.providers.items():
-                provider_data = settings.model_dump()
+                provider_data = settings.model_dump(mode="json")
                 # Convert enum values to strings
                 for key, value in provider_data.items():
                     if hasattr(value, 'value'):
@@ -452,12 +452,12 @@ class AppSyncConfigManager:
         
         for provider, settings in self.providers.items():
             # Export settings without sensitive data
-            provider_data = settings.model_dump()
+            provider_data = settings.model_dump(mode="json")
             provider_data.pop('credentials', None)  # Don't export credentials
             data['providers'][provider.value] = provider_data
         
         with open(file_path, 'w') as f:
-            yaml.dump(data, f, default_flow_style=False, indent=2)
+            _dump_sync_config(data, f)
         
         self.logger.info(f"Exported app sync config to {file_path}")
     
@@ -469,7 +469,9 @@ class AppSyncConfigManager:
             merge: Whether to merge with existing config or replace
         """
         with open(file_path, 'r') as f:
-            data = yaml.safe_load(f)
+            data = _load_sync_config(f)
+            if not data:
+                raise ValueError("Cannot import empty or invalid settings.")
         
         if not merge:
             self.global_settings = GlobalSyncSettings()
@@ -552,8 +554,9 @@ _config_manager: Optional[AppSyncConfigManager] = None
 def get_app_sync_config_manager() -> AppSyncConfigManager:
     """Get the global app sync configuration manager."""
     global _config_manager
-    if _config_manager is None:
-        _config_manager = AppSyncConfigManager()
+    config_dir = get_config_dir()
+    if _config_manager is None or _config_manager.config_dir != config_dir:
+        _config_manager = AppSyncConfigManager(config_dir)
     return _config_manager
 
 

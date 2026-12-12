@@ -28,7 +28,7 @@ import inspect
 
 from ..domain import Todo, Priority, TodoStatus
 from .analytics import AnalyticsReport, ProductivityAnalyzer
-from .dashboard import Widget, WidgetData, DataSource, Dashboard
+from .dashboard import Widget, WidgetData, DataSource, Dashboard, DashboardManager
 from ..config import get_config
 
 
@@ -137,8 +137,8 @@ class PluginAPI:
     
     def get_todos(self) -> List[Todo]:
         """Get all todos - plugins can use this for analysis"""
-        # In a real implementation, this would connect to the todo storage
-        return []
+        from ..storage import get_storage
+        return get_storage().get_all_todos()
     
     def get_analytics_report(self, timeframe: str = "weekly") -> AnalyticsReport:
         """Get analytics report"""
@@ -146,12 +146,11 @@ class PluginAPI:
         from .analytics import AnalyticsTimeframe
         return analyzer.analyze_productivity(self.get_todos(), AnalyticsTimeframe(timeframe))
     
-    def register_dashboard_widget(self, widget_class: Type[DataSource]):
+    def register_dashboard_widget(self, widget_class: Callable[[], DataSource]):
         """Register a custom dashboard widget data source"""
-        if hasattr(self.plugin_manager, 'dashboard_manager'):
-            widget_instance = widget_class()
-            self.plugin_manager.dashboard_manager.data_sources[widget_instance.name] = widget_instance
-    
+        widget_instance = widget_class()
+        self.plugin_manager.dashboard_manager.data_sources[widget_instance.name] = widget_instance
+
     def emit_event(self, event_type: str, data: Any):
         """Emit an event to other plugins"""
         self.plugin_manager.emit_event(event_type, data)
@@ -281,6 +280,8 @@ class PluginManager:
         self.event_handlers: Dict[str, List[Callable]] = {}
         self.plugin_configs: Dict[str, Dict[str, Any]] = {}
         
+        self._dashboard_manager: DashboardManager | None = None
+
         # Initialize API
         self.api = PluginAPI(self)
         
@@ -288,6 +289,12 @@ class PluginManager:
         self._load_plugin_registry()
         self._load_plugin_configs()
     
+    @property
+    def dashboard_manager(self) -> DashboardManager:
+        if self._dashboard_manager is None:
+            self._dashboard_manager = DashboardManager()
+        return self._dashboard_manager
+
     def _load_plugin_registry(self):
         """Load plugin registry from disk"""
         registry_file = self.plugins_dir / "registry.json"
@@ -706,8 +713,7 @@ class SampleDashboardPlugin(DashboardPlugin):
     
     def initialize(self) -> bool:
         # Register custom widget data sources
-        custom_source = self.create_data_source("custom_metric")
-        self.api.register_dashboard_widget(type(custom_source))
+        self.api.register_dashboard_widget(CustomMetricDataSource)
         return True
     
     def cleanup(self):
@@ -733,13 +739,13 @@ class CustomMetricDataSource(DataSource):
         todos = params.get('todos', [])
         
         # Example custom metric: tasks per project ratio
-        projects = {}
+        projects: dict[str, int] = {}
         for todo in todos:
             project = todo.project or "No Project"
             projects[project] = projects.get(project, 0) + 1
         
         if projects:
-            max_project = max(projects, key=projects.get)
+            max_project = max(projects, key=projects.__getitem__)
             max_count = projects[max_project]
             total = sum(projects.values())
             ratio = (max_count / total * 100) if total > 0 else 0

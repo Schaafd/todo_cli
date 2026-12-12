@@ -4,7 +4,6 @@ import os
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Any
 
 import click
 from rich.console import Console
@@ -28,12 +27,14 @@ def get_storage() -> Storage:
 
 
 @click.command()
-@click.argument("format_type", type=click.Choice(["json", "csv", "markdown", "md", "html", "pdf", "ical", "yaml", "tsv"]))
+@click.argument(
+    "format_type", type=click.Choice(["json", "csv", "markdown", "md", "html", "pdf", "ical", "yaml", "tsv"])
+)
 @click.option("--output", "-o", help="Output file path (auto-generated if not specified)")
 @click.option("--project", "-p", help="Export specific project only")
-@click.option("--include-completed", is_flag=True, default=True, help="Include completed tasks")
-@click.option("--no-completed", "exclude_completed", is_flag=True, help="Exclude completed tasks")
-@click.option("--include-metadata", is_flag=True, default=True, help="Include extended metadata")
+@click.option("--include-completed/--no-completed", default=True, help="Include completed tasks (default).")
+@click.option("--include-metadata/--no-metadata", default=True, help="Extended fields for data formats.")
+@click.option("--force", is_flag=True, help="Replace an existing export file.")
 @click.option("--group-by-project", is_flag=True, help="Group tasks by project (Markdown only)")
 @click.option("--open-after", is_flag=True, help="Open the exported file after creation")
 def export(
@@ -41,7 +42,7 @@ def export(
     output: str | None,
     project: str | None,
     include_completed: bool,
-    exclude_completed: bool,
+    force: bool,
     include_metadata: bool,
     group_by_project: bool,
     open_after: bool,
@@ -53,9 +54,6 @@ def export(
         storage = get_storage()
         config = get_config()
         export_manager = ExportManager()
-
-        if exclude_completed:
-            include_completed = False
 
         format_map = {
             "json": ExportFormat.JSON,
@@ -71,27 +69,22 @@ def export(
 
         export_format = format_map[format_type]
 
-        all_todos = []
-        project_info = None
-
-        if project:
-            validated_project = validate_project_name(project)
-            assert validated_project is not None
-            project = validated_project
-            projects: list[str] = [project]
-            project_info, _ = storage.load_project(project)
+        if project is not None:
+            project = validate_project_name(project)
+            project_info, rows = storage.load_project(project)
+            title = getattr(project_info, "display_name", None) or project
         else:
-            projects = storage.list_projects()
-            if not projects:
-                projects = [config.default_project]
-
-        for project_name in projects:
-            _, todos = storage.load_project(project_name)
-            if todos:
-                all_todos.extend(todos)
-
-        if not all_todos:
-            get_console().print("[yellow]No tasks found to export.[/yellow]")
+            rows = storage.get_all_todos()
+            title = "Todo Export"
+        selected = [
+            t
+            for t in rows
+            if (include_completed or not t.completed) and (export_format != ExportFormat.ICAL or t.due_date)
+        ]
+        if not selected:
+            click.echo(
+                "No dated tasks found to export." if export_format == ExportFormat.ICAL else "No tasks found to export."
+            )
             return
 
         if not output:
@@ -100,61 +93,35 @@ def export(
             extension = export_manager.get_file_extension(export_format)
             output = f"todo_export_{project_name}_{timestamp}.{extension}"
 
-        export_kwargs: dict[str, Any] = {
-            "include_completed": include_completed,
-            "include_metadata": include_metadata,
-            "project_name": project_info.display_name if project_info and hasattr(project_info, "display_name") else (project or "Todo Export"),
-        }
-
-        if export_format == ExportFormat.MARKDOWN:
-            export_kwargs["group_by_project"] = group_by_project
-
-        get_console().print(f"[primary]🔄 Exporting {len(all_todos)} tasks to {format_type.upper()}...[/primary]")
-
+        destination = Path(output).expanduser().absolute()
+        if destination.is_symlink() or (destination.exists() and not destination.is_file()):
+            raise TodoCliError(f"Choose a regular file for {destination}.")
+        if destination.exists() and not force:
+            raise TodoCliError(f"{destination} already exists.", suggestion="Use another filename or --force.")
+        if destination.resolve().is_relative_to((Path(config.data_dir) / "projects").resolve()):
+            raise TodoCliError("Export outside the live projects directory.")
         export_manager.export_todos(
-            all_todos,
+            selected,
             export_format,
-            output_path=output,
-            **export_kwargs,
+            output_path=str(destination),
+            include_completed=include_completed,
+            include_metadata=include_metadata,
+            project_name=title,
+            group_by_project=group_by_project,
         )
-
-        exported_todos = all_todos if include_completed else [todo for todo in all_todos if not todo.completed]
-        stats = {
-            "total": len(exported_todos),
-            "completed": sum(1 for todo in exported_todos if todo.completed),
-            "pending": sum(1 for todo in exported_todos if not todo.completed),
-            "overdue": sum(1 for todo in exported_todos if todo.is_overdue() and not todo.completed),
-        }
-
-        get_console().print(f"\n[success]✅ Successfully exported to {output}[/success]")
-        get_console().print(
-            f"[muted]📊 Stats: {stats['total']} total, {stats['completed']} completed, "
-            f"{stats['pending']} pending, {stats['overdue']} overdue[/muted]"
-        )
-
-        file_size = Path(output).stat().st_size
-        if file_size > 1024 * 1024:
-            size_str = f"{file_size / (1024 * 1024):.1f} MB"
-        elif file_size > 1024:
-            size_str = f"{file_size / 1024:.1f} KB"
-        else:
-            size_str = f"{file_size} bytes"
-
-        get_console().print(f"[muted]📁 File size: {size_str}[/muted]")
+        completed = sum(t.completed for t in selected)
+        late = sum(t.is_overdue() for t in selected)
+        click.echo(f"Exported {format_type.upper()} to {destination} ({destination.stat().st_size:,} bytes)")
+        click.echo(f"{len(selected)} total, {completed} completed, {late} overdue")
 
         if open_after:
-            try:
-                import subprocess
+            import subprocess
 
-                if sys.platform == "darwin":
-                    subprocess.run(["open", output])
-                elif sys.platform == "win32":
-                    os.startfile(output)  # type: ignore[attr-defined]
-                else:
-                    subprocess.run(["xdg-open", output])
-                get_console().print(f"[success]🚀 Opened {output}[/success]")
-            except Exception as e:
-                get_console().print(f"[warning]⚠️  Could not open file: {e}[/warning]")
+            if sys.platform == "win32":
+                os.startfile(str(destination))  # type: ignore[attr-defined]
+            else:
+                launcher = "open" if sys.platform == "darwin" else "xdg-open"
+                subprocess.run([launcher, str(destination)], check=True)
 
     except ImportError as e:
         suggestion = None

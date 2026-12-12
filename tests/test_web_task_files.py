@@ -1,0 +1,122 @@
+"""Use the same local profile from the terminal and its optional PWA."""
+
+import json
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner
+from fastapi.testclient import TestClient
+
+from todo_cli.cli.tasks import main
+from todo_cli.config import load_config
+from todo_cli.domain import Project, Todo
+from todo_cli.storage import Storage
+from todo_cli.web.server import app, get_todo_storage
+
+
+@pytest.fixture
+def shared_profile(isolated_cli_config):
+    path = isolated_cli_config[0]
+    storage = Storage(load_config(path))
+
+    def run(*args):
+        response = CliRunner().invoke(main, ["--config", str(path), *args])
+        assert response.exit_code == 0, response.output
+        return response.output
+
+    app.dependency_overrides[get_todo_storage] = lambda: storage
+    try:
+        with TestClient(app) as client:
+            yield run, client, storage
+    finally:
+        app.dependency_overrides.pop(get_todo_storage, None)
+
+
+def test_web_task_ids_follow_cli_and_completion_is_consistent(shared_profile):
+    run, client, _ = shared_profile
+    run("quick", "Print", "-p", "press")
+    created = client.post("/api/tasks", json={"title": "Plan", "project": "studio"})
+    assert created.status_code == 200, created.text
+    assert created.json()["id"] == "2"
+    assert client.get("/api/tasks/2").json()["title"] == "Plan"
+    updated = client.put("/api/tasks/2", json={"priority": "critical", "status": "completed"})
+    assert updated.status_code == 200, updated.text
+    task = json.loads(run("show", "2", "--json"))
+    assert task["completed"] and task["completed_date"] and task["priority"] == "critical"
+    reopened = client.put("/api/tasks/studio:2", json={"status": "in_progress"})
+    assert reopened.status_code == 200 and reopened.json()["status"] == "in_progress"
+    task = json.loads(run("show", "2", "--json"))
+    assert not task["completed"] and task["completed_date"] is None
+    assert len(client.get("/api/tasks", params={"status": "in_progress"}).json()) == 1
+    assert client.delete("/api/tasks/2").status_code == 200
+    assert [r["text"] for r in json.loads(run("list", "--json"))] == ["Print"]
+
+
+def test_web_refuses_bad_input_and_ambiguous_id(shared_profile):
+    run, client, storage = shared_profile
+    for extra in ({"due_date": "oops"}, {"title": "Two\nlines"}, {"priority": "tiny"}):
+        assert client.post("/api/tasks", json={"title": "X", **extra}).status_code == 422
+    assert not json.loads(run("list", "--json"))
+    for name in ("first", "second"):
+        storage.save_project(Project(name=name), [Todo(id=1, text=name, project=name)])
+    assert client.delete("/api/tasks/1").status_code == 409
+    assert client.put("/api/tasks/1", json={"title": "ambiguous"}).status_code == 409
+    assert client.get("/api/tasks/second:1").json()["title"] == "second"
+    assert len(storage.get_all_todos()) == 2
+
+
+def test_web_preserves_prerequisites_and_profile_defaults(shared_profile):
+    run, client, _ = shared_profile
+    run("quick", "One")
+    created = client.post("/api/tasks", json={"title": "Two", "priority": "urgent"})
+    assert created.status_code == 200 and created.json()["project"] == "inbox"
+    assert created.json()["priority"] == "critical"
+    run("dep", "add", "2", "1")
+    assert client.get("/api/tasks/2").json()["dependencies"] == ["1"]
+    assert client.delete("/api/tasks/1").status_code == 409
+    assert len(json.loads(run("list", "--json"))) == 2
+
+
+def test_web_reload_keeps_the_selected_profile(monkeypatch, isolated_cli_config):
+    import importlib
+    import os
+
+    from todo_cli.config import Config
+    from todo_cli.web import server
+
+    config_path = isolated_cli_config[0]
+    profile = load_config(config_path)
+    monkeypatch.delenv("_TODO_CLI_WEB_CONFIG", raising=False)
+
+    def start_in_fresh_process(target, **options):
+        assert options["reload"]
+        assert options.get("factory")
+        assert all(Path(directory).is_dir() for directory in options["reload_dirs"])
+        module, function = target.split(":")
+        Config._instance = Config._path = None
+        assert getattr(importlib.import_module(module), function)() is app
+        assert server.get_todo_storage().config.data_dir == profile.data_dir
+
+    monkeypatch.setattr(server.uvicorn, "run", start_in_fresh_process)
+    server.start_server(debug=True)
+    assert "_TODO_CLI_WEB_CONFIG" not in os.environ
+
+
+@pytest.mark.parametrize("port", ["-1", "0", "65536"])
+def test_web_rejects_invalid_ports_before_start(port, isolated_cli_config, monkeypatch):
+    from todo_cli.web import server
+
+    monkeypatch.setattr(server, "start_server", lambda **kwargs: pytest.fail("server should not start"))
+    result = CliRunner().invoke(main, ["--config", str(isolated_cli_config[0]), "web", "start", "--port", port])
+    assert result.exit_code == 2
+    assert "--port" in result.stderr
+
+
+def test_local_homepage_and_script_render_with_the_installed_templates(shared_profile):
+    _, client, _ = shared_profile
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert "app.js" in response.text
+    script = client.get("/static/js/app.js")
+    assert script.status_code == 200 and len(script.content) > 100

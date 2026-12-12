@@ -13,7 +13,6 @@ from datetime import datetime, timezone, timedelta
 from inspect import isawaitable
 from typing import Dict, List, Optional, Any, Union
 from urllib.parse import quote
-from unittest.mock import MagicMock
 
 from ..app_sync_adapter import SyncAdapter, AuthenticationError, NetworkError, ValidationError
 from ..app_sync_models import (
@@ -52,6 +51,7 @@ class AppleRemindersExternalTodoItem(ExternalTodoItem):
             due_date=self.due_date,
             priority=priority_enum,
             status=TodoStatus.COMPLETED if self.completed else TodoStatus.PENDING,
+            completed_date=self.completed_at if self.completed else None,
             created=self.created_at or now_utc(),
             modified=self.updated_at or now_utc(),
             description=self.description or ""
@@ -64,6 +64,11 @@ logger = logging.getLogger(__name__)
 class AppleScriptError(Exception):
     """Exception raised when AppleScript execution fails."""
     pass
+
+
+def _script_text(value: str) -> str:
+    """Escape text before embedding it in an AppleScript string literal."""
+    return value.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "\\r").replace("\n", "\\n")
 
 
 class AppleScriptInterface:
@@ -145,8 +150,7 @@ class AppleScriptInterface:
             return lists
             
         except Exception as e:
-            self.logger.error(f"Failed to get reminders lists: {e}")
-            return []
+            raise AppleScriptError(f"Failed to get reminders lists: {e}") from e
     
     def get_reminders_in_list(self, list_name: str) -> List[Dict[str, Any]]:
         """Get all reminders in a specific list.
@@ -163,7 +167,7 @@ class AppleScriptInterface:
             return []
         
         # Escape the list name for AppleScript
-        escaped_list_name = list_name.replace('"', '\\"')
+        escaped_list_name = _script_text(list_name)
         
         script = f'''
         tell application "Reminders"
@@ -290,6 +294,8 @@ class AppleScriptInterface:
                 self.logger.error(f"Failed to get reminders in list '{list_name}': {e}")
                 return []
     
+        return []
+
     def create_reminder(self, list_name: str, name: str, body: str = "", 
                        due_date: Optional[datetime] = None, priority: int = 5) -> str:
         """Create a new reminder.
@@ -304,9 +310,9 @@ class AppleScriptInterface:
         Returns:
             ID of created reminder
         """
-        escaped_list_name = list_name.replace('"', '\\"')
-        escaped_name = name.replace('"', '\\"')
-        escaped_body = body.replace('"', '\\"') if body else ""
+        escaped_list_name = _script_text(list_name)
+        escaped_name = _script_text(name)
+        escaped_body = _script_text(body) if body else ""
         
         # Build the script
         script_parts = [f'tell application "Reminders"',
@@ -317,7 +323,7 @@ class AppleScriptInterface:
         script_parts.append(f'set name of newReminder to "{escaped_name}"')
         if escaped_body:
             script_parts.append(f'set body of newReminder to "{escaped_body}"')
-        script_parts.append(f'set priority of newReminder to {priority}')
+        script_parts.append(f'set priority of newReminder to {int(priority)}')
         
         # Set due date if provided
         if due_date:
@@ -356,19 +362,19 @@ class AppleScriptInterface:
             True if update succeeded
         """
         script_parts = [f'tell application "Reminders"',
-                       f'set targetReminder to reminder id "{reminder_id}"']
+                       f'set targetReminder to reminder id "{_script_text(reminder_id)}"']
         
         # Update properties if provided
         if name is not None:
-            escaped_name = name.replace('"', '\\"')
+            escaped_name = _script_text(name)
             script_parts.append(f'set name of targetReminder to "{escaped_name}"')
         
         if body is not None:
-            escaped_body = body.replace('"', '\\"')
+            escaped_body = _script_text(body)
             script_parts.append(f'set body of targetReminder to "{escaped_body}"')
         
         if priority is not None:
-            script_parts.append(f'set priority of targetReminder to {priority}')
+            script_parts.append(f'set priority of targetReminder to {int(priority)}')
         
         if completed is not None:
             script_parts.append(f'set completed of targetReminder to {str(completed).lower()}')
@@ -401,7 +407,7 @@ class AppleScriptInterface:
         """
         script = f'''
         tell application "Reminders"
-            set targetReminder to reminder id "{reminder_id}"
+            set targetReminder to reminder id "{_script_text(reminder_id)}"
             delete targetReminder
         end tell
         '''
@@ -425,7 +431,7 @@ class AppleScriptInterface:
         script = f'''
         tell application "Reminders"
             try
-                set targetReminder to reminder id "{reminder_id}"
+                set targetReminder to reminder id "{_script_text(reminder_id)}"
                 return true
             on error
                 return false
@@ -562,7 +568,7 @@ class AppleRemindersAdapter(SyncAdapter):
             config: App sync configuration
         """
         super().__init__(config)
-        self.apple_script = MagicMock(spec=AppleScriptInterface)
+        self.apple_script = AppleScriptInterface()
         self._lists_cache: Dict[str, str] = {}  # name -> id
         
         # Apple Reminders specific settings
@@ -636,11 +642,6 @@ class AppleRemindersAdapter(SyncAdapter):
                     continue
             
             self.logger.info(f"Fetched {len(external_items)} reminders from Apple Reminders")
-            
-            # Debug logging to see what items we actually fetched
-            for item in external_items:
-                if "Here is a test task" in item.title:
-                    self.logger.info(f"DEBUG FETCH: Found test task - {item.title}, due_date: {item.due_date}, priority: {item.priority}")
             
             return external_items
             
@@ -772,7 +773,7 @@ class AppleRemindersAdapter(SyncAdapter):
                 pass
             elif isinstance(due_date, str):
                 # Parse Apple date string using our robust parser
-                due_date = self._parse_apple_date(due_date)
+                due_date = self.apple_script._parse_apple_date(due_date)
             else:
                 # Unknown format, log and set to None
                 self.logger.warning(f"Unknown due_date format for reminder {reminder.get('id')}: {type(due_date)} {due_date}")
@@ -815,12 +816,6 @@ class AppleRemindersAdapter(SyncAdapter):
         # Store the mapped Priority enum value in raw_data for to_todo() method
         # Store as string value to avoid JSON serialization issues
         external_item.raw_data['priority_enum_value'] = priority_enum.value
-        
-        # Debug logging for specific task
-        if external_item.title == "Here is a test task":
-            self.logger.info(f"DEBUG: Created ExternalTodoItem - title: {external_item.title}, "
-                           f"due_date: {external_item.due_date}, priority: {apple_priority}, "
-                           f"priority_enum: {priority_enum}, description: {external_item.description}")
         
         return external_item
     

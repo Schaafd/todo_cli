@@ -278,7 +278,7 @@ class OmniFocusAdapter(SyncAdapter):
         self._projects_id_cache: Dict[str, str] = {}  # id -> name
 
     def _make_api(self) -> OmniFocusAPI:
-        return OmniFocusAPI(self.api_key, self.base_url)
+        return OmniFocusAPI(self._required_credential(self.api_key), self.base_url)
 
     def get_required_credentials(self) -> List[str]:
         return ["omnifocus_api_key"]

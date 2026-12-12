@@ -241,7 +241,7 @@ class AnyDoAdapter(SyncAdapter):
             raise AuthenticationError("No Any.do token provided")
 
         try:
-            async with AnyDoAPI(self.anydo_token) as api:
+            async with AnyDoAPI(self._required_credential(self.anydo_token)) as api:
                 user_info = await api.get_user()
                 if user_info and user_info.get("email"):
                     self.logger.info(
@@ -272,7 +272,7 @@ class AnyDoAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with AnyDoAPI(self.anydo_token) as api:
+            async with AnyDoAPI(self._required_credential(self.anydo_token)) as api:
                 raw_tasks = await api.get_tasks()
 
                 # Filter by updated time if since is provided
@@ -307,7 +307,7 @@ class AnyDoAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with AnyDoAPI(self.anydo_token) as api:
+            async with AnyDoAPI(self._required_credential(self.anydo_token)) as api:
                 payload = self.map_todo_to_external(todo)
                 created = await api.create_task(payload)
                 task_id = created["id"]
@@ -325,7 +325,7 @@ class AnyDoAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with AnyDoAPI(self.anydo_token) as api:
+            async with AnyDoAPI(self._required_credential(self.anydo_token)) as api:
                 payload = self.map_todo_to_external(todo)
                 await api.update_task(external_id, payload)
                 self.log_sync_operation("update", f"Updated task {external_id}: {todo.text}")
@@ -342,7 +342,7 @@ class AnyDoAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with AnyDoAPI(self.anydo_token) as api:
+            async with AnyDoAPI(self._required_credential(self.anydo_token)) as api:
                 await api.delete_task(external_id)
                 self.log_sync_operation("delete", f"Deleted task {external_id}")
                 return True
@@ -358,7 +358,7 @@ class AnyDoAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with AnyDoAPI(self.anydo_token) as api:
+            async with AnyDoAPI(self._required_credential(self.anydo_token)) as api:
                 categories = await api.get_categories()
                 project_map: Dict[str, str] = {}
                 for cat in categories:

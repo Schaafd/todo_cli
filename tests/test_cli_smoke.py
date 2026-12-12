@@ -14,7 +14,10 @@ def test_root_help_runs_with_isolated_config(isolated_cli_config):
     result = runner.invoke(main, ["--config", str(config_path), "--help"])
 
     assert result.exit_code == 0
-    assert "Usage: main [OPTIONS] COMMAND [ARGS]" in result.output
+    # Click can show brackets on an optional command when invoke_without_command is set.
+    usage = result.output.splitlines()[0]
+    assert usage.startswith("Usage: main [OPTIONS]")
+    assert "COMMAND" in usage and "[ARGS]" in usage
     assert "add" in result.output
     assert "list" in result.output
 

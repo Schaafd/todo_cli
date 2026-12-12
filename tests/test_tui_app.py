@@ -89,7 +89,7 @@ async def test_tui_edit_overlay_uses_selects_for_distinct_options(tmp_path):
         assert result.priority == Priority.LOW
         assert result.status == TodoStatus.BLOCKED
         assert result.pinned is True
-        assert result.assignees
+        assert result.assignees == []  # Editing must preserve an unassigned task.
         assert [draft.text for draft in result.subtasks] == ["First child", "Second child"]
 
 

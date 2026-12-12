@@ -1,71 +1,70 @@
 """Configuration management for the Todo CLI application."""
 
-import os
-import json
 import importlib
 import importlib.util
-import sys
-from pathlib import Path
+import json
+import os
+import tempfile
 from dataclasses import dataclass, field
-from typing import List, Optional, Dict, Any
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from .domain import Priority
 
 _yaml_spec = importlib.util.find_spec("yaml")
 yaml = importlib.import_module("yaml") if _yaml_spec is not None else None
 
-from .domain import Priority
 
-
-@dataclass 
+@dataclass
 class ConfigModel:
     """Global configuration model for Todo CLI."""
-    
+
     # Default settings
     default_project: str = "inbox"
     default_priority: Priority = Priority.MEDIUM
     default_view: str = "dashboard"  # dashboard, list, pinned, etc.
-    
+
     # Display preferences
     show_completed: bool = True
     show_archived: bool = False
     max_completed_days: int = 30  # Only show completed tasks from last N days
-    
+
     # Date preferences
     date_format: str = "%Y-%m-%d"
     time_format: str = "%H:%M"
     first_day_of_week: int = 0  # 0=Monday, 6=Sunday
-    
+
     # Behavior settings
     auto_archive_completed: bool = False
     auto_archive_days: int = 30
     confirm_deletion: bool = True
-    
+
     # Integration settings
     sync_enabled: bool = False
     sync_provider: Optional[str] = None  # "github", "dropbox", etc.
     sync_config: Dict[str, Any] = field(default_factory=dict)
-    
+
     # Custom fields and extensions
+    current_context: str = "all"
     custom_contexts: List[str] = field(default_factory=list)  # Custom @contexts
     custom_priorities: List[str] = field(default_factory=list)  # Additional priorities
     plugins: List[str] = field(default_factory=list)  # Plugin names
-    
+
     # File paths
     data_dir: str = "~/.todo"
-    backup_dir: str = "~/.todo/backups"
-    
+    backup_dir: str = ""
+
     # UI and accessibility
     no_color: bool = False
     use_emoji: bool = True
     table_style: str = "rich"  # rich, simple, ascii
-    
+
     # Dashboard settings
     dashboard_default: str = "default"
     dashboard_auto_refresh: bool = False
     dashboard_refresh_interval: int = 300  # seconds
     dashboard_grid_columns: int = 2
-    dashboard_grid_sections: List[str] = field(
-        default_factory=lambda: ["pinned", "overdue", "today", "upcoming"]
-    )
+    dashboard_grid_sections: List[str] = field(default_factory=lambda: ["pinned", "overdue", "today", "upcoming"])
     dashboard_grid_max_items: int = 5
 
     # Theme settings
@@ -116,20 +115,23 @@ class ConfigModel:
 
     def __post_init__(self):
         """Post-initialization setup."""
+        self._extensions: dict[str, Any] = {}
         # Expand user paths
         self.data_dir = os.path.expanduser(self.data_dir)
-        self.backup_dir = os.path.expanduser(self.backup_dir)
-        
+        self.backup_dir = os.path.expanduser(self.backup_dir or os.path.join(self.data_dir, "backups"))
+
         # Ensure directories exist
         Path(self.data_dir).mkdir(parents=True, exist_ok=True)
         Path(self.backup_dir).mkdir(parents=True, exist_ok=True)
         Path(self.data_dir, "projects").mkdir(parents=True, exist_ok=True)
-    
+
     def to_yaml(self) -> str:
         """Serialize config to YAML."""
         data = {
             "default_project": self.default_project,
-            "default_priority": self.default_priority.value if isinstance(self.default_priority, Priority) else self.default_priority,
+            "default_priority": self.default_priority.value
+            if isinstance(self.default_priority, Priority)
+            else self.default_priority,
             "default_view": self.default_view,
             "show_completed": self.show_completed,
             "show_archived": self.show_archived,
@@ -143,6 +145,7 @@ class ConfigModel:
             "sync_enabled": self.sync_enabled,
             "sync_provider": self.sync_provider,
             "sync_config": self.sync_config,
+            "current_context": self.current_context,
             "custom_contexts": self.custom_contexts,
             "custom_priorities": self.custom_priorities,
             "plugins": self.plugins,
@@ -193,10 +196,11 @@ class ConfigModel:
             "strict_validation": self.strict_validation,
             "log_level": self.log_level,
         }
+        data.update(self._extensions)
         if yaml is not None:
             return yaml.dump(data, default_flow_style=False)
         return json.dumps(data, indent=2)
-    
+
     @classmethod
     def from_yaml(cls, yaml_str: str) -> "ConfigModel":
         """Deserialize config from YAML."""
@@ -204,9 +208,13 @@ class ConfigModel:
             data = {}
         elif yaml is not None:
             data = yaml.safe_load(yaml_str)
+            if data is None:
+                data = {}
+            if not isinstance(data, dict):
+                raise ValueError("Expected a YAML mapping of settings.")
         else:
             data = json.loads(yaml_str)
-        
+
         # Convert priority string back to enum if needed
         if "default_priority" in data and isinstance(data["default_priority"], str):
             try:
@@ -216,19 +224,22 @@ class ConfigModel:
 
         # Filter to only known fields to handle old/extra config keys gracefully
         import dataclasses
+
         known_fields = {f.name for f in dataclasses.fields(cls)}
         filtered_data = {k: v for k, v in data.items() if k in known_fields}
 
-        return cls(**filtered_data)
-    
+        config = cls(**filtered_data)
+        config._extensions = {key: value for key, value in data.items() if key not in known_fields}
+        return config
+
     def get_project_path(self, project_name: str) -> Path:
         """Get the file path for a project."""
         return Path(self.data_dir) / "projects" / f"{project_name}.md"
-    
+
     def get_config_path(self) -> Path:
         """Get the config file path."""
         return Path(self.data_dir) / "config.yaml"
-    
+
     def get_backup_path(self, timestamp: Optional[str] = None) -> Path:
         """Get backup directory path."""
         if timestamp:
@@ -238,62 +249,51 @@ class ConfigModel:
 
 class Config:
     """Configuration manager for Todo CLI."""
-    
+
     _instance: Optional[ConfigModel] = None
-    
+
+    _path: Optional[Path] = None
+
     @classmethod
     def load(cls, config_path: Optional[Path] = None) -> ConfigModel:
-        """Load configuration from file or create default."""
-        if cls._instance is not None:
-            return cls._instance
-        
-        config = ConfigModel()
-        
-        if config_path is None:
-            config_path = config.get_config_path()
-        
-        if config_path.exists():
-            try:
-                with open(config_path, 'r', encoding='utf-8') as f:
-                    yaml_content = f.read()
-                config = ConfigModel.from_yaml(yaml_content)
-            except Exception as e:
-                print(f"Warning: Failed to load config from {config_path}: {e}", file=sys.stderr)
-                print("Using default configuration.", file=sys.stderr)
+        """An explicit config always wins. Never redirect a broken profile to the default."""
+        path = (config_path or Path("~/.todo/config.yaml")).expanduser()
+        if path.exists():
+            config = ConfigModel.from_yaml(path.read_text(encoding="utf-8"))
         else:
-            # Create default config file
-            cls.save(config, config_path)
-        
+            if config_path is not None:
+                raise FileNotFoundError(f"Config file not found: {path}")
+            config = ConfigModel()
+            cls.save(config, path)
         cls._instance = config
+        cls._path = path
         return config
-    
+
     @classmethod
     def save(cls, config: ConfigModel, config_path: Optional[Path] = None) -> None:
-        """Save configuration to file."""
-        if config_path is None:
-            config_path = config.get_config_path()
-        
-        config_path.parent.mkdir(parents=True, exist_ok=True)
-        
-        try:
-            with open(config_path, 'w', encoding='utf-8') as f:
-                f.write(config.to_yaml())
-            print(f"Configuration saved to {config_path}")
-        except Exception as e:
-            print(f"Error: Failed to save config to {config_path}: {e}")
-    
+        path = config_path or (cls._path if cls._instance is config else None) or config.get_config_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf-8", delete=False) as output:
+            tmp = Path(output.name)
+            try:
+                output.write(config.to_yaml())
+                output.close()
+                tmp.replace(path)
+            finally:
+                tmp.unlink(missing_ok=True)
+
     @classmethod
     def get(cls) -> ConfigModel:
         """Get the current configuration instance."""
         if cls._instance is None:
             cls._instance = cls.load()
         return cls._instance
-    
+
     @classmethod
     def reload(cls) -> ConfigModel:
         """Reload configuration from file."""
         cls._instance = None
-        return cls.load()
+        return cls.load(cls._path)
 
 
 def get_config() -> ConfigModel:
@@ -313,7 +313,7 @@ def save_config(config: ConfigModel, config_path: Optional[Path] = None) -> None
 
 def get_config_dir() -> Path:
     """Get the configuration directory path.
-    
+
     Returns:
         Path to the configuration directory
     """

@@ -50,7 +50,6 @@ venv/
 ENV/
 env.bak/
 venv.bak/
-.python-version
 
 # IDEs
 .vscode/
@@ -85,4 +84,7 @@ Temporary Items
 
 # Project specific
 .todo/
+/todo_export_*
+/todo_analytics_*
 main.py
+.ruff_cache/

@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 class DateTimeValidationError(Exception):
     """Exception raised when datetime validation fails."""
     
-    def __init__(self, message: str, field_name: str, value: Any, suggestions: List[str] = None):
+    def __init__(self, message: str, field_name: str, value: Any, suggestions: Optional[List[str]] = None):
         self.field_name = field_name
         self.value = value
         self.suggestions = suggestions or []
@@ -33,8 +33,8 @@ class DateTimeValidator:
                         If False, log warnings and attempt to fix issues.
         """
         self.strict_mode = strict_mode
-        self.validation_errors = []
-        self.validation_warnings = []
+        self.validation_errors: list[dict[str, Any]] = []
+        self.validation_warnings: list[dict[str, Any]] = []
     
     def validate_datetime_field(self, field_name: str, value: Any, 
                               allow_none: bool = True) -> Optional[datetime]:
@@ -108,7 +108,8 @@ class DateTimeValidator:
                     return fixed_value
         
         # Check if timezone is reasonable (not far in future/past from UTC)
-        utc_offset_hours = value.utcoffset().total_seconds() / 3600 if value.utcoffset() else 0
+        offset = value.utcoffset()
+        utc_offset_hours = offset.total_seconds() / 3600 if offset else 0
         if abs(utc_offset_hours) > 14:  # UTC-12 to UTC+14 are valid
             warning_msg = f"Field '{field_name}' has unusual timezone offset: {utc_offset_hours}h"
             self.validation_warnings.append({
@@ -129,7 +130,7 @@ class DateTimeValidator:
         Returns:
             Dictionary with validation results
         """
-        results = {
+        results: dict[str, Any] = {
             'valid': True,
             'errors': [],
             'warnings': [],
@@ -183,7 +184,7 @@ class DateTimeValidator:
         Returns:
             Dictionary with validation results
         """
-        results = {
+        results: dict[str, Any] = {
             'valid': True,
             'errors': [],
             'warnings': [],

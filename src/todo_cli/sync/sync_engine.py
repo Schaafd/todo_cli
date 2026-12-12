@@ -109,47 +109,31 @@ class ConflictDetector:
         local_by_id = {c.item_id: c for c in local_changes if isinstance(c.item_id, int)}
         remote_by_external_id = {c.item_id: c for c in remote_changes if isinstance(c.item_id, str)}
         
-        # Map remote changes to local todo IDs
-        remote_by_local_id = {}
+        # A mapping is the unit of reconciliation. Handle deletion before
+        # comparing fields so the same task cannot create two conflicts.
         for mapping in mappings.values():
-            if mapping.external_id in remote_by_external_id:
-                remote_by_local_id[mapping.todo_id] = remote_by_external_id[mapping.external_id]
-        
-        # Check for conflicts on same items
-        for local_id, local_change in local_by_id.items():
-            remote_change = remote_by_local_id.get(local_id)
-            if not remote_change:
+            local = local_by_id.get(mapping.todo_id)
+            remote = remote_by_external_id.get(mapping.external_id)
+            if not local or not remote:
                 continue
-            
-            conflict = self._analyze_change_conflict(local_change, remote_change, mappings.get(local_id))
-            if conflict:
-                conflicts.append(conflict)
-        
-        # Check for deletion conflicts
-        for mapping in mappings.values():
-            local_change = local_by_id.get(mapping.todo_id)
-            remote_change = remote_by_external_id.get(mapping.external_id)
-            
-            if local_change and local_change.change_type == ChangeType.DELETED and remote_change:
-                # Item deleted locally but modified remotely
+            if local.change_type == remote.change_type == ChangeType.DELETED:
+                continue
+            if ChangeType.DELETED in (local.change_type, remote.change_type):
                 conflict = SyncConflict(
                     todo_id=mapping.todo_id,
+                    external_id=mapping.external_id,
                     provider=mapping.provider,
-                    conflict_type=ConflictType.DELETED_LOCAL,
-                    remote_changes=remote_change.field_changes
+                    conflict_type=(ConflictType.DELETED_LOCAL if local.change_type == ChangeType.DELETED
+                                   else ConflictType.DELETED_REMOTE),
+                    local_changes=local.field_changes,
+                    remote_changes=remote.field_changes,
                 )
                 conflicts.append(conflict)
-                
-            elif remote_change and remote_change.change_type == ChangeType.DELETED and local_change:
-                # Item deleted remotely but modified locally
-                conflict = SyncConflict(
-                    todo_id=mapping.todo_id,
-                    provider=mapping.provider,
-                    conflict_type=ConflictType.DELETED_REMOTE,
-                    local_changes=local_change.field_changes
-                )
-                conflicts.append(conflict)
-        
+            else:
+                overlap = self._analyze_change_conflict(local, remote, mapping)
+                if overlap:
+                    conflicts.append(overlap)
+
         return conflicts
     
     def _analyze_change_conflict(self, local_change: Change, remote_change: Change, 
@@ -185,6 +169,7 @@ class ConflictDetector:
             if conflicting_changes:
                 return SyncConflict(
                     todo_id=mapping.todo_id,
+                    external_id=mapping.external_id,
                     provider=mapping.provider,
                     conflict_type=ConflictType.MODIFIED_BOTH,
                     local_changes=local_change.field_changes,
@@ -320,7 +305,6 @@ class ChangeDetector:
     def _compute_todo_hash(self, todo: Todo) -> str:
         """Compute hash for a todo."""
         # Create an external item to use its hash function
-        from .app_sync_models import ExternalTodoItem, AppSyncProvider
         
         external_item = ExternalTodoItem(
             external_id="",
@@ -343,7 +327,7 @@ class ChangeDetector:
         # This is a simplified implementation - in practice, we'd need to store
         # the previous state or reconstruct it from the mapping
         # For now, we'll just indicate that something changed
-        changes['last_modified'] = (mapping.last_synced, current_todo.updated_at)
+        changes['last_modified'] = (mapping.last_synced, current_todo.modified)
         
         return changes
     
@@ -412,8 +396,10 @@ class ConflictResolver:
     def _resolve_newest_wins(self, conflict: SyncConflict, local_todo: Optional[Todo], 
                            remote_item: Optional[ExternalTodoItem]) -> Dict[str, Any]:
         """Resolve conflict by keeping newest version."""
-        local_time = local_todo.updated_at if local_todo else datetime.min.replace(tzinfo=timezone.utc)
-        remote_time = remote_item.updated_at if remote_item else datetime.min.replace(tzinfo=timezone.utc)
+        local_time = local_todo.modified if local_todo else datetime.min.replace(tzinfo=timezone.utc)
+        remote_time = (remote_item.updated_at or remote_item.created_at) if remote_item else None
+        if remote_time is None:
+            return self._resolve_local_wins(conflict, local_todo) if local_todo else self._resolve_remote_wins(conflict, remote_item)
         
         if local_time > remote_time:
             return self._resolve_local_wins(conflict, local_todo)

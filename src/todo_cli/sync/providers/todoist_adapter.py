@@ -28,8 +28,7 @@ logger = logging.getLogger(__name__)
 class TodoistAPI:
     """Todoist API client with comprehensive endpoint coverage."""
     
-    BASE_URL = "https://api.todoist.com/rest/v2/"
-    SYNC_BASE_URL = "https://api.todoist.com/sync/v9/"
+    BASE_URL = "https://api.todoist.com/api/v1/"
     
     def __init__(self, api_token: str):
         """Initialize Todoist API client.
@@ -42,7 +41,7 @@ class TodoistAPI:
             "Authorization": f"Bearer {api_token}",
             "Content-Type": "application/json"
         }
-        self.client = None
+        self.client: httpx.AsyncClient | None = None
         self.logger = logging.getLogger(__name__)
     
     async def __aenter__(self):
@@ -78,12 +77,13 @@ class TodoistAPI:
         if self.client is None:
             raise NetworkError("HTTP client not initialized. Use 'async with' context manager.")
             
-        base_url = self.SYNC_BASE_URL if use_sync_api else self.BASE_URL
-        url = urljoin(base_url, endpoint)
+        url = urljoin(self.BASE_URL, endpoint)
         
         try:
             if method.upper() == "GET":
                 response = await self.client.get(url, headers=self.headers, params=data)
+            elif method.upper() == "POST" and use_sync_api:
+                response = await self.client.post(url, headers={"Authorization": self.headers["Authorization"]}, data=data)
             elif method.upper() == "POST":
                 response = await self.client.post(url, headers=self.headers, json=data)
             elif method.upper() == "PUT":
@@ -117,13 +117,32 @@ class TodoistAPI:
     
     async def get_user_info(self) -> Dict[str, Any]:
         """Get current user information."""
-        return await self._make_request("GET", "user", use_sync_api=True)
+        response = await self.sync("*", ["user"])
+        return response["user"]
+
+    async def _pages(self, endpoint: str, params: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+        """Read complete collections. A partial page must never look like a complete sync."""
+        query = dict(params or {})
+        records = []
+        seen: set[str] = set()
+        while True:
+            page = await self._make_request("GET", endpoint, query.copy())
+            if not isinstance(page, dict) or not isinstance(page.get("results"), list):
+                raise NetworkError("Invalid collection response from Todoist.")
+            records.extend(page["results"])
+            cursor = page.get("next_cursor")
+            if not cursor:
+                return records
+            if not isinstance(cursor, str) or cursor in seen:
+                raise NetworkError("Invalid pagination cursor from Todoist.")
+            seen.add(cursor)
+            query["cursor"] = cursor
     
     # Projects
     
     async def get_projects(self) -> List[Dict[str, Any]]:
         """Get all projects."""
-        return await self._make_request("GET", "projects")
+        return await self._pages("projects")
     
     async def create_project(self, name: str, **kwargs) -> Dict[str, Any]:
         """Create a new project."""
@@ -140,11 +159,12 @@ class TodoistAPI:
         if project_id:
             params["project_id"] = project_id
         if label_id:
-            params["label_id"] = label_id
+            params["label"] = label_id
         if filter_query:
-            params["filter"] = filter_query
+            params["query"] = filter_query
+            return await self._pages("tasks/filter", params)
         
-        return await self._make_request("GET", "tasks", params)
+        return await self._pages("tasks", params)
     
     async def get_task(self, task_id: str) -> Dict[str, Any]:
         """Get a specific task by ID."""
@@ -159,6 +179,9 @@ class TodoistAPI:
         """Update an existing task."""
         return await self._make_request("POST", f"tasks/{task_id}", kwargs)
     
+    async def move_task(self, task_id: str, project_id: str) -> Dict[str, Any]:
+        return await self._make_request("POST", f"tasks/{task_id}/move", {"project_id": project_id})
+
     async def close_task(self, task_id: str) -> bool:
         """Mark a task as completed."""
         await self._make_request("POST", f"tasks/{task_id}/close")
@@ -178,7 +201,7 @@ class TodoistAPI:
     
     async def get_labels(self) -> List[Dict[str, Any]]:
         """Get all labels."""
-        return await self._make_request("GET", "labels")
+        return await self._pages("labels")
     
     async def create_label(self, name: str, **kwargs) -> Dict[str, Any]:
         """Create a new label."""
@@ -210,7 +233,6 @@ class TodoistAdapter(SyncAdapter):
         self.api: Optional[TodoistAPI] = None
         self._projects_cache: Dict[str, str] = {}  # name -> id
         self._labels_cache: Dict[str, str] = {}  # name -> id
-        self._sync_token: Optional[str] = None
         
         # Todoist-specific settings
         self.default_project_id = config.get_setting("default_project_id")
@@ -237,7 +259,7 @@ class TodoistAdapter(SyncAdapter):
             raise AuthenticationError("No Todoist API token provided")
         
         try:
-            async with TodoistAPI(self.api_token) as api:
+            async with TodoistAPI(self._required_credential(self.api_token)) as api:
                 user_info = await api.get_user_info()
                 if user_info and "id" in user_info:
                     self.logger.info(f"Authenticated with Todoist as {user_info.get('full_name', 'Unknown User')}")
@@ -263,7 +285,7 @@ class TodoistAdapter(SyncAdapter):
         await self.ensure_authenticated()
         
         try:
-            async with TodoistAPI(self.api_token) as api:
+            async with TodoistAPI(self._required_credential(self.api_token)) as api:
                 # Store API instance for cache refresh
                 self.api = api
                 
@@ -271,18 +293,8 @@ class TodoistAdapter(SyncAdapter):
                 await self._refresh_caches()
                 
                 # Get tasks
-                if since and self._sync_token:
-                    # Use incremental sync
-                    sync_data = await api.sync(self._sync_token)
-                    tasks = sync_data.get("items", [])
-                    self._sync_token = sync_data.get("sync_token")
-                else:
-                    # Full sync
-                    tasks = await api.get_tasks()
-                    # Get sync token for future incremental syncs
-                    sync_data = await api.sync("*", ["items"])
-                    self._sync_token = sync_data.get("sync_token")
-                
+                tasks = await api.get_tasks()
+
                 external_items = []
                 for task in tasks:
                     if not self._should_include_task(task):
@@ -310,7 +322,7 @@ class TodoistAdapter(SyncAdapter):
         await self.ensure_authenticated()
         
         try:
-            async with TodoistAPI(self.api_token) as api:
+            async with TodoistAPI(self._required_credential(self.api_token)) as api:
                 # Store API instance for cache refresh
                 self.api = api
                 await self._refresh_caches()
@@ -320,7 +332,9 @@ class TodoistAdapter(SyncAdapter):
                 
                 # Create the task
                 created_task = await api.create_task(**task_data)
-                task_id = created_task["id"]
+                task_id = str(created_task["id"])
+                if todo.completed:
+                    await api.close_task(task_id)
                 
                 # Clear API reference after use  
                 self.api = None
@@ -337,7 +351,7 @@ class TodoistAdapter(SyncAdapter):
         await self.ensure_authenticated()
         
         try:
-            async with TodoistAPI(self.api_token) as api:
+            async with TodoistAPI(self._required_credential(self.api_token)) as api:
                 # Store API instance for cache refresh
                 self.api = api
                 await self._refresh_caches()
@@ -355,24 +369,18 @@ class TodoistAdapter(SyncAdapter):
                 task_data = self.map_todo_to_external(todo)
                 
                 # Handle completion status change
-                current_completed = current_task.get("is_completed", False)
-                new_completed = todo.completed
-                
-                if current_completed != new_completed:
-                    if new_completed:
-                        await api.close_task(external_id)
-                    else:
-                        await api.reopen_task(external_id)
-                
-                # Update other fields if not completed
-                if not new_completed:
-                    # Remove completion-related fields from update data
-                    update_data = {k: v for k, v in task_data.items() 
-                                 if k not in ["is_completed"]}
-                    
-                    if update_data:
-                        await api.update_task(external_id, **update_data)
-                
+                current_completed = current_task.get("checked", current_task.get("is_completed", False))
+                if current_completed and not todo.completed:
+                    await api.reopen_task(external_id)
+                project_id = task_data.pop("project_id", None)
+                if project_id and project_id != current_task.get("project_id"):
+                    await api.move_task(external_id, project_id)
+                if not todo.due_date and current_task.get("due"):
+                    task_data["due_string"] = "no date"
+                await api.update_task(external_id, **task_data)
+                if todo.completed and not current_completed:
+                    await api.close_task(external_id)
+
                 # Clear API reference after use
                 self.api = None
                 
@@ -394,7 +402,7 @@ class TodoistAdapter(SyncAdapter):
         await self.ensure_authenticated()
         
         try:
-            async with TodoistAPI(self.api_token) as api:
+            async with TodoistAPI(self._required_credential(self.api_token)) as api:
                 await api.delete_task(external_id)
                 self.log_sync_operation("delete", f"Deleted task {external_id}")
                 return True
@@ -408,7 +416,7 @@ class TodoistAdapter(SyncAdapter):
         await self.ensure_authenticated()
         
         try:
-            async with TodoistAPI(self.api_token) as api:
+            async with TodoistAPI(self._required_credential(self.api_token)) as api:
                 projects = await api.get_projects()
                 
                 project_map = {}
@@ -423,50 +431,23 @@ class TodoistAdapter(SyncAdapter):
     
     def map_todo_to_external(self, todo: Todo) -> Dict[str, Any]:
         """Map a local Todo to Todoist task format."""
-        task_data = {
-            "content": todo.text
+        task_data: dict[str, Any] = {
+            "content": todo.text,
+            "description": todo.description or "",
+            "labels": self.apply_tag_mapping(todo.tags),
+            "priority": {Priority.LOW: 1, Priority.MEDIUM: 2, Priority.HIGH: 3, Priority.CRITICAL: 4}[todo.priority],
         }
-        
-        # Description/notes
-        if todo.notes:
-            task_data["description"] = todo.notes
-        
-        # Due date
         if todo.due_date:
-            # Todoist accepts various date formats
-            task_data["due_string"] = todo.due_date.strftime("%Y-%m-%d %H:%M")
-            if todo.due_date.time() == todo.due_date.time().replace(hour=23, minute=59, second=59, microsecond=0):
-                # All-day task
-                task_data["due_string"] = todo.due_date.strftime("%Y-%m-%d")
-        
-        # Priority mapping (Todoist: 1=low, 2=normal, 3=high, 4=urgent)
-        priority_map = {
-            Priority.LOW: 1,
-            Priority.MEDIUM: 2,
-            Priority.HIGH: 3,
-            Priority.CRITICAL: 4
-        }
-        if todo.priority:
-            task_data["priority"] = priority_map.get(todo.priority, 2)
-        
-        # Project
+            due = todo.due_date
+            if (due.hour, due.minute, due.second) in ((0, 0, 0), (23, 59, 59)):
+                task_data["due_date"] = due.date().isoformat()
+            else:
+                task_data["due_datetime"] = due.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
         project_id = self._get_project_id(todo.project)
         if project_id:
             task_data["project_id"] = project_id
-        
-        # Labels/tags
-        if todo.tags:
-            label_ids = []
-            for tag in todo.tags:
-                label_id = self._get_label_id(tag)
-                if label_id:
-                    label_ids.append(label_id)
-            
-            if label_ids:
-                task_data["label_ids"] = label_ids
-        
         return task_data
-    
+
     def map_external_to_todo(self, external_data: Dict[str, Any]) -> ExternalTodoItem:
         """Map Todoist task data to ExternalTodoItem."""
         task = external_data
@@ -499,8 +480,8 @@ class TodoistAdapter(SyncAdapter):
         project_name = self._get_project_name(task.get("project_id", ""))
         
         # Get label names
-        tags = []
-        if task.get("label_ids"):
+        tags = self.apply_reverse_tag_mapping(task.get("labels") or [])
+        if not tags and task.get("label_ids"):
             for label_id in task["label_ids"]:
                 label_name = self._get_label_name(label_id)
                 if label_name:
@@ -508,9 +489,10 @@ class TodoistAdapter(SyncAdapter):
         
         # Parse created and updated dates with timezone normalization
         created_at = None
-        if task.get("created_at"):
+        created_string = task.get("added_at") or task.get("created_at")
+        if created_string:
             try:
-                parsed_date = datetime.fromisoformat(task["created_at"].replace("Z", "+00:00"))
+                parsed_date = datetime.fromisoformat(created_string.replace("Z", "+00:00"))
                 created_at = ensure_aware(parsed_date)
             except Exception as e:
                 self.logger.warning(f"Failed to parse created_at from Todoist task: {e}")
@@ -519,10 +501,12 @@ class TodoistAdapter(SyncAdapter):
         if created_at is None:
             created_at = now_utc()
         
-        updated_at = created_at  # Todoist doesn't provide separate updated_at
+        updated_at = created_at
+        if task.get("updated_at"):
+            updated_at = ensure_aware(datetime.fromisoformat(task["updated_at"]))
         
         # Completion info with timezone normalization
-        completed = task.get("is_completed", False)
+        completed = task.get("checked", task.get("is_completed", False))
         completed_at = None
         if completed and task.get("completed_at"):
             try:
@@ -534,7 +518,6 @@ class TodoistAdapter(SyncAdapter):
         # Final validation: ensure all datetime fields are timezone-aware
         due_date = ensure_aware(due_date) if due_date else None
         created_at = ensure_aware(created_at) if created_at else None
-        updated_at = ensure_aware(updated_at) if updated_at else None
         completed_at = ensure_aware(completed_at) if completed_at else None
         
         return ExternalTodoItem(
@@ -594,7 +577,7 @@ class TodoistAdapter(SyncAdapter):
         
         # Check mapping configuration first
         mapped_project = self.apply_project_mapping(project_name)
-        if mapped_project != project_name:
+        if mapped_project and mapped_project != project_name:
             # Use mapped project name
             project_name = mapped_project
         
@@ -652,7 +635,7 @@ class TodoistAdapter(SyncAdapter):
     def _should_include_task(self, task: Dict[str, Any]) -> bool:
         """Check if a task should be included in sync."""
         # Skip completed tasks if not configured to sync them
-        if task.get("is_completed", False) and not self.sync_completed_tasks:
+        if task.get("checked", task.get("is_completed", False)) and not self.sync_completed_tasks:
             return False
         
         # Skip archived/deleted tasks
@@ -673,7 +656,7 @@ class TodoistAdapter(SyncAdapter):
         await self.ensure_authenticated()
         
         try:
-            async with TodoistAPI(self.api_token) as api:
+            async with TodoistAPI(self._required_credential(self.api_token)) as api:
                 await api.get_task(external_id)
                 return True
         except Exception as e:

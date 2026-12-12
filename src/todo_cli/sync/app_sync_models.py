@@ -75,7 +75,7 @@ class ExternalTodoItem:
     title: str
     description: Optional[str] = None
     due_date: Optional[datetime] = None
-    priority: Optional[int] = None
+    priority: int | str | None = None
     tags: List[str] = field(default_factory=list)
     project: Optional[str] = None
     project_id: Optional[str] = None
@@ -134,6 +134,7 @@ class ExternalTodoItem:
             due_date=self.due_date,
             priority=self._map_priority_from_external(),
             status=TodoStatus.COMPLETED if self.completed else TodoStatus.PENDING,
+            completed_date=self.completed_at if self.completed else None,
             created=self.created_at or now_utc(),
             modified=self.updated_at or now_utc(),
             description=self.description or ""
@@ -144,6 +145,12 @@ class ExternalTodoItem:
         if self.priority is None:
             return Priority.MEDIUM
         
+        if isinstance(self.priority, str):
+            try:
+                return Priority(self.priority)
+            except ValueError:
+                if not self.priority.isdigit():
+                    return Priority.MEDIUM
         # Generic mapping - adapters should override this
         priority_map = {
             0: Priority.LOW,
@@ -152,7 +159,7 @@ class ExternalTodoItem:
             3: Priority.HIGH,
             4: Priority.CRITICAL
         }
-        return priority_map.get(self.priority, Priority.MEDIUM)
+        return priority_map.get(int(self.priority), Priority.MEDIUM)
     
     def compute_hash(self) -> str:
         """Compute hash for change detection."""

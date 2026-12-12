@@ -123,8 +123,10 @@ class UserDatabase:
                     VALUES (?, ?, ?, ?, ?)
                 """, (username, email, password_hash, created_at.isoformat(), settings_json))
                 
-                conn.commit()
                 user_id = cursor.lastrowid
+                if user_id is None:
+                    raise RuntimeError("The database did not assign a user ID.")
+                conn.commit()
                 
                 self.logger.info(f"Created user: {username} (id={user_id})")
                 

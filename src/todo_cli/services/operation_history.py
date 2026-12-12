@@ -12,7 +12,6 @@ from ..core.errors import StorageError, TaskNotFoundError, TodoCliError, Validat
 from ..domain import Todo
 from ..storage import Storage
 
-
 MAX_HISTORY_RECORDS = 100
 
 
@@ -28,6 +27,7 @@ class OperationRecord:
     after: Optional[dict[str, Any]] = None
     before_project: Optional[str] = None
     after_project: Optional[str] = None
+    changes: Optional[list[dict[str, Any]]] = None
 
     @classmethod
     def create(
@@ -62,6 +62,7 @@ class OperationRecord:
             after=data.get("after"),
             before_project=data.get("before_project"),
             after_project=data.get("after_project"),
+            changes=data.get("changes"),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -74,6 +75,7 @@ class OperationRecord:
             "after": self.after,
             "before_project": self.before_project,
             "after_project": self.after_project,
+            "changes": self.changes,
         }
 
 
@@ -87,6 +89,16 @@ class OperationHistory:
         records = self.list_records()
         records.append(record)
         self._write_records(records[-MAX_HISTORY_RECORDS:])
+
+    def append_batch(self, changes: list[OperationRecord]) -> None:
+        if not changes:
+            return
+        if len(changes) == 1:
+            self.append(changes[0])
+            return
+        group = OperationRecord.create("batch", todo_id=changes[0].todo_id)
+        group.changes = [change.to_dict() for change in changes]
+        self.append(group)
 
     def list_records(self) -> list[OperationRecord]:
         if not self.path.exists():
@@ -102,14 +114,19 @@ class OperationHistory:
             ) from e
 
     def undo_last(self, storage: Storage) -> OperationRecord:
-        records = self.list_records()
-        if not records:
-            raise ValidationError("Nothing to undo.")
+        with storage.transaction():
+            records = self.list_records()
+            if not records:
+                raise ValidationError("Nothing to undo.")
+            record = records[-1]
+            changes = [OperationRecord.from_dict(item) for item in record.changes] if record.changes else [record]
+            self._restore(changes, storage)
+            self._write_records(records[:-1])
+            return record
 
-        record = records[-1]
-        self._undo_record(record, storage)
-        self._write_records(records[:-1])
-        return record
+    def clear(self) -> None:
+        """A restore starts a fresh undo history."""
+        self._write_records([])
 
     def _write_records(self, records: list[OperationRecord]) -> None:
         payload = {
@@ -117,76 +134,42 @@ class OperationHistory:
             "records": [record.to_dict() for record in records],
         }
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp_path = self.path.with_name(f".{self.path.name}.tmp")
-            tmp_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
-            tmp_path.replace(self.path)
+            from ..storage import write_text_atomic
+
+            write_text_atomic(self.path, json.dumps(payload, separators=(",", ":")))
         except Exception as e:
             raise StorageError(
                 f"Could not write operation history: {e}",
                 suggestion="Check data directory permissions and available disk space.",
             ) from e
 
-    def _undo_record(self, record: OperationRecord, storage: Storage) -> None:
-        if record.operation == "add":
-            self._undo_add(record, storage)
-        elif record.operation in {"done", "edit"}:
-            self._restore_before(record, storage)
-        elif record.operation == "delete":
-            self._restore_deleted(record, storage)
-        else:
-            raise TodoCliError(f"Cannot undo operation '{record.operation}'.")
+    def _restore(self, changes: list[OperationRecord], storage: Storage) -> None:
+        """Verify the entire batch before writing. Never blindly replace an ID."""
+        names = {name for r in changes for name in (r.after_project, r.before_project) if name}
+        projects = {name: storage.load_project(name) for name in names}
+        for change in reversed(changes):
+            if change.operation not in {"add", "edit", "done", "delete"}:
+                raise TodoCliError(f"Cannot undo operation '{change.operation}'.")
+            if change.operation != "delete":
+                if not change.after_project or not change.after:
+                    raise TodoCliError("Cannot undo without a saved task snapshot.")
+                _, todos = projects[change.after_project]
+                matches = [todo for todo in todos if todo.id == change.todo_id]
+                if not matches:
+                    raise TaskNotFoundError(change.todo_id, project=change.after_project)
+                current = matches[0].to_dict()
+                # Child links are derived from the other rows in the project.
+                if len(matches) != 1 or any(current.get(k) != v for k, v in change.after.items() if k != "children"):
+                    raise TodoCliError(f"Task {change.todo_id} changed since this operation. Undo stopped.")
+                todos.remove(matches[0])
+            if change.operation != "add":
+                if not change.before or not change.before_project:
+                    raise TodoCliError("Cannot undo without the previous task state.")
+                _, destination = projects[change.before_project]
+                if any(t.id == change.todo_id for t in destination):
+                    raise TodoCliError(f"Cannot restore task {change.todo_id} because that ID already exists.")
+                destination.append(Todo.from_dict(change.before))
 
-    def _undo_add(self, record: OperationRecord, storage: Storage) -> None:
-        project_name = record.after_project
-        if not project_name:
-            raise TodoCliError("Cannot undo add because the project is missing from history.")
-
-        project, todos = storage.load_project(project_name)
-        assert project is not None
-        remaining = [todo for todo in todos if todo.id != record.todo_id]
-        if len(remaining) == len(todos):
-            raise TaskNotFoundError(record.todo_id, project=project_name)
-        storage.save_project(project, remaining)
-
-    def _restore_before(self, record: OperationRecord, storage: Storage) -> None:
-        if not record.before or not record.before_project:
-            raise TodoCliError("Cannot undo operation because prior task state is missing.")
-
-        before_todo = Todo.from_dict(record.before)
-        before_todo.project = record.before_project
-        self._remove_task(record.todo_id, record.after_project or record.before_project, storage)
-        self._upsert_task(before_todo, record.before_project, storage)
-
-    def _restore_deleted(self, record: OperationRecord, storage: Storage) -> None:
-        if not record.before or not record.before_project:
-            raise TodoCliError("Cannot undo delete because deleted task state is missing.")
-
-        existing = storage.get_todo(record.todo_id)
-        if existing is not None:
-            raise TodoCliError(
-                f"Cannot restore task {record.todo_id} because that ID already exists.",
-                suggestion="Resolve the duplicate task ID before retrying undo.",
-            )
-
-        todo = Todo.from_dict(record.before)
-        todo.project = record.before_project
-        self._upsert_task(todo, record.before_project, storage)
-
-    def _remove_task(self, todo_id: int, project_name: str, storage: Storage) -> None:
-        project, todos = storage.load_project(project_name)
-        assert project is not None
-        remaining = [todo for todo in todos if todo.id != todo_id]
-        if len(remaining) != len(todos):
-            storage.save_project(project, remaining)
-
-    def _upsert_task(self, todo: Todo, project_name: str, storage: Storage) -> None:
-        project, todos = storage.load_project(project_name)
-        assert project is not None
-        for index, existing in enumerate(todos):
-            if existing.id == todo.id:
-                todos[index] = todo
-                break
-        else:
-            todos.append(todo)
-        storage.save_project(project, todos)
+        for project, rows in projects.values():
+            assert project is not None
+            storage.save_project(project, rows)

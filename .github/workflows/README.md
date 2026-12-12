@@ -1,5 +1,7 @@
 # GitHub Actions CI/CD Workflows
 
+The [terminal workflow](terminal.yml) covers pushes to `master`, pull requests and manual runs. It tests the locked environment on Linux and macOS, checks the package against the source tree and runs the installation lifecycle in a temporary home. See [the local developer guide](../../WARP.md) for equivalent commands. The workflows below cover the earlier branch and pull request checks.
+
 This directory contains automated workflows for continuous integration and deployment.
 
 ## Workflows

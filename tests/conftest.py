@@ -1,14 +1,28 @@
 """Pytest configuration and shared fixtures."""
 
-import sys
 import asyncio
 import inspect
+import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 
 # Ensure src directory is in Python path for all tests
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
+
+
+def pytest_configure(config):
+    """Never let a test or its module imports inherit a real task profile."""
+    home = TemporaryDirectory(prefix="todo-test-home-")
+    config.add_cleanup(home.cleanup)
+    environment = pytest.MonkeyPatch()
+    config.add_cleanup(environment.undo)
+    environment.setenv("HOME", home.name)
+    environment.setenv("USERPROFILE", home.name)
+    environment.setenv("XDG_CONFIG_HOME", str(Path(home.name) / ".config"))
+    environment.setenv("XDG_DATA_HOME", str(Path(home.name) / ".local/share"))
+    environment.setenv("PYTHON_KEYRING_BACKEND", "keyring.backends.null.Keyring")
 
 
 @pytest.fixture

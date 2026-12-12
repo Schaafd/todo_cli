@@ -58,12 +58,13 @@ def test_config(temp_dirs):
     
     # Set global config
     import src.todo_cli.config as config_module
-    config_module._config = config
+    config_module.Config._instance = config
+    reset_storage_bridge()
     
     yield config
     
     # Cleanup
-    config_module._config = None
+    config_module.Config._instance = None
     reset_storage_bridge()
 
 
@@ -393,3 +394,17 @@ class TestDashboard:
         response = auth_client.get("/dashboard")
         
         assert response.status_code == 200
+
+
+def test_project_update_and_safe_removal(auth_client, test_user):
+    from src.todo_cli.webapp.storage_bridge import get_storage_bridge
+
+    bridge = get_storage_bridge()
+    bridge.create_project_for_user(test_user.id, "inbox")
+    bridge.create_project_for_user(test_user.id, "trips")
+    task = bridge.create_task(test_user.id, "trips", "Book ticket")
+    edited = auth_client.put("/api/projects/trips", json={"name": "Travel", "color": "#00FF00"})
+    assert edited.status_code == 200, edited.text
+    assert bridge.get_project(test_user.id, "trips").display_name == "Travel"
+    assert auth_client.delete("/api/projects/trips").status_code == 200
+    assert bridge.get_task(test_user.id, task.id).project == "inbox"

@@ -1,17 +1,40 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["todo_cli", "todo_cli.*"]
+namespaces = true
+
+[tool.setuptools.package-data]
+todo_cli = [
+    "query_syntax.md",
+    "theme_presets/*.yaml",
+    "tui/*.tcss",
+    "web/static/*", "web/static/**/*", "web/templates/*.html",
+    "webapp/static/*", "webapp/static/**/*", "webapp/templates/*.html",
+]
+
+[[tool.uv.index]]
+url = "https://pypi.org/simple"
+default = true
+
 [project]
 name = "todo-cli"
-version = "0.2.0"
-description = "A powerful command-line todo application with advanced features"
+version = "0.3.0"
+description = "A local Markdown task manager with a keyboard-driven terminal dashboard"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "click>=8.1.7",
+    "filelock>=3.13",
+    "icalendar>=6.1,<8",
     "rich>=13.7.0",
     "pyyaml>=6.0.1",
     "python-frontmatter>=1.1.0",
     "python-dateutil>=2.8.2",
     "parsedatetime>=2.6",
-    "pydantic>=2.5.0",
     "pydantic-settings>=2.1.0",
     "pydantic[email]>=2.5.0",
     "fuzzywuzzy>=0.18.0",
@@ -65,18 +88,23 @@ package = true
 
 [dependency-groups]
 dev = [
+    "ruff>=0.12",
+    "pyte>=0.8.2",
     "mypy>=1.8.0",
     "pre-commit>=3.6.0",
     "pytest>=8.4.2",
-    "pytest-asyncio>=0.23.0",
+    "pytest-asyncio>=0.24.0",
     "pytest-mock>=3.12.0",
     "responses>=0.24.0",
     "respx>=0.21.0",
     "pytest-cov>=4.1.0",
+    "types-pyyaml>=6.0",
+    "types-tabulate>=0.9",
 ]
 
 [tool.pytest.ini_options]
 minversion = "8.0"
+asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra -q --strict-markers --strict-config"
 testpaths = ["tests"]
 python_files = ["test_*.py", "*_test.py"]
@@ -107,6 +135,10 @@ exclude_lines = [
     "if TYPE_CHECKING:",
 ]
 
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
 [tool.black]
 line-length = 120
 target-version = ["py311"]
@@ -127,6 +159,7 @@ per-file-ignores = [
 ]
 
 [tool.mypy]
+check_untyped_defs = true
 python_version = "3.11"
 ignore_missing_imports = true
 warn_unused_ignores = false

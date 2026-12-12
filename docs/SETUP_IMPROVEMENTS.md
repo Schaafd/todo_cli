@@ -1,5 +1,7 @@
 # App Sync Setup Improvements
 
+> Historical implementation notes. For current commands and setup instructions, use the [app sync guide](MULTI_APP_SYNC_OVERVIEW.md).
+
 ## Problem Resolved
 
 The `todo app-sync setup todoist` command was hanging during the interactive project mapping phase. Users with many local projects (in this case, 9 projects) would experience a "hang" while the CLI was actually waiting for user input to map each project to Todoist projects.

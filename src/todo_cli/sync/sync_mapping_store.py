@@ -388,7 +388,7 @@ class SyncMappingStore:
                     conflict.todo_id,
                     conflict.external_id,
                     conflict.provider.value,
-                    conflict.conflict_type.value,
+                    conflict.conflict_type if isinstance(conflict.conflict_type, str) else conflict.conflict_type.value,
                     local_todo_json,
                     remote_item_json,
                     json.dumps(conflict.local_changes, default=self._json_datetime_handler),

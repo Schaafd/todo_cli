@@ -71,9 +71,14 @@ class SyncAdapter(ABC):
         self.rate_limiter = RateLimiter(config.rate_limit_requests_per_minute)
         self.retry_handler = RetryHandler(config.max_retries)
         self._authenticated = False
-        self._last_auth_check = None
+        self._last_auth_check: Optional[datetime] = None
         self.logger = logging.getLogger(f"{self.__class__.__module__}.{self.__class__.__name__}")
     
+    def _required_credential(self, value: str | None) -> str:
+        if not value or not value.strip():
+            raise AuthenticationError(f"Missing credentials for {self.provider_name}.")
+        return value
+
     @property
     def provider_name(self) -> str:
         """Get human-readable provider name."""
@@ -368,9 +373,11 @@ class RateLimiter:
         Args:
             requests_per_minute: Maximum requests per minute
         """
+        if requests_per_minute < 1:
+            raise ValueError("The request rate must be positive.")
         self.rate = requests_per_minute
-        self.tokens = requests_per_minute
-        self.updated_at = time.time()
+        self.tokens = float(requests_per_minute)
+        self.updated_at = time.monotonic()
         self.lock = asyncio.Lock()
     
     async def acquire(self):
@@ -378,13 +385,13 @@ class RateLimiter:
         async with self.lock:
             await self._refill()
             while self.tokens < 1:
-                await asyncio.sleep(0.1)
+                await asyncio.sleep((1 - self.tokens) * 60.0 / self.rate)
                 await self._refill()
             self.tokens -= 1
     
     async def _refill(self):
         """Refill tokens based on elapsed time."""
-        now = time.time()
+        now = time.monotonic()
         elapsed = now - self.updated_at
         
         # Add tokens based on elapsed time

@@ -91,7 +91,7 @@ class ThemeRegistry:
         Returns:
             List of theme info dictionaries
         """
-        themes = []
+        themes: list[dict[str, Any]] = []
         
         # Add built-in themes
         for theme_name in sorted(self._builtin_themes):
@@ -407,7 +407,7 @@ class ThemeRegistry:
             # Check for circular inheritance
             if theme_def.extends:
                 visited = {theme_name}
-                current = theme_def.extends
+                current: str | None = theme_def.extends
                 while current and current not in visited:
                     visited.add(current)
                     try:

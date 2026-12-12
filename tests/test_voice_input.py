@@ -1,14 +1,14 @@
 """Tests for the voice input service and CLI commands."""
 
-import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
 from click.testing import CliRunner
 
 from todo_cli.services.voice_input import (
-    TranscriptionResult,
-    LocalTranscriber,
-    CloudTranscriber,
     AudioRecorder,
+    CloudTranscriber,
+    LocalTranscriber,
+    TranscriptionResult,
     VoiceToTask,
     VoiceTranscriber,
 )
@@ -181,20 +181,26 @@ class TestVoiceCLICommands:
         runner = CliRunner()
         result = runner.invoke(voice_group, ["status"])
         # Since sounddevice/vosk/openai are not installed:
-        assert "Not available" in result.output or "Not installed" in result.output or "not available" in result.output.lower()
+        assert (
+            "Not available" in result.output
+            or "Not installed" in result.output
+            or "not available" in result.output.lower()
+        )
 
     def test_voice_add_shows_missing_deps(self):
         from todo_cli.cli.voice_commands import voice_group
 
         runner = CliRunner()
-        result = runner.invoke(voice_group, ["add"])
+        with patch("todo_cli.services.voice_input.AudioRecorder.is_available", return_value=False):
+            result = runner.invoke(voice_group, ["add"])
         assert "requires audio dependencies" in result.output or "not available" in result.output.lower()
 
     def test_voice_test_shows_missing_deps(self):
         from todo_cli.cli.voice_commands import voice_group
 
         runner = CliRunner()
-        result = runner.invoke(voice_group, ["test"])
+        with patch("todo_cli.services.voice_input.AudioRecorder.is_available", return_value=False):
+            result = runner.invoke(voice_group, ["test"])
         assert "not available" in result.output.lower() or "Install" in result.output
 
     def test_voice_group_help(self):

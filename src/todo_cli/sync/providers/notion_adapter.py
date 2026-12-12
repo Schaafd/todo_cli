@@ -274,7 +274,7 @@ class NotionAdapter(SyncAdapter):
             raise AuthenticationError("No Notion integration token provided")
 
         try:
-            async with NotionAPI(self.notion_token) as api:
+            async with NotionAPI(self._required_credential(self.notion_token)) as api:
                 user_info = await api.get_me()
                 if user_info and user_info.get("type") == "bot":
                     self.logger.info("Authenticated with Notion integration")
@@ -303,7 +303,7 @@ class NotionAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with NotionAPI(self.notion_token) as api:
+            async with NotionAPI(self._required_credential(self.notion_token)) as api:
                 filter_obj = None
                 if since:
                     filter_obj = {
@@ -340,7 +340,7 @@ class NotionAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with NotionAPI(self.notion_token) as api:
+            async with NotionAPI(self._required_credential(self.notion_token)) as api:
                 properties = self.map_todo_to_external(todo)
                 created = await api.create_page(self.database_id, properties)
                 page_id = created["id"]
@@ -358,7 +358,7 @@ class NotionAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with NotionAPI(self.notion_token) as api:
+            async with NotionAPI(self._required_credential(self.notion_token)) as api:
                 properties = self.map_todo_to_external(todo)
                 await api.update_page(external_id, properties)
                 self.log_sync_operation("update", f"Updated page {external_id}: {todo.text}")
@@ -375,7 +375,7 @@ class NotionAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with NotionAPI(self.notion_token) as api:
+            async with NotionAPI(self._required_credential(self.notion_token)) as api:
                 await api.archive_page(external_id)
                 self.log_sync_operation("delete", f"Archived page {external_id}")
                 return True
@@ -391,7 +391,7 @@ class NotionAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with NotionAPI(self.notion_token) as api:
+            async with NotionAPI(self._required_credential(self.notion_token)) as api:
                 result = await api.search_databases()
                 databases = result.get("results", [])
                 project_map: Dict[str, str] = {}

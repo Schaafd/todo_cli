@@ -18,7 +18,7 @@ security = HTTPBearer(auto_error=False)
 
 async def get_current_user(
     request: Request,
-    auth_service: AuthService = None
+    auth_service: Optional[AuthService] = None
 ) -> Optional[User]:
     """Get current authenticated user from request.
     
@@ -112,7 +112,13 @@ def get_user_id_from_request(request: Request) -> Optional[int]:
     if not payload:
         return None
     
-    return int(payload.get('sub'))
+    subject = payload.get("sub")
+    if not isinstance(subject, (str, int)):
+        return None
+    try:
+        return int(subject)
+    except ValueError:
+        return None
 
 
 class AuthMiddleware:

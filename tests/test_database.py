@@ -5,7 +5,7 @@ Unit tests for database module
 import pytest
 import tempfile
 from pathlib import Path
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from src.todo_cli.webapp.database import (
     DatabaseManager,
@@ -240,7 +240,7 @@ class TestSessionOperations:
         # Manually set expiration to past
         with temp_db.get_connection() as conn:
             cursor = conn.cursor()
-            past_time = datetime.utcnow() - timedelta(days=1)
+            past_time = (datetime.now(UTC).replace(tzinfo=None) - timedelta(days=1)).isoformat(" ")
             cursor.execute(
                 "UPDATE sessions SET expires_at = ? WHERE id = ?",
                 (past_time, session.id)
@@ -286,7 +286,7 @@ class TestSessionOperations:
         # Manually expire two sessions
         with temp_db.get_connection() as conn:
             cursor = conn.cursor()
-            past_time = datetime.utcnow() - timedelta(days=1)
+            past_time = (datetime.now(UTC).replace(tzinfo=None) - timedelta(days=1)).isoformat(" ")
             cursor.execute(
                 "UPDATE sessions SET expires_at = ? WHERE id IN (?, ?)",
                 (past_time, session1.id, session2.id)
@@ -370,11 +370,11 @@ class TestDatabaseIntegration:
                 cursor = conn.cursor()
                 cursor.execute(
                     "INSERT INTO users (id, username, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-                    ("id1", "user", "email1@example.com", "hash", datetime.utcnow(), datetime.utcnow())
+                    ("id1", "user", "email1@example.com", "hash", datetime.now(UTC).replace(tzinfo=None).isoformat(" "), datetime.now(UTC).replace(tzinfo=None).isoformat(" "))
                 )
                 cursor.execute(
                     "INSERT INTO users (id, username, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-                    ("id2", "user", "email2@example.com", "hash", datetime.utcnow(), datetime.utcnow())
+                    ("id2", "user", "email2@example.com", "hash", datetime.now(UTC).replace(tzinfo=None).isoformat(" "), datetime.now(UTC).replace(tzinfo=None).isoformat(" "))
                 )
         except Exception:
             pass

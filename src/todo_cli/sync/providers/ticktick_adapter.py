@@ -317,7 +317,7 @@ class TickTickAdapter(SyncAdapter):
             raise AuthenticationError("No TickTick access token provided")
 
         try:
-            async with TickTickAPI(self.access_token) as api:
+            async with TickTickAPI(self._required_credential(self.access_token)) as api:
                 projects = await api.get_projects()
                 if isinstance(projects, list):
                     self.logger.info("Authenticated with TickTick")
@@ -350,7 +350,7 @@ class TickTickAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with TickTickAPI(self.access_token) as api:
+            async with TickTickAPI(self._required_credential(self.access_token)) as api:
                 await self._refresh_projects_cache(api)
 
                 project_id = self.default_project_id
@@ -382,7 +382,7 @@ class TickTickAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with TickTickAPI(self.access_token) as api:
+            async with TickTickAPI(self._required_credential(self.access_token)) as api:
                 await self._refresh_projects_cache(api)
                 task_data = self.map_todo_to_external(todo)
                 created = await api.create_task(task_data)
@@ -402,7 +402,7 @@ class TickTickAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with TickTickAPI(self.access_token) as api:
+            async with TickTickAPI(self._required_credential(self.access_token)) as api:
                 await self._refresh_projects_cache(api)
                 task_data = self.map_todo_to_external(todo)
                 task_data["id"] = external_id
@@ -434,7 +434,7 @@ class TickTickAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with TickTickAPI(self.access_token) as api:
+            async with TickTickAPI(self._required_credential(self.access_token)) as api:
                 project_id = self.default_project_id or ""
                 await api.delete_task(project_id, external_id)
                 self.log_sync_operation(
@@ -454,7 +454,7 @@ class TickTickAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with TickTickAPI(self.access_token) as api:
+            async with TickTickAPI(self._required_credential(self.access_token)) as api:
                 projects = await api.get_projects()
                 return {
                     p["name"]: p["id"]

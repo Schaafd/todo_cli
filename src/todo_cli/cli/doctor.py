@@ -36,7 +36,7 @@ def fix_datetimes(fix: bool, verbose: bool):
     
     click.echo("🔍 Scanning for datetime timezone issues...")
     
-    issues_found = []
+    issues_found: list[dict[str, Any]] = []
     todos_fixed = 0
     projects_fixed = 0
     

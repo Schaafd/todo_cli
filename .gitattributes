@@ -1,0 +1,3 @@
+# Generated reports don't belong in source downloads.
+/todo_export_* export-ignore
+/todo_analytics_* export-ignore

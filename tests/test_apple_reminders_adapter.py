@@ -234,8 +234,9 @@ class TestAppleRemindersAdapter:
         mock_apple_script.get_reminders_lists.assert_called_once()
     
     @pytest.mark.asyncio
-    async def test_authenticate_failure(self, apple_reminders_adapter):
+    async def test_authenticate_failure(self, apple_reminders_adapter, mock_apple_script):
         """Test authentication failure."""
+        apple_reminders_adapter.apple_script = mock_apple_script
         apple_reminders_adapter.apple_script.get_reminders_lists.side_effect = Exception("Access denied")
         
         with pytest.raises(Exception):  # Should raise AuthenticationError

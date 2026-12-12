@@ -1,16 +1,19 @@
 """Pomodoro/Focus Timer for Todo CLI.
 
-Provides a configurable focus timer with work/break intervals,
-auto-logging to the time tracker, and desktop notifications.
+Work and break intervals with per-profile session history.
 """
 
-import time
 import json
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum
-from dataclasses import dataclass, field, asdict
-from typing import Optional, List, Dict, Any, Callable
 from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from filelock import FileLock, Timeout
+
+from ..core.errors import StorageError
+from ..storage import write_text_atomic
 
 
 class TimerState(Enum):
@@ -24,6 +27,7 @@ class TimerState(Enum):
 @dataclass
 class PomodoroConfig:
     """Pomodoro timer configuration."""
+
     focus_minutes: int = 25
     short_break_minutes: int = 5
     long_break_minutes: int = 15
@@ -37,6 +41,7 @@ class PomodoroConfig:
 @dataclass
 class PomodoroSession:
     """A single pomodoro session record."""
+
     task_id: Optional[str] = None
     task_text: Optional[str] = None
     state: TimerState = TimerState.FOCUS
@@ -66,6 +71,7 @@ class PomodoroSession:
 @dataclass
 class PomodoroStats:
     """Aggregate pomodoro statistics."""
+
     total_sessions: int = 0
     completed_sessions: int = 0
     interrupted_sessions: int = 0
@@ -90,7 +96,19 @@ class PomodoroTimer:
         self.session_count = 0  # sessions completed in current cycle
         self.history: List[PomodoroSession] = []
         self._paused_from: Optional[TimerState] = None
+        self._paused_at: Optional[datetime] = None
+        self._paused_for = timedelta()
         self._load_history()
+        self._refresh_count()
+
+    def _refresh_count(self):
+        self.session_count = sum(s.state == TimerState.FOCUS and s.completed for s in self.history)
+
+    def _elapsed(self, now: datetime) -> float:
+        if not self.current_session or not self.current_session.started_at:
+            return 0
+        span = (self._paused_at or now) - self.current_session.started_at - self._paused_for
+        return max(0, span.total_seconds())
 
     def start_focus(self, task_id: Optional[str] = None, task_text: Optional[str] = None) -> PomodoroSession:
         """Start a focus session."""
@@ -121,53 +139,40 @@ class PomodoroTimer:
         return self.current_session
 
     def complete_session(self) -> Optional[PomodoroSession]:
-        """Mark current session as completed."""
-        if self.current_session:
-            self.current_session.ended_at = datetime.now()
-            self.current_session.completed = True
-            if self.current_session.started_at:
-                delta = self.current_session.ended_at - self.current_session.started_at
-                self.current_session.actual_minutes = delta.total_seconds() / 60
-
-            if self.current_session.state == TimerState.FOCUS:
-                self.session_count += 1
-
-            self.history.append(self.current_session)
-            self._save_history()
-
-            session = self.current_session
-            self.current_session = None
-            self.state = TimerState.IDLE
-            return session
-        return None
+        return self._finish(completed=True)
 
     def interrupt_session(self) -> Optional[PomodoroSession]:
-        """Interrupt/cancel the current session."""
-        if self.current_session:
-            self.current_session.ended_at = datetime.now()
-            self.current_session.interrupted = True
-            if self.current_session.started_at:
-                delta = self.current_session.ended_at - self.current_session.started_at
-                self.current_session.actual_minutes = delta.total_seconds() / 60
+        return self._finish(completed=False)
 
-            self.history.append(self.current_session)
-            self._save_history()
-
-            session = self.current_session
-            self.current_session = None
-            self.state = TimerState.IDLE
-            return session
-        return None
+    def _finish(self, *, completed: bool) -> Optional[PomodoroSession]:
+        session = self.current_session
+        if session is None:
+            return None
+        session.ended_at = datetime.now()
+        session.completed = completed
+        session.interrupted = not completed
+        session.actual_minutes = self._elapsed(session.ended_at) / 60
+        self._append_session(session)
+        self._refresh_count()
+        self.current_session = None
+        self._paused_from = self._paused_at = None
+        self._paused_for = timedelta()
+        self.state = TimerState.IDLE
+        return session
 
     def pause(self):
         """Pause the current session."""
         if self.state in (TimerState.FOCUS, TimerState.SHORT_BREAK, TimerState.LONG_BREAK):
+            self._paused_at = datetime.now()
             self._paused_from = self.state
             self.state = TimerState.PAUSED
 
     def resume(self):
         """Resume a paused session."""
         if self.state == TimerState.PAUSED and self._paused_from is not None:
+            if self._paused_at:
+                self._paused_for += datetime.now() - self._paused_at
+            self._paused_at = None
             self.state = self._paused_from
             self._paused_from = None
 
@@ -176,10 +181,17 @@ class PomodoroTimer:
         stats = PomodoroStats()
         today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
 
+        start = today_start - timedelta(days=max(1, days) - 1)
+        tomorrow = today_start + timedelta(days=1)
         streak = 0
         best_streak = 0
 
         for session in self.history:
+            recorded = session.started_at
+            if recorded and recorded.tzinfo:
+                recorded = recorded.astimezone().replace(tzinfo=None)
+            if not recorded or not start <= recorded < tomorrow:
+                continue
             if session.state == TimerState.FOCUS:
                 stats.total_sessions += 1
                 if session.completed:
@@ -191,7 +203,7 @@ class PomodoroTimer:
                     stats.interrupted_sessions += 1
                     streak = 0
 
-                if session.started_at and session.started_at >= today_start:
+                if recorded >= today_start:
                     stats.sessions_today += 1
                     if session.completed:
                         stats.focus_minutes_today += session.actual_minutes
@@ -210,16 +222,19 @@ class PomodoroTimer:
         """Get seconds remaining in current session."""
         if not self.current_session or not self.current_session.started_at:
             return 0
-        elapsed = (datetime.now() - self.current_session.started_at).total_seconds()
+        elapsed = self._elapsed(datetime.now())
         total = self.current_session.planned_minutes * 60
         return max(0, total - elapsed)
 
-    def _load_history(self):
+    def _load_history(self, *, strict=False):
         """Load session history from file."""
+        self.history = []
         if self.history_file.exists():
             try:
-                with open(self.history_file) as f:
+                with self.history_file.open(encoding="utf-8") as f:
                     data = json.load(f)
+                    if not isinstance(data, list):
+                        raise ValueError("Expected an array of sessions.")
                 for item in data:
                     session = PomodoroSession(
                         task_id=item.get("task_id"),
@@ -236,15 +251,18 @@ class PomodoroTimer:
                     if item.get("ended_at"):
                         session.ended_at = datetime.fromisoformat(item["ended_at"])
                     self.history.append(session)
-            except Exception:
+            except (ValueError, TypeError, OSError, AttributeError) as exc:
                 self.history = []
+                if strict:
+                    raise StorageError(f"Could not load timer history at {self.history_file}: {exc}") from exc
 
-    def _save_history(self):
-        """Save session history to file."""
+    def _append_session(self, session):
+        """Only lock while recording. Other timers can run concurrently."""
         self.data_dir.mkdir(parents=True, exist_ok=True)
         try:
-            data = [s.to_dict() for s in self.history]
-            with open(self.history_file, 'w') as f:
-                json.dump(data, f, indent=2)
-        except Exception:
-            pass
+            with FileLock(str(self.history_file) + ".lock", timeout=5):
+                self._load_history(strict=True)
+                self.history.append(session)
+                write_text_atomic(self.history_file, json.dumps([s.to_dict() for s in self.history], indent=2))
+        except Timeout as exc:
+            raise StorageError("Timer history is busy.") from exc

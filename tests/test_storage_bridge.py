@@ -532,3 +532,24 @@ class TestConcurrentAccess:
         # All task IDs should be unique
         task_ids = [r.id for r in results if isinstance(r, Todo)]
         assert len(task_ids) == len(set(task_ids))
+
+
+def test_project_create_never_replaces_an_existing_file(storage_bridge, test_user):
+    storage_bridge.create_project_for_user(test_user.id, "press")
+    task = storage_bridge.create_task(test_user.id, "press", "Read proofs")
+    with pytest.raises(ValueError, match="exists"):
+        storage_bridge.create_project_for_user(test_user.id, "press")
+    assert storage_bridge.get_task(test_user.id, task.id).text == "Read proofs"
+
+
+def test_web_project_move_requires_destination_access_and_preserves_tasks(storage_bridge, test_user, test_user2):
+    storage_bridge.create_project_for_user(test_user2.id, "inbox")
+    storage_bridge.create_project_for_user(test_user.id, "studio")
+    task = storage_bridge.create_task(test_user.id, "studio", "Bring paints")
+    with pytest.raises(PermissionError):
+        storage_bridge.delete_project(test_user.id, "studio", move_to="inbox")
+    assert storage_bridge.get_task(test_user.id, task.id).project == "studio"
+    storage_bridge.permissions.grant_project_access(test_user.id, "inbox", ["read", "write"])
+    storage_bridge.delete_project(test_user.id, "studio", move_to="inbox")
+    assert storage_bridge.get_task(test_user.id, task.id).project == "inbox"
+    assert storage_bridge.storage.list_projects() == ["inbox"]

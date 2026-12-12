@@ -276,7 +276,7 @@ class MicrosoftTodoAdapter(SyncAdapter):
             raise AuthenticationError("No Microsoft access token provided")
 
         try:
-            async with MicrosoftGraphAPI(self.access_token) as api:
+            async with MicrosoftGraphAPI(self._required_credential(self.access_token)) as api:
                 user_info = await api.get_me()
                 if user_info and "id" in user_info:
                     self.logger.info(
@@ -316,7 +316,7 @@ class MicrosoftTodoAdapter(SyncAdapter):
             )
 
         try:
-            async with MicrosoftGraphAPI(self.access_token) as api:
+            async with MicrosoftGraphAPI(self._required_credential(self.access_token)) as api:
                 tasks = await api.get_tasks(self.task_list_id)
 
                 external_items = []
@@ -352,7 +352,7 @@ class MicrosoftTodoAdapter(SyncAdapter):
             )
 
         try:
-            async with MicrosoftGraphAPI(self.access_token) as api:
+            async with MicrosoftGraphAPI(self._required_credential(self.access_token)) as api:
                 task_data = self.map_todo_to_external(todo)
                 created_task = await api.create_task(
                     self.task_list_id, task_data
@@ -380,7 +380,7 @@ class MicrosoftTodoAdapter(SyncAdapter):
             )
 
         try:
-            async with MicrosoftGraphAPI(self.access_token) as api:
+            async with MicrosoftGraphAPI(self._required_credential(self.access_token)) as api:
                 task_data = self.map_todo_to_external(todo)
                 await api.update_task(
                     self.task_list_id, external_id, task_data
@@ -409,7 +409,7 @@ class MicrosoftTodoAdapter(SyncAdapter):
             )
 
         try:
-            async with MicrosoftGraphAPI(self.access_token) as api:
+            async with MicrosoftGraphAPI(self._required_credential(self.access_token)) as api:
                 await api.delete_task(self.task_list_id, external_id)
                 self.log_sync_operation(
                     "delete", f"Deleted task {external_id}"
@@ -429,7 +429,7 @@ class MicrosoftTodoAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with MicrosoftGraphAPI(self.access_token) as api:
+            async with MicrosoftGraphAPI(self._required_credential(self.access_token)) as api:
                 task_lists = await api.get_task_lists()
 
                 project_map = {}

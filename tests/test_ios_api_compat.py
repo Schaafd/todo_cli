@@ -17,9 +17,11 @@ from todo_cli.domain.project import Project
 
 
 @pytest.fixture
-def mock_storage():
-    """Create a mock storage with test data."""
-    storage = Mock()
+def mock_storage(isolated_cli_config):
+    """Exercise the same disk API the CLI uses inside a temporary profile."""
+    from todo_cli.config import load_config
+    from todo_cli.storage import Storage
+    storage = Storage(load_config(isolated_cli_config[0]))
 
     test_project = Project(
         name="test-project",
@@ -57,9 +59,7 @@ def mock_storage():
         ),
     ]
 
-    storage.list_projects.return_value = ["test-project"]
-    storage.load_project.return_value = (test_project, test_todos)
-    storage.save_project.return_value = None
+    storage.save_project(test_project, test_todos)
     return storage
 
 

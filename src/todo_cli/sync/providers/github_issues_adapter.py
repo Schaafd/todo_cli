@@ -280,7 +280,7 @@ class GitHubIssuesAdapter(SyncAdapter):
             raise AuthenticationError("No GitHub token provided")
 
         try:
-            async with GitHubAPI(self.github_token) as api:
+            async with GitHubAPI(self._required_credential(self.github_token)) as api:
                 user_info = await api.get_authenticated_user()
                 if user_info and "login" in user_info:
                     self.logger.info(
@@ -307,7 +307,7 @@ class GitHubIssuesAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with GitHubAPI(self.github_token) as api:
+            async with GitHubAPI(self._required_credential(self.github_token)) as api:
                 since_str = since.isoformat() if since else None
                 raw_issues = await api.get_issues(
                     self._owner, self._repo, state="all", since=since_str
@@ -340,7 +340,7 @@ class GitHubIssuesAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with GitHubAPI(self.github_token) as api:
+            async with GitHubAPI(self._required_credential(self.github_token)) as api:
                 payload = self.map_todo_to_external(todo)
                 created = await api.create_issue(
                     self._owner,
@@ -366,7 +366,7 @@ class GitHubIssuesAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with GitHubAPI(self.github_token) as api:
+            async with GitHubAPI(self._required_credential(self.github_token)) as api:
                 payload = self.map_todo_to_external(todo)
                 issue_number = int(external_id)
 
@@ -401,7 +401,7 @@ class GitHubIssuesAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with GitHubAPI(self.github_token) as api:
+            async with GitHubAPI(self._required_credential(self.github_token)) as api:
                 issue_number = int(external_id)
                 await api.close_issue(self._owner, self._repo, issue_number)
                 self.log_sync_operation("delete", f"Closed issue #{external_id}")
@@ -418,7 +418,7 @@ class GitHubIssuesAdapter(SyncAdapter):
         await self.ensure_authenticated()
 
         try:
-            async with GitHubAPI(self.github_token) as api:
+            async with GitHubAPI(self._required_credential(self.github_token)) as api:
                 repos = await api.get_repos()
                 return {repo["full_name"]: str(repo["id"]) for repo in repos}
         except Exception as e:

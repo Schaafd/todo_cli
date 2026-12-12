@@ -896,8 +896,11 @@ class DashboardManager:
             insights.append("🔍 Dashboard has many widgets - consider organizing into multiple focused dashboards")
         
         # Check for data freshness
-        stale_widgets = [w for w in dashboard.widgets 
-                        if w.last_updated and (datetime.now() - w.last_updated).hours > 24]
+        stale_widgets = [
+            widget for widget in dashboard.widgets
+            if widget.last_updated is not None
+            and datetime.now(widget.last_updated.tzinfo) - widget.last_updated > timedelta(days=1)
+        ]
         if stale_widgets:
             insights.append(f"⏰ {len(stale_widgets)} widgets have stale data - consider refreshing")
         

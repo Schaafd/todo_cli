@@ -12,10 +12,20 @@ import sqlite3
 import secrets
 import bcrypt
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Optional, List, Dict, Any
 from dataclasses import dataclass, asdict
+
+
+def _utc_now() -> datetime:
+    """The existing SQLite schema stores UTC timestamps without offsets."""
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+def _timestamp(value: str) -> datetime:
+    stamp = datetime.fromisoformat(value)
+    return stamp.astimezone(UTC).replace(tzinfo=None) if stamp.tzinfo else stamp
 
 
 def hash_password(password: str) -> str:
@@ -79,7 +89,7 @@ class Session:
     
     def is_expired(self) -> bool:
         """Check if session is expired"""
-        return datetime.utcnow() > self.expires_at
+        return _utc_now() > self.expires_at
 
 
 # ============================================================================
@@ -105,10 +115,7 @@ class DatabaseManager:
         Yields:
             sqlite3.Connection: Database connection
         """
-        conn = sqlite3.connect(
-            self.db_path,
-            detect_types=sqlite3.PARSE_DECLTYPES | sqlite3.PARSE_COLNAMES
-        )
+        conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
         try:
             yield conn
@@ -192,7 +199,7 @@ class DatabaseManager:
         """
         user_id = secrets.token_urlsafe(16)
         password_hash = hash_password(password)
-        now = datetime.utcnow()
+        now = _utc_now()
         
         with self.get_connection() as conn:
             cursor = conn.cursor()
@@ -201,7 +208,7 @@ class DatabaseManager:
                 cursor.execute("""
                     INSERT INTO users (id, username, email, password_hash, created_at, updated_at)
                     VALUES (?, ?, ?, ?, ?, ?)
-                """, (user_id, username, email, password_hash, now, now))
+                """, (user_id, username, email, password_hash, now.isoformat(" "), now.isoformat(" ")))
             except sqlite3.IntegrityError as e:
                 if "username" in str(e):
                     raise ValueError(f"Username '{username}' already exists")
@@ -244,8 +251,8 @@ class DatabaseManager:
                 username=row['username'],
                 email=row['email'],
                 password_hash=row['password_hash'],
-                created_at=row['created_at'],
-                updated_at=row['updated_at'],
+                created_at=_timestamp(row['created_at']),
+                updated_at=_timestamp(row['updated_at']),
                 is_active=bool(row['is_active'])
             )
     
@@ -274,8 +281,8 @@ class DatabaseManager:
                 username=row['username'],
                 email=row['email'],
                 password_hash=row['password_hash'],
-                created_at=row['created_at'],
-                updated_at=row['updated_at'],
+                created_at=_timestamp(row['created_at']),
+                updated_at=_timestamp(row['updated_at']),
                 is_active=bool(row['is_active'])
             )
     
@@ -304,8 +311,8 @@ class DatabaseManager:
                 username=row['username'],
                 email=row['email'],
                 password_hash=row['password_hash'],
-                created_at=row['created_at'],
-                updated_at=row['updated_at'],
+                created_at=_timestamp(row['created_at']),
+                updated_at=_timestamp(row['updated_at']),
                 is_active=bool(row['is_active'])
             )
     
@@ -340,7 +347,7 @@ class DatabaseManager:
             return False
         
         updates.append("updated_at = ?")
-        params.append(datetime.utcnow())
+        params.append(_utc_now().isoformat(" "))
         params.append(user_id)
         
         with self.get_connection() as conn:
@@ -364,7 +371,7 @@ class DatabaseManager:
             cursor = conn.cursor()
             cursor.execute(
                 "UPDATE users SET is_active = 0, updated_at = ? WHERE id = ?",
-                (datetime.utcnow(), user_id)
+                (_utc_now().isoformat(" "), user_id)
             )
             return cursor.rowcount > 0
     
@@ -392,8 +399,8 @@ class DatabaseManager:
                     username=row['username'],
                     email=row['email'],
                     password_hash=row['password_hash'],
-                    created_at=row['created_at'],
-                    updated_at=row['updated_at'],
+                    created_at=_timestamp(row['created_at']),
+                    updated_at=_timestamp(row['updated_at']),
                     is_active=bool(row['is_active'])
                 )
                 for row in rows
@@ -419,7 +426,7 @@ class DatabaseManager:
         """
         session_id = secrets.token_urlsafe(16)
         token = secrets.token_urlsafe(32)
-        now = datetime.utcnow()
+        now = _utc_now()
         expires_at = now + timedelta(days=expires_in_days)
         
         with self.get_connection() as conn:
@@ -427,7 +434,7 @@ class DatabaseManager:
             cursor.execute("""
                 INSERT INTO sessions (id, user_id, token, created_at, expires_at)
                 VALUES (?, ?, ?, ?, ?)
-            """, (session_id, user_id, token, now, expires_at))
+            """, (session_id, user_id, token, now.isoformat(" "), expires_at.isoformat(" ")))
             
             return Session(
                 id=session_id,
@@ -462,8 +469,8 @@ class DatabaseManager:
                 id=row['id'],
                 user_id=row['user_id'],
                 token=row['token'],
-                created_at=row['created_at'],
-                expires_at=row['expires_at'],
+                created_at=_timestamp(row['created_at']),
+                expires_at=_timestamp(row['expires_at']),
                 is_valid=bool(row['is_valid'])
             )
     
@@ -511,7 +518,7 @@ class DatabaseManager:
             cursor = conn.cursor()
             cursor.execute(
                 "DELETE FROM sessions WHERE expires_at < ?",
-                (datetime.utcnow(),)
+                (_utc_now().isoformat(" "),)
             )
             return cursor.rowcount
     
@@ -537,8 +544,8 @@ class DatabaseManager:
                     id=row['id'],
                     user_id=row['user_id'],
                     token=row['token'],
-                    created_at=row['created_at'],
-                    expires_at=row['expires_at'],
+                    created_at=_timestamp(row['created_at']),
+                    expires_at=_timestamp(row['expires_at']),
                     is_valid=bool(row['is_valid'])
                 )
                 for row in rows

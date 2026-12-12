@@ -5,6 +5,28 @@ All notable changes to the Todo CLI project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - Unreleased
+
+### Terminal and commands
+
+- Open `todo` for a daily agenda with a compact splash, or `todo tui` for a live workspace. Use `?` for keys, `a` to capture, `/` to filter, Space to finish and `u` to undo.
+- Switch between nine views, inspect long notes, stage subtasks and edit dates with the keyboard. Narrow panes keep the task and current selection visible.
+- Check the active profile with `todo info`. Discover commands with `todo -h` or `todo help COMMAND`. Added short aliases, plain output, structured task and dashboard data, accessible color choices and a [command guide](docs/commands.md).
+- Load command implementations on demand, draw visible rows and avoid repeated scans during reporting. See [startup measurements](docs/performance_baseline.md).
+
+### Reliability and data
+
+- Protect task identities and metadata across local Markdown, the dashboard and the local API. Reject ambiguous IDs, stale saves, invalid profiles and conflicting restores.
+- Correct date boundaries, query grouping, recurrence, undo, dependencies, backup verification, notification timing, focus history and report calculations.
+- Improve all eight export formats, calendar exchange, provider pagination, conflict handling and local folder and Git sync. Omitted listings no longer trigger automatic deletion.
+- Avoid replacing credentials on failed connection checks. Preserve a selected profile across development server reloads.
+
+### Installation and upgrades
+
+- [Install from GitHub](INSTALLATION.md#install-on-macos-or-linux) with one command. A checkout also supports `./install.sh`, `./install.sh update` and `./install.sh uninstall`. The installer leaves task data and shell startup files in place. The wheel now includes themes, terminal styles and web assets.
+- Read the [installation guide](INSTALLATION.md) before upgrading. The first edit normalizes older Markdown. Keep a separate copy if you may return to a previous build.
+- `todo list` shows up to 50 open tasks. Use `todo list --all --limit 0 --json` for all records. The [review](docs/TERMINAL_REVIEW.md) covers migration considerations and verification.
+
 ## [0.2.0] - 2026-03-20
 
 ### 🚀 New Features

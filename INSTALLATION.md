@@ -1,123 +1,115 @@
-# Installation Guide
+# Install, update or remove Todo CLI
 
-## Installing the Productivity Ninja CLI
+[Back to the quick start](README.md) · [Try a separate profile](#try-a-separate-profile) · [Shell completion](#shell-completion) · [Troubleshooting](#troubleshooting)
 
-### Prerequisites
-- Python 3.11 or higher
-- [uv](https://docs.astral.sh/uv/) package manager
+## Install on macOS or Linux
 
-### Global Installation
+From any directory on macOS, Linux or WSL, run the following. It downloads the [installer](https://github.com/Schaafd/todo_cli/blob/master/install.sh) and the current source from this repository's `master` branch.
 
-To install the CLI as a global command that you can use from anywhere:
-
-```bash
-# Clone the repository
-git clone <your-repo-url>
-cd todo_cli
-
-# Install globally using uv
-uv tool install --editable .
+```sh
+curl -fsSL https://raw.githubusercontent.com/Schaafd/todo_cli/master/install.sh | sh
 ```
 
-This will install the `todo` command globally and make it available from any directory.
+If you already have a checkout or an extracted source archive, run `./install.sh` from its top directory instead. Use `sh install.sh` if a copied file lost its executable permission. The local installer builds from your files, including your local edits.
 
-### Verification
+If the installer prints an `export PATH` line, paste it into this terminal before trying `todo`. To keep it across sessions, add that line to `~/.zshrc` or `~/.bashrc`. The installer leaves shell profiles alone.
 
-Test that the installation worked:
-
-```bash
-# From any directory
-todo --help
-todo list
-todo dashboard
+```sh
+todo --version
+todo info
+todo tui
 ```
 
-### Shell Completion (Optional)
+Press `?` for shortcuts and `q` to quit. See the [keyboard guide](README.md#your-workspace) or try a [disposable profile](#try-a-separate-profile).
 
-For an enhanced experience with tab completion:
+### What gets installed
 
-```bash
-# One-time setup
-source completion_setup.sh
+- Each user gets an isolated uv tool environment and a `todo` executable, normally under `~/.local/bin`. No administrator privileges, Git clone or manual environment activation are needed.
+- If uv is missing, the installer fetches a temporary [uv release](https://github.com/astral-sh/uv/releases/tag/0.13.15) for Intel or Apple Silicon Macs and x86-64 or ARM64 Linux. It verifies SHA-256 before extraction and removes the temporary binary on exit. This needs `curl`, `tar` and either `shasum` or `sha256sum`. On other architectures, [install uv](https://docs.astral.sh/uv/getting-started/installation/) first.
+- The tool uses locked dependency versions and Python 3.12 by default. uv can download Python when needed. Its Python installation and package cache may be shared with other tools. The test suite runs on Python 3.11 through 3.15 on macOS. To pick an interpreter locally, use `TODO_PYTHON=3.11 ./install.sh`.
+- The first install needs internet access. Daily task work stays local. If a different executable already occupies the destination, the installer stops before replacing it. Use `type -a todo` to check which copy your shell runs.
 
-# Or add to your shell profile for permanent setup
-echo 'eval "$(_TODO_COMPLETE=zsh_source todo)"' >> ~/.zshrc  # For Zsh
-echo 'eval "$(_TODO_COMPLETE=bash_source todo)"' >> ~/.bashrc  # For Bash
+## Try without a global command
+
+From the project folder, run `uv run --locked todo` or `uv run --locked todo tui`. This creates a local project environment. It uses the normal task folder unless you choose a profile.
+
+## Try a separate profile
+
+The following Bash and Zsh example gives the demo its own projects, history and backups. Run these commands in the same shell. Replace `todo` with `uv run --locked todo` if you skipped installation.
+
+```sh
+demo="$(mktemp -d)"
+printf 'data_dir: "%s/data"\n' "$demo" > "$demo/config.yaml"
+todo --config "$demo/config.yaml" add "Try the dashboard due today"
+todo --config "$demo/config.yaml" tui
 ```
 
-## Development Installation
+Use `todo --config "$demo/config.yaml" info` to see the selected profile and data folder. Drop `--config` to return to your usual profile. Keep the path if you want to return to the demo. A missing or malformed explicit configuration stops the command.
 
-If you want to contribute to the project:
+## Windows
 
-```bash
-# Install in development mode
-uv pip install -e .
+Use the macOS/Linux command inside WSL. For native PowerShell, install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run the following.
 
-# Or run without installing
-uv run todo --help
+```powershell
+uv tool install --python 3.12 --reinstall-package todo-cli "todo-cli @ https://github.com/Schaafd/todo_cli/archive/refs/heads/master.zip"
+uv tool dir --bin
+todo --version
+todo tui
 ```
 
-## Usage Examples
+If necessary, add the directory printed by the second command to your user PATH and reopen the terminal. Rerun the first command to update. Use `uv tool uninstall todo-cli` to remove it. Native Windows stores projects under `%USERPROFILE%\.todo`. The direct uv command resolves dependencies from `pyproject.toml`. For the locked versions, use `uv run --locked todo` from a checkout.
 
-### Quick Start
-```bash
-# Add tasks with natural language
-todo add "Review architecture proposal @meetings due friday"
-todo add "Call doctor @phone ~high"
-todo add "Deploy app #project1 +john due tomorrow"
+## Shell completion
 
-# View organized task lists
-todo list                    # All tasks organized by date
-todo list --priority-sort    # Sort by priority within each view
-todo list --pinned          # Show only pinned tasks
+Skip this section if you prefer to type commands. For the current Bash or Zsh session, run `source ./completion_setup.sh` from this checkout. It installs the matching completion script, then loads it. Try typing `todo lis` and pressing Tab.
 
-# Complete tasks
-todo done 1
+For future terminals, choose one setup below. You control edits to your shell startup file.
 
-# Pin important tasks
-todo pin 3
+| Shell | Install once | Load in future sessions |
+| --- | --- | --- |
+| Zsh | `todo completion install --shell zsh` | Put `fpath=("$HOME/.todo/completions/zsh" $fpath)` before your existing `compinit` in `~/.zshrc`. If needed, follow it with `autoload -Uz compinit && compinit` |
+| Bash | `todo completion install --shell bash` | Put `source "$HOME/.todo/completions/todo.bash"` in `~/.bashrc` |
+| Fish | `todo completion install --shell fish` | Open a new shell. Fish loads `~/.config/fish/completions/todo.fish` automatically |
 
-# View dashboard
-todo dashboard
+Use `todo completion show --shell zsh` to inspect the generated file. A custom `--path` works for both install and uninstall. The command refuses to replace a different script or follow a symlink. If you have an older generated script, review it and move it aside before reinstalling.
 
-# See all projects
-todo projects
+## Update
+
+Close the dashboard. For an existing collection, copy `~/.todo` somewhere safe first. Include any custom configuration file, separate data folder and external backups. Saving an older Markdown project can normalize headings and add metadata. The installer itself leaves your data alone.
+
+For the latest GitHub version, rerun the one-line install command or specify `update`.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Schaafd/todo_cli/master/install.sh | sh -s -- update
 ```
 
-### Advanced Features
+For a local checkout, update its files first and run `./install.sh update`. Use `git pull --ff-only` only in a clean clone with the intended upstream. The installer never pulls or discards your edits. For a downloaded copy, run the installer in the new folder.
 
-#### Natural Language Parsing
-The CLI supports rich natural language parsing:
+Check `todo --version`, `todo info` and `todo doctor validate`. You can also run `./install.sh status` in the checkout. For updates use this installer so the source and locked dependencies stay together.
 
-- **Priority**: `~critical`, `~high`, `~medium`, `~low`
-- **Tags**: `@meetings`, `@phone`, `@work`
-- **Projects**: `#project1`, `#personal`
-- **Due dates**: `due friday`, `due tomorrow`, `due 2023-12-25`
-- **Assignees**: `+john`, `+sarah`
-- **Stakeholders**: `&manager`, `&cto`
-- **Pinning**: `[PIN]` or `[PINNED]`
-- **Time estimates**: `est:2h`, `est:30m`
-- **Energy levels**: `energy:high`, `energy:low`
-- **Effort levels**: `*quick`, `*medium`, `*involved`
+## Uninstall
 
-#### Task Organization
-Tasks are automatically organized into views:
+If you installed shell completion, remove its line from your shell profile and run `todo completion uninstall --shell zsh`, substituting `bash` or `fish` as appropriate. Then use any one of the following.
 
-- **📅 Today**: Tasks due today
-- **🕰 Tomorrow**: Tasks due tomorrow  
-- **📆 Upcoming**: Tasks with future due dates
-- **📋 Backlog**: Tasks without due dates
+| What you have | Command |
+| --- | --- |
+| Terminal with curl | `curl -fsSL https://raw.githubusercontent.com/Schaafd/todo_cli/master/install.sh \| sh -s -- uninstall` |
+| Local checkout | `./install.sh uninstall` |
+| uv installed | `uv tool uninstall todo-cli` |
 
-## Configuration
+This removes the managed command and tool environment. Projects, settings, backups, your checkout and any development environment stay in place.
 
-The CLI stores configuration and data in `~/.todo/`:
-- `config.yaml` - User configuration
-- `projects/` - Project-specific todo lists in Markdown format
+If you originally installed with pipx or pip, use the same manager that installed that copy. Check `pipx list` or `python -m pip show todo-cli` first, then `pipx uninstall todo-cli` or `python -m pip uninstall todo-cli` in the matching environment.
 
-## Uninstallation
+## Troubleshooting
 
-To remove the globally installed CLI:
-
-```bash
-uv tool uninstall todo-cli
-```
+| Symptom | Check |
+| --- | --- |
+| `todo` missing or the wrong version | Run `type -a todo`. Check the PATH line printed during installation and reopen the shell. In a checkout, run `./install.sh status`. |
+| `uv` cannot resolve packages | Check network access, your configured package index and `uv --version`. Reinstall from a complete checkout including `uv.lock`. |
+| Unexpected empty list | Run `todo --verbose list --all --limit 0`. Check the data directory and profile before adding tasks. |
+| Invalid config | Open the named YAML file. Check indentation and use absolute paths for custom data folders. Keep a copy before editing. |
+| Dashboard requires an interactive terminal | Run `todo tui` directly in a terminal. For pipes use `todo list --json` or `todo --plain`. |
+| Hard-to-read colors or characters | Try `todo list --plain`, `todo --no-color` or `todo theme set one_light --high-contrast`. Use a UTF-8 terminal for the artwork. |
+| File changed during editing | Close the stale editor, press `r`, inspect the latest task and reapply the intended change. |
+| Unexpected behavior | Start with `todo doctor validate` and `todo doctor stats`. Use `todo --debug list` for diagnostics. Redact task content and paths before sharing logs. |

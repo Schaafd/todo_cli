@@ -1,0 +1,122 @@
+"""An export is useful only when the destination can read what was saved."""
+
+import csv
+import json
+from datetime import datetime, timezone
+
+import pytest
+import yaml
+from click.testing import CliRunner
+from icalendar import Calendar
+
+from todo_cli.cli.tasks import main
+from todo_cli.config import ConfigModel
+from todo_cli.domain import Todo
+from todo_cli.storage import Storage
+
+
+@pytest.fixture
+def export(isolated_cli_config):
+    path, *_ = isolated_cli_config
+    storage = Storage(ConfigModel.from_yaml(path.read_text()))
+    task = Todo(
+        1,
+        "Check <cover> & spine, edition 2",
+        description="One <two>\nNext",
+        notes=["Proofs & <binding>", "Contact studio"],
+        due_date=datetime(2027, 1, 3),
+        custom_fields={"paper": "linen"},
+        tags=["print"],
+        blocks=[2],
+    )
+    storage.add_todo(task)
+    storage.add_todo(Todo(2, "Undated", depends_on=[1]))
+    storage.add_todo(Todo(3, "Finished", completed=True))
+
+    def invoke(fmt, *args):
+        output = path.parent / f"report.{fmt}"
+        result = CliRunner().invoke(main, ["--config", str(path), "export", fmt, "-o", str(output), *args])
+        return result, output
+
+    return invoke
+
+
+@pytest.mark.parametrize("fmt", ["json", "yaml"])
+def test_data_formats_keep_notes_links_and_custom_fields(export, fmt):
+    result, output = export(fmt, "--no-completed")
+    assert result.exit_code == 0, result.output
+    data = (json.loads if fmt == "json" else yaml.safe_load)(output.read_text())
+    assert data["todos_count"] == 2
+    first, second = data["todos"]
+    assert first["custom_fields"]["paper"] == "linen" and len(first["notes"]) == 2
+    assert first["blocks"] == [second["id"]] and second["depends_on"] == [first["id"]]
+
+
+def test_calendar_serializes_dates_counts_and_text(export):
+    before = datetime.now(timezone.utc).replace(microsecond=0)
+    result, output = export("ical")
+    assert result.exit_code == 0, result.output
+    items = Calendar.from_ical(output.read_bytes()).walk("VTODO")
+    assert len(items) == 1 and "1 total" in result.output
+    assert items[0].decoded("due").isoformat() == "2027-01-03"
+    assert items[0].decoded("dtstamp") >= before
+    assert str(items[0]["summary"]) == "Check <cover> & spine, edition 2"
+    assert b"\r\n" in output.read_bytes()
+
+
+def test_html_escapes_literals_and_includes_notes(export):
+    result, output = export("html")
+    assert result.exit_code == 0
+    html = output.read_text()
+    assert "&lt;cover&gt; &amp; spine" in html and "Proofs &amp; &lt;binding&gt;" in html
+    assert "Contact studio" in html
+
+
+@pytest.mark.parametrize("fmt", ["csv", "tsv", "md", "pdf"])
+def test_report_formats_are_readable(export, fmt):
+    result, output = export(fmt, "--no-completed")
+    assert result.exit_code == 0 and output.exists(), result.output
+    if fmt == "pdf":
+        assert output.read_bytes().startswith(b"%PDF-")
+    elif fmt == "md":
+        assert "Undated" in output.read_text() and "Finished" not in output.read_text()
+    else:
+        with output.open(newline="") as stream:
+            rows = list(csv.DictReader(stream, delimiter="," if fmt == "csv" else "\t"))
+        assert len(rows) == 2 and rows[1]["text"] == "Undated"
+
+
+def test_export_requires_opt_in_to_replace_a_file(export):
+    _, output = export("json")
+    output.write_text("manual report")
+    assert export("json")[0].exit_code != 0 and output.read_text() == "manual report"
+    assert export("json", "--force", "--no-metadata")[0].exit_code == 0
+    assert "custom_fields" not in json.loads(output.read_text())["todos"][0]
+
+
+def test_pdf_wraps_the_entire_title(tmp_path):
+    import shutil
+    import subprocess
+
+    from todo_cli.services.export import ExportFormat, ExportManager
+
+    if not shutil.which("pdftotext"):
+        pytest.skip("Optional Poppler PDF text inspection")
+    path = tmp_path / "long.pdf"
+    task = Todo(1, "Proof " * 45 + "finalpagemarker")
+    ExportManager().export_todos([task], ExportFormat.PDF, str(path))
+    assert "finalpagemarker" in subprocess.check_output(["pdftotext", str(path), "-"], text=True)
+
+
+def test_project_pdf_is_a_real_pdf(tmp_path):
+    import base64
+
+    from todo_cli.services.export import ExportFormat, ExportManager
+
+    path = tmp_path / "projects.pdf"
+    report = ExportManager().export_projects(
+        [{"name": "Studio", "description": "Proofs", "stats": {"open": 9}}], ExportFormat.PDF, str(path)
+    )
+    assert isinstance(report, str)
+    assert path.read_bytes() == base64.b64decode(report)
+    assert path.read_bytes().startswith(b"%PDF-")

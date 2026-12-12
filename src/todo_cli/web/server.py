@@ -6,7 +6,7 @@ This module provides a REST API and serves the PWA interface for the Todo CLI ap
 
 import json
 import os
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Any, Union
 
@@ -19,9 +19,17 @@ from pydantic import BaseModel, Field
 import uvicorn
 
 # Import Todo CLI components
-from todo_cli.config import get_config
+from todo_cli.config import Config, get_config, load_config
 from todo_cli.storage import Storage
-from todo_cli.domain.todo import Todo
+from todo_cli.domain.todo import Priority, Todo, TodoStatus
+from todo_cli.core.errors import StorageError, ValidationError
+from todo_cli.utils.datetime import ensure_aware, now_utc
+from todo_cli.validation import (
+    validate_name_tokens,
+    validate_project_name,
+    validate_task_text,
+    validate_todo_id,
+)
 from todo_cli.domain.project import Project
 from todo_cli.services.query_engine import QueryEngine
 
@@ -30,7 +38,7 @@ class TaskCreateRequest(BaseModel):
     """Request model for creating a new task."""
     title: str = Field(..., min_length=1, max_length=500)
     description: Optional[str] = None
-    priority: Optional[str] = Field(None, pattern="^(low|medium|high|urgent)$")
+    priority: Optional[str] = Field(None, pattern="^(low|medium|high|critical|urgent)$")
     tags: Optional[List[str]] = None
     context: Optional[str] = None
     due_date: Optional[str] = None
@@ -41,11 +49,11 @@ class TaskUpdateRequest(BaseModel):
     """Request model for updating an existing task."""
     title: Optional[str] = Field(None, min_length=1, max_length=500)
     description: Optional[str] = None
-    priority: Optional[str] = Field(None, pattern="^(low|medium|high|urgent)$")
+    priority: Optional[str] = Field(None, pattern="^(low|medium|high|critical|urgent)$")
     tags: Optional[List[str]] = None
     context: Optional[str] = None
     due_date: Optional[str] = None
-    status: Optional[str] = Field(None, pattern="^(pending|completed|blocked)$")
+    status: Optional[str] = Field(None, pattern="^(pending|completed|blocked|in_progress|cancelled)$")
 
 
 class TaskResponse(BaseModel):
@@ -182,7 +190,7 @@ def build_backup_payload(storage: Storage) -> Dict[str, Any]:
             "default_project": config.default_project,
         },
         "metadata": {
-            "created_at": datetime.utcnow().isoformat() + "Z",
+            "created_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             "version": "1.0"
         },
         "backup_metadata": {
@@ -212,7 +220,7 @@ def list_backup_files() -> List[BackupResponse]:
 
     for backup_file in sorted(backup_dir.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
         stat = backup_file.stat()
-        created_at = datetime.fromtimestamp(stat.st_mtime).isoformat() + "Z"
+        created_at = datetime.fromtimestamp(stat.st_mtime, UTC).isoformat().replace("+00:00", "Z")
 
         try:
             with backup_file.open("r") as f:
@@ -275,49 +283,28 @@ def get_query_engine():
 
 def todo_to_response(todo: Todo) -> TaskResponse:
     """Convert a Todo object to TaskResponse."""
-    from todo_cli.domain.todo import TodoStatus
-    
-    # Get status string
-    if todo.status == TodoStatus.COMPLETED:
-        status = "completed"
-    elif todo.status == TodoStatus.BLOCKED:
-        status = "blocked"
-    else:
-        status = "pending"
-    
-    # Get context - handle both string and list
-    context = None
-    if todo.context:
-        if isinstance(todo.context, list) and todo.context:
-            context = todo.context[0]  # Take first context for simplicity
-        elif isinstance(todo.context, str):
-            context = todo.context
-    
-    # Use composite key: project:id to ensure uniqueness across projects
-    project_name = todo.project if hasattr(todo, 'project') and todo.project else "inbox"
-    composite_id = str(todo.id)
-    
+    context = todo.context[0] if isinstance(todo.context, list) and todo.context else todo.context or None
     return TaskResponse(
-        id=composite_id,
+        id=str(todo.id),
         title=todo.text,  # Use 'text' attribute
         description=todo.description or "",
         priority=todo.priority.value if hasattr(todo.priority, 'value') else todo.priority,
         tags=todo.tags or [],
         context=context,
-        status=status,
+        status=todo.status.value,
         created_at=todo.created.isoformat() if hasattr(todo, 'created') and todo.created else None,
         updated_at=todo.modified.isoformat() if hasattr(todo, 'modified') and todo.modified else None,
         due_date=todo.due_date.isoformat() if todo.due_date else None,
-        project=project_name,
+        project=todo.project or "inbox",
         is_blocked=todo.status == TodoStatus.BLOCKED,
-        dependencies=getattr(todo, 'dependencies', []) or []
+        dependencies=[str(task_id) for task_id in todo.depends_on]
     )
 
 
 @app.get("/", response_class=HTMLResponse)
 async def root(request: Request):
     """Serve the main PWA page."""
-    return templates.TemplateResponse("index.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="index.html")
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -342,7 +329,7 @@ async def health_check(storage=Depends(get_todo_storage)):
                 pass
         
         return HealthResponse(
-            timestamp=datetime.utcnow().isoformat() + "Z",
+            timestamp=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             version="1.0.0",
             database_status=database_status,
             total_tasks=total_tasks,
@@ -353,7 +340,7 @@ async def health_check(storage=Depends(get_todo_storage)):
         # Return unhealthy status but still 200 OK
         return HealthResponse(
             status="unhealthy",
-            timestamp=datetime.utcnow().isoformat() + "Z", 
+            timestamp=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             version="1.0.0",
             database_status=f"error: {str(e)}",
             total_tasks=0,
@@ -372,285 +359,118 @@ async def get_tasks(
     query_engine=Depends(get_query_engine)
 ):
     """Get all tasks with optional filtering."""
+    if status and status not in {state.value for state in TodoStatus}:
+        raise HTTPException(status_code=422, detail="Unknown status")
     try:
-        # Load all todos from all projects
-        all_todos = []
-        projects = storage.list_projects()
-        
-        for project_name in projects:
-            try:
-                project_obj, todos = storage.load_project(project_name)
-                if project_obj and todos:  # Only add if both exist
-                    all_todos.extend(todos)
-            except Exception as e:
-                # Log error but continue with other projects
-                print(f"Warning: Failed to load project '{project_name}': {e}")
-                continue
-        
-        # Apply filters
-        filtered_todos = all_todos
-        
-        # Context filter - handle both string and list contexts
-        if context:
-            filtered_todos = [
-                todo for todo in filtered_todos 
-                if (
-                    (isinstance(todo.context, list) and context in todo.context) or
-                    (isinstance(todo.context, str) and todo.context == context) or
-                    (todo.context == context)
-                )
-            ]
-        
-        # Project filter
-        if project:
-            filtered_todos = [todo for todo in filtered_todos if todo.project == project]
-        
-        # Status filter
-        if status:
-            from todo_cli.domain.todo import TodoStatus
-            status_map = {
-                "completed": TodoStatus.COMPLETED,
-                "blocked": TodoStatus.BLOCKED, 
-                "pending": TodoStatus.PENDING
-            }
-            if status in status_map:
-                filtered_todos = [todo for todo in filtered_todos if todo.status == status_map[status]]
-        
-        # Search filter
-        if search:
-            search_lower = search.lower()
-            filtered_todos = [
-                todo for todo in filtered_todos
-                if (search_lower in todo.text.lower() or 
-                    (todo.description and search_lower in todo.description.lower()))
-            ]
-        
-        # Convert todos to response format with error handling
-        response_todos = []
-        conversion_errors = 0
-        
-        for todo in filtered_todos:
-            try:
-                response_todo = todo_to_response(todo)
-                response_todos.append(response_todo)
-            except Exception as e:
-                conversion_errors += 1
-                print(f"Warning: Failed to convert todo {getattr(todo, 'id', 'unknown')}: {e}")
-                continue
-        
-        if conversion_errors > 0:
-            print(f"Warning: {conversion_errors} todos failed conversion")
-            
-        return response_todos
-        
-    except Exception as e:
-        # Return structured error response
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail={
-                "error": "Internal server error",
-                "message": "Failed to retrieve tasks",
-                "details": str(e),
-                "type": "server_error"
-            }
-        )
+        names = [project] if project else storage.list_projects()
+        query = (search or "").casefold()
+        return [
+            todo_to_response(task)
+            for name in names
+            for task in storage.load_project(name)[1]
+            if (not context or context in task.context)
+            and (not status or task.status.value == status)
+            and (not query or query in task.text.casefold() or query in (task.description or "").casefold())
+        ]
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except StorageError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+def _task_key(task_id: str) -> tuple[int, str | None]:
+    """Accept both the current numeric IDs and legacy project:id references."""
+    name, _, key = task_id.rpartition(":")
+    try:
+        return validate_todo_id(int(key)), validate_project_name(name or None)
+    except (ValueError, ValidationError) as exc:
+        raise HTTPException(status_code=404, detail="Task not found") from exc
+
+
+def _task_fields(task: Todo, data: TaskCreateRequest | TaskUpdateRequest) -> None:
+    """Keep storage types and status transitions identical to the terminal."""
+    if data.title is not None:
+        task.text = validate_task_text(data.title)
+    if data.description is not None:
+        task.description = data.description
+    if data.priority is not None:
+        task.priority = Priority.CRITICAL if data.priority == "urgent" else Priority(data.priority)
+    if data.tags is not None:
+        task.tags = validate_name_tokens(data.tags, field_name="tag")
+    if data.context is not None:
+        task.context = validate_name_tokens([data.context], field_name="context") if data.context else []
+    if "due_date" in data.model_fields_set:
+        try:
+            task.due_date = ensure_aware(datetime.fromisoformat(data.due_date)) if data.due_date else None
+        except ValueError as exc:
+            raise ValidationError("Use an ISO date or timestamp.") from exc
+    if isinstance(data, TaskUpdateRequest) and data.status is not None:
+        transitions = {
+            TodoStatus.COMPLETED: task.complete,
+            TodoStatus.BLOCKED: task.block,
+            TodoStatus.IN_PROGRESS: task.start,
+            TodoStatus.PENDING: task.reopen,
+            TodoStatus.CANCELLED: task.cancel,
+        }
+        transitions[TodoStatus(data.status)]()
+    task.modified = now_utc()
 
 
 @app.post("/api/tasks", response_model=TaskResponse)
-async def create_task(
-    task_data: TaskCreateRequest,
-    storage=Depends(get_todo_storage)
-):
-    """Create a new task."""
+async def create_task(task_data: TaskCreateRequest, storage=Depends(get_todo_storage)):
+    """Create a task using the same profile defaults and ID allocator as the CLI."""
     try:
-        if not getattr(task_data, "title", "").strip():
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                                detail="Title is required")
+        task = Todo(id=0, text=task_data.title, project=task_data.project or storage.config.default_project,
+                    priority=storage.config.default_priority)
+        _task_fields(task, task_data)
+        storage.add_todo(task)
+        return todo_to_response(task)
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except StorageError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
-        # Get project name
-        project_name = task_data.project or "default"
-        
-        # Load or create project to get next ID
-        project, existing_todos = storage.load_project(project_name)
-        if not project:
-            project = Project(name=project_name)
-            existing_todos = []
-        
-        # Get next ID
-        next_id = 1
-        if existing_todos:
-            next_id = max(todo.id for todo in existing_todos) + 1
-        
-        # Create new todo
-        todo = Todo(
-            id=next_id,
-            text=task_data.title,  # Use 'text' instead of 'title'
-            project=project_name
-        )
-        
-        # Set optional fields
-        if task_data.description:
-            todo.description = task_data.description
-        if task_data.priority:
-            from todo_cli.domain.todo import Priority
-            todo.priority = Priority(task_data.priority)
-        if task_data.tags:
-            todo.tags = task_data.tags
-        if task_data.context:
-            todo.context = [task_data.context]
-        
-        # Parse due date if provided
-        if task_data.due_date:
-            from datetime import datetime
-            try:
-                todo.due_date = datetime.fromisoformat(task_data.due_date.replace('Z', '+00:00'))
-            except ValueError:
-                pass  # Invalid date format, ignore
-        
-        # Add todo to existing todos
-        existing_todos.append(todo)
-        
-        # Save project
-        storage.save_project(project, existing_todos)
-        
-        return todo_to_response(todo)
-        
-    except Exception as e:
-        if isinstance(e, HTTPException):
-            raise
-        raise HTTPException(status_code=500, detail=f"Error creating task: {str(e)}")
+
+def _find_web_task(storage: Storage, task_id: str):
+    try:
+        match = storage.find_task(*_task_key(task_id))
+    except StorageError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if match is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return match
 
 
 @app.get("/api/tasks/{task_id}", response_model=TaskResponse)
 async def get_task(task_id: str, storage=Depends(get_todo_storage)):
-    """Get a specific task by ID (format: project:id or just id for backward compatibility)."""
-    try:
-        # Parse composite ID (project:id) or plain ID
-        if ':' in task_id:
-            project_name, todo_id_str = task_id.split(':', 1)
-            # Search in specific project
-            project, todos = storage.load_project(project_name)
-            if project and todos:
-                for todo in todos:
-                    if str(todo.id) == todo_id_str:
-                        return todo_to_response(todo)
-        else:
-            # Backward compatibility: search all projects (returns first match)
-            projects = storage.list_projects()
-            for project_name in projects:
-                project, todos = storage.load_project(project_name)
-                if project and todos:
-                    for todo in todos:
-                        if str(todo.id) == task_id:
-                            return todo_to_response(todo)
-        
-        raise HTTPException(status_code=404, detail="Task not found")
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error retrieving task: {str(e)}")
+    """Retrieve one unambiguous task."""
+    return todo_to_response(_find_web_task(storage, task_id)[2])
 
 
 @app.put("/api/tasks/{task_id}", response_model=TaskResponse)
-async def update_task(
-    task_id: str,
-    task_data: TaskUpdateRequest,
-    storage=Depends(get_todo_storage)
-):
-    """Update an existing task (ID format: project:id or just id)."""
+async def update_task(task_id: str, task_data: TaskUpdateRequest, storage=Depends(get_todo_storage)):
     try:
-        # Parse composite ID (project:id) or plain ID
-        if ':' in task_id:
-            project_name, todo_id_str = task_id.split(':', 1)
-            # Update in specific project
-            project, todos = storage.load_project(project_name)
-            if project and todos:
-                for todo in todos:
-                    if str(todo.id) == todo_id_str:
-                        # Update fields
-                        if task_data.title is not None:
-                            todo.text = task_data.title  # Use 'text' instead of 'title'
-                        if task_data.description is not None:
-                            todo.description = task_data.description
-                        if task_data.priority is not None:
-                            todo.priority = task_data.priority
-                        if task_data.tags is not None:
-                            todo.tags = task_data.tags
-                        if task_data.context is not None:
-                            todo.context = [task_data.context] if task_data.context else []
-                        if task_data.status is not None:
-                            from todo_cli.domain.todo import TodoStatus
-                            if task_data.status == "completed":
-                                todo.status = TodoStatus.COMPLETED
-                            elif task_data.status == "blocked":
-                                todo.status = TodoStatus.BLOCKED
-                            else:  # pending
-                                todo.status = TodoStatus.PENDING
-                        
-                        if task_data.due_date is not None:
-                            if task_data.due_date:
-                                from datetime import datetime
-                                try:
-                                    todo.due_date = datetime.fromisoformat(task_data.due_date.replace('Z', '+00:00'))
-                                except ValueError:
-                                    pass
-                            else:
-                                todo.due_date = None
-                        
-                        # Update timestamp
-                        from datetime import datetime, timezone
-                        todo.modified = datetime.now(timezone.utc)
-                        
-                        # Save project
-                        storage.save_project(project, todos)
-                        
-                        return todo_to_response(todo)
-        
-        raise HTTPException(status_code=404, detail="Task not found")
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error updating task: {str(e)}")
+        with storage.transaction():
+            project, tasks, task = _find_web_task(storage, task_id)
+            _task_fields(task, task_data)
+            storage.save_project(project, tasks)
+            return todo_to_response(task)
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except StorageError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 @app.delete("/api/tasks/{task_id}")
 async def delete_task(task_id: str, storage=Depends(get_todo_storage)):
-    """Delete a task (ID format: project:id or just id)."""
     try:
-        # Parse composite ID (project:id) or plain ID
-        if ':' in task_id:
-            project_name, todo_id_str = task_id.split(':', 1)
-            # Delete from specific project
-            project, todos = storage.load_project(project_name)
-            if project and todos:
-                for i, todo in enumerate(todos):
-                    if str(todo.id) == todo_id_str:
-                        todos.pop(i)
-                        storage.save_project(project, todos)
-                        return {"message": "Task deleted successfully"}
-        else:
-            # Backward compatibility: search all projects
-            projects = storage.list_projects()
-            for project_name in projects:
-                project, todos = storage.load_project(project_name)
-                if project and todos:
-                    for i, todo in enumerate(todos):
-                        if str(todo.id) == task_id:
-                            todos.pop(i)
-                            storage.save_project(project, todos)
-                            return {"message": "Task deleted successfully"}
-        
-        raise HTTPException(status_code=404, detail="Task not found")
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error deleting task: {str(e)}")
+        if not storage.delete_todo(*_task_key(task_id)):
+            raise HTTPException(status_code=404, detail="Task not found")
+        return {"message": "Task deleted successfully"}
+    except (StorageError, ValidationError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-# Project endpoints
 @app.get("/api/projects", response_model=List[ProjectResponse])
 async def get_projects(storage=Depends(get_todo_storage)):
     """Get all projects with task counts."""
@@ -703,7 +523,7 @@ async def get_projects(storage=Depends(get_todo_storage)):
 async def get_contexts(storage=Depends(get_todo_storage)):
     """Get all available contexts."""
     try:
-        contexts = {}
+        contexts: dict[str, int] = {}
         projects = storage.list_projects()
         
         for project_name in projects:
@@ -730,7 +550,7 @@ async def get_contexts(storage=Depends(get_todo_storage)):
 async def get_tags(storage=Depends(get_todo_storage)):
     """Get all available tags."""
     try:
-        tags = {}
+        tags: dict[str, int] = {}
         projects = storage.list_projects()
         
         for project_name in projects:
@@ -767,12 +587,12 @@ async def create_backup_api(storage=Depends(get_todo_storage)):
     """Create a new backup."""
     try:
         ensure_backup_dir()
-        timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+        timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
         filename = f"{timestamp}_manual.json"
         backup_path = BACKUP_DIR / filename
 
         payload = build_backup_payload(storage)
-        payload["backup_metadata"]["timestamp"] = datetime.utcnow().isoformat() + "Z"
+        payload["backup_metadata"]["timestamp"] = datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
         with backup_path.open("w") as f:
             json.dump(payload, f, indent=2)
@@ -1463,15 +1283,38 @@ async def demo_status():
         )
 
 
+def _load_web_app() -> FastAPI:
+    """Uvicorn reload starts a new interpreter without the parent CLI's config."""
+    profile = os.environ.get("_TODO_CLI_WEB_CONFIG")
+    if profile:
+        load_config(Path(profile))
+    return app
+
+
 def start_server(host: str = "127.0.0.1", port: int = 8000, debug: bool = False):
-    """Start the web server."""
-    uvicorn.run(
-        "todo_cli.web.server:app",
-        host=host,
-        port=port,
-        reload=debug,
-        reload_dirs=["src/todo_cli"] if debug else None
-    )
+    """Start against the selected profile, including in reload workers."""
+    if not debug:
+        uvicorn.run(app, host=host, port=port)
+        return
+
+    key = "_TODO_CLI_WEB_CONFIG"
+    previous = os.environ.pop(key, None)
+    try:
+        if Config._path is not None:
+            os.environ[key] = str(Config._path.resolve())
+        uvicorn.run(
+            "todo_cli.web.server:_load_web_app",
+            factory=True,
+            host=host,
+            port=port,
+            reload=True,
+            reload_dirs=[str(Path(__file__).resolve().parents[1])],
+        )
+    finally:
+        if previous is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = previous
 
 
 if __name__ == "__main__":

@@ -1,0 +1,49 @@
+name: Terminal and packaging
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  terminal:
+    name: ${{ matrix.os }} · Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        include:
+          - os: macos-latest
+            python: "3.12"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+      PYTHON_KEYRING_BACKEND: keyring.backends.null.Keyring
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install the locked development environment
+        run: uv sync --locked
+      - name: Verify the active interpreter
+        run: uv run --locked python -c "import os, sys; assert sys.version.split()[0].startswith(os.environ['UV_PYTHON'] + '.')"
+      - name: Test
+        run: uv run --locked pytest -W error::DeprecationWarning
+      - name: Check names and syntax
+        run: uv run --locked ruff check --select E9,F821,F811,F823 src/todo_cli tests scripts
+      - name: Type-check the package
+        if: matrix.python == '3.12'
+        run: uv run --locked mypy --explicit-package-bases src/todo_cli
+      - name: Check source distribution and wheel
+        run: |
+          uv build
+          uv run --locked python scripts/check_wheel.py dist/*.whl
+      - name: Exercise install, update, terminal and removal
+        run: uv run --locked python scripts/check_install.py

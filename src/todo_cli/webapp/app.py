@@ -14,21 +14,21 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 import uvicorn
 
-from todo_cli.webapp.auth import (
+from .auth import (
     authenticate_user,
     create_access_token,
     get_current_user,
 )
-from todo_cli.webapp.database import get_db, hash_password
-from todo_cli.webapp.storage_bridge import get_storage_bridge
-from todo_cli.webapp.models import (
+from .database import get_db, hash_password
+from .storage_bridge import get_storage_bridge
+from .models import (
     UserCreate,
     TaskCreate,
     TaskUpdate,
     ProjectCreate,
     ProjectUpdate,
 )
-from todo_cli.domain import TodoStatus, Priority
+from ..domain import TodoStatus, Priority
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -162,7 +162,7 @@ async def login(
         key="access_token",
         value=f"Bearer {access_token}",
         httponly=True,
-        max_age=access_token_expires.total_seconds() if remember else None,
+        max_age=int(access_token_expires.total_seconds()) if remember else None,
         samesite="lax"
     )
     
@@ -647,7 +647,7 @@ async def api_update_task(
     bridge = get_storage_bridge()
     
     # Build updates dict
-    updates = {}
+    updates: dict[str, Any] = {}
     if task.title is not None:
         updates["text"] = task.title
     if task.description is not None:
@@ -785,6 +785,8 @@ async def api_create_project(
                 "color": new_project.color,
             }
         }
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to create project: {str(e)}")
 
@@ -806,34 +808,15 @@ async def api_update_project(
         raise HTTPException(status_code=404, detail="Project not found")
     
     try:
-        # Update project fields
-        if project.name is not None:
-            existing_project.display_name = project.name
-        if project.description is not None:
-            existing_project.description = project.description
-        if project.color is not None:
-            existing_project.color = project.color
-        
-        # Save project (this will update the markdown file)
-        # Note: The storage bridge doesn't have an update_project method yet,
-        # so we'll need to reload and save the project
-        from src.todo_cli.config import get_storage
-        storage = get_storage()
-        project_obj, tasks = storage.load_project(project_id)
-        
-        # Update project object
-        if project.name is not None:
-            project_obj.display_name = project.name
-        if project.description is not None:
-            project_obj.description = project.description
-        if project.color is not None:
-            project_obj.color = project.color
-        
-        storage.save_project(project_obj, tasks)
-        
-        return {"success": True}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to update project: {str(e)}")
+        saved = bridge.update_project(
+            current_user.id, project_id, description=project.description,
+            color=project.color, display_name=project.name,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail="Project access required") from exc
+    if not saved:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return {"success": True}
 
 
 @app.delete("/api/projects/{project_id}")
@@ -856,23 +839,14 @@ async def api_delete_project(
         raise HTTPException(status_code=400, detail="Cannot delete inbox project")
     
     try:
-        # Get all tasks in project
-        project_tasks = bridge.get_user_tasks(current_user.id, project_name=project_id)
-        
-        # Move tasks to inbox
-        for task in project_tasks:
-            bridge.update_task(current_user.id, task.id, project="inbox")
-        
-        # Delete project file
-        from src.todo_cli.config import get_storage
-        storage = get_storage()
-        project_file = storage.projects_dir / f"{project_id}.md"
-        if project_file.exists():
-            project_file.unlink()
-        
-        return {"success": True}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to delete project: {str(e)}")
+        removed = bridge.delete_project(current_user.id, project_id, move_to="inbox")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail="Delete access and write access to inbox are required") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if not removed:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return {"success": True}
 
 
 # ============================================================================

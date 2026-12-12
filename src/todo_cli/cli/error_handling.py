@@ -32,17 +32,14 @@ def render_expected_error(
     """Render an expected CLI failure with optional debug detail."""
     message = getattr(error, "message", str(error))
     if prefix:
-        console.print(f"[error]Error: {prefix}: {message}[/error]")
-    else:
-        console.print(f"[error]Error: {message}[/error]")
-
+        message = f"{prefix}: {message}"
+    click.echo(f"Error: {message}", err=True)
     suggestion = getattr(error, "suggestion", None)
     if suggestion:
-        console.print(f"[muted]Try: {suggestion}[/muted]")
-
+        click.echo(f"Try: {suggestion}", err=True)
     if debug_enabled():
-        console.print("[dim]Stack trace:[/dim]")
-        console.print("".join(traceback.format_exception(error)))
+        click.echo("Stack trace:", err=True)
+        click.echo("".join(traceback.format_exception(error)), err=True)
 
 
 def exit_with_error(

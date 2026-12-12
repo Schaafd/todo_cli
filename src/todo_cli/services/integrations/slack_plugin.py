@@ -163,7 +163,7 @@ class SlackPlugin(BasePlugin):
             ]
         )
 
-        blocks = [
+        blocks: list[dict[str, Any]] = [
             {
                 "type": "header",
                 "text": {
