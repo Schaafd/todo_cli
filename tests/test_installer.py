@@ -55,6 +55,7 @@ def sandbox(tmp_path):
         commands / "curl",
         """
 echo curl >> "$HOME/actions"
+echo "$*" >> "$HOME/requests"
 while [ "$#" -gt 0 ]; do
     case "$1" in
         -o|--output) file=$2; shift ;;
@@ -64,6 +65,11 @@ while [ "$#" -gt 0 ]; do
 done
 case "$url" in
     https://codeload.github.com/Schaafd/todo_cli/tar.gz/refs/heads/master)
+        if { [ -f "$HOME/timeout" ] && [ ! -f "$HOME/attempted" ]; } || [ -f "$HOME/timeout-always" ]; then
+            printf 'first request' > "$HOME/attempted"
+            printf 'incomplete' > "$file"
+            exit 28
+        fi
         cp "$HOME/archive.tgz" "$file" ;;
     https://github.com/astral-sh/uv/releases/download/*)
         printf 'bad download' > "$file" ;;
@@ -105,6 +111,7 @@ esac
             ["/bin/sh", "-s", "--", *args] if pipe else ["/bin/sh", str(INSTALL), *args],
             input=INSTALL.read_text() if pipe else None,
             env=env,
+            check=False,
             cwd=base,
             capture_output=True,
             text=True,
@@ -167,3 +174,26 @@ def test_help_and_invalid_subcommands_never_install_tools(sandbox):
     assert run("--help").returncode == 0
     assert run("invalid").returncode == 2
     assert not (home / "actions").exists()
+
+
+def test_interrupted_download_uses_fresh_connection_and_installs_once(sandbox):
+    home, run = sandbox
+    (home / "timeout").touch()
+    result = run()
+    assert result.returncode == 0, result.stderr
+    assert (home / "actions").read_text().splitlines() == ["curl", "curl", "install"]
+    first = (home / "requests").read_text().splitlines()[0]
+    assert "--speed-time 20" in first and "--speed-limit" in first
+    assert "retry" in result.stderr.lower()
+    assert not list((home / "temporary").iterdir())
+
+
+def test_repeated_timeouts_do_not_install_partial_archives(sandbox):
+    home, run = sandbox
+    (home / "timeout-always").touch()
+    result = run()
+    assert result.returncode != 0 and "download failed" in result.stderr.lower()
+    assert (home / "actions").read_text().splitlines() == ["curl"] * 3
+    assert "--speed-limit" not in (home / "requests").read_text().splitlines()[-1]
+    assert not list((home / "temporary").iterdir())
+    assert not (home / "bin/todo").exists()

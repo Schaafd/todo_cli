@@ -27,8 +27,28 @@ todo_install_main() (
 
     download() {
         command -v curl >/dev/null 2>&1 || fail "Install curl or use a checkout with uv installed."
-        curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 \
-            --connect-timeout 15 --max-time 240 -o "$2" "$1" || fail "Download failed. Check your connection and retry."
+        url=$1 target=$2
+        for attempt in 1 2 3; do
+            # Reconnect quickly on a stalled route. Allow a steady slow link on the final try.
+            if [ "$attempt" -lt 3 ]; then
+                set -- --speed-time 20 --speed-limit 65536 --max-time 240
+            else
+                set -- --max-time 900
+            fi
+            if curl --proto '=https' --proto-redir '=https' -fsSL --connect-timeout 15 \
+                    "$@" -o "$target" "$url"; then
+                return 0
+            else
+                code=$?
+            fi
+            [ "$attempt" -lt 3 ] || break
+            case "$code" in
+                5|6|7|16|18|22|28|35|52|55|56|92)
+                    printf '%s\n' 'Download interrupted. Retrying on a new connection...' >&2 ;;
+                *) break ;;
+            esac
+        done
+        fail "Download failed. Check your connection and retry."
     }
 
     temporary_uv() {
