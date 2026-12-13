@@ -149,7 +149,9 @@ struct CalmRow: View {
             .accessibilityHint(desk.picking ? "Toggle selection" : wide && !selected ? "Select this row" : "Edit task. Touch and hold for more actions.")
             .accessibilityActions { ItemMenu(item: item) }
             .contextMenu { ItemMenu(item: item) }
+            if library.settings.order == .manual && !desk.picking { ReorderHandle(item: item) }
         }
+        .modifier(RowDestination(item: item))
         .padding(.vertical, compact ? 0 : 7)
         .padding(.trailing, 10)
         .overlay(alignment: .bottom) { Divider().overlay(.white.opacity(0.14)).padding(.leading, 48) }
@@ -229,6 +231,7 @@ struct ListHeading: View {
                     }.frame(minHeight: 44)
                 }.buttonStyle(.plain).accessibilityHint("Open activity")
                 Spacer(minLength: 0)
+                BoardButton()
                 Menu {
                     Picker("Sort by", selection: Binding(get: { library.settings.order }, set: { value in
                         library.preference(\.order, value)

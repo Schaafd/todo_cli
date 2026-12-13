@@ -43,6 +43,9 @@ with tempfile.TemporaryDirectory() as temp:
     assert any(t["text"] == "Paint the stairs" and t["completed"] and t["context"] == ["home"] for t in tasks)
     assert any(t["text"] == "Hang art" and t["project"] == "gallery" and t["pinned"] for t in tasks)
     assert next(t["custom_fields"] for t in tasks if t["id"] == 2)["zenAlertMinutes"] == 30
+    manual = json.loads(zen("list", "--all", "--sort", "manual", "--json"))
+    assert [task["id"] for task in manual] == [2, 1]
+    assert manual[0]["custom_fields"]["zenOrder"] == 0
     zen("edit", "2", "Hang the prints", "--at", "11:45", "--remind", "1d")
     subprocess.run([checker, "--bridge-return", folder, home / "phone"], env=env, check=True)
     assert not source.exists()

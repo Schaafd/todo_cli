@@ -119,7 +119,7 @@ struct Dock: View {
                 } else {
                     key("timer", "Focus", "focus") { desk.show(.focus) }
                 }
-                key("terminal", "Terminal", "mode") { desk.toggleMode() }
+                key(desk.terminal ? "sun.horizon" : "terminal", desk.terminal ? "Calm" : "Terminal", "mode") { desk.toggleMode() }
             }
             .padding(.horizontal, compact ? 2 : 6)
             .padding(.vertical, 3)

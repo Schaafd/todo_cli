@@ -93,6 +93,9 @@ struct ShortcutsView: View {
                 shortcut("Page ↑ ↓", "Move seven rows")
                 shortcut("a / n", "Quick add / full editor")
                 shortcut("Shift+A", "Add multiple tasks")
+                shortcut("b", "Switch list and board")
+                shortcut("Shift+↑ ↓", "Reorder in Manual or Board")
+                shortcut("Shift+← →", "Move card between columns")
                 shortcut("Enter / e", "Edit")
                 shortcut("i", "Details")
                 shortcut("Space / x", "Complete or reopen")
@@ -114,10 +117,14 @@ struct ShortcutsView: View {
                 Text("Use # for projects, @ for tags, + for people and ~ for priority. @home, @work, @phone, @computer, @office, @errands and @online are contexts. Use tag:home to force a tag.")
                 Text("Add %daily, %weekdays, %weekly, %monthly or %yearly for a repeating task. Turn off field recognition to keep the entire title literal.")
             }
+            Section("Moving tasks") {
+                Text("Choose Sort by → Manual to drag the handle on any list. Drop above or below the center of a task, or tap the handle to move it up or down.")
+                Text("With Plus, tap the board icon to see status columns. Swipe to a column, drag a card to a status at the top, or open its menu to choose a new status. Completed cards stay on date and project boards. Status filters still apply.")
+            }
             Section("Commands") {
                 ForEach(["add Take a walk #health due today", "batch Buy bread then call Kai", "steps Weekend: pack, book a train", "quick Keep @work literal", "list -p studio --pinned",
                          "add Read --due Friday --dry-run", "show 12", "edit 12 Proof cover", "edit 12 --priority high --due none", "done 12", "reopen 12", "pin 12", "delete 12",
-                         "search is:open (due:today OR is:overdue)", "today", "week", "completed", "undo", "sync", "calm"], id: \.self) {
+                         "search is:open (due:today OR is:overdue)", "today", "week", "completed", "board", "undo", "sync", "calm"], id: \.self) {
                     Text($0).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                 }
             }

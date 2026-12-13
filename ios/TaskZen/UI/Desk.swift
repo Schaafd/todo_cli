@@ -5,6 +5,7 @@ struct Panel: Identifiable {
         case editor(Item?, Item?)
         case details(Int)
         case batch(CaptureKind, String)
+        case plus(PlusFeature)
         case settings, sync, search, quick, command, focus, help, insights, sound, project
     }
     let id = UUID()
@@ -22,6 +23,7 @@ struct Pulse: Identifiable, Equatable {
 final class Desk: ObservableObject {
     let library: Library
     let sound = Sound()
+    let dragSession = UUID()
     @Published var lens: Lens
     @Published var project: String?
     @Published var query = ""
@@ -60,6 +62,7 @@ final class Desk: ObservableObject {
     }
     var scene: Sanctuary { background(lens, project: project) }
     var motion: PortalStyle { reduceMotion ? .off : (library.settings.portalStyle ?? .prism) }
+    var board: Bool { library.hasPlus && library.settings.board == true }
     var terminal: Bool { library.settings.mode == .terminal }
     var currentName: String { project.map(library.book.label) ?? lens.title }
     var agenda: Agenda {
@@ -73,7 +76,7 @@ final class Desk: ObservableObject {
     func searchRequest(_ text: String, global: Bool) -> AgendaRequest {
         AgendaRequest(revision: library.revision, lens: global ? .everything : lens,
                       project: global ? nil : project, order: library.settings.order,
-                      query: text.trimmed, date: date, today: Day.key(date))
+                      query: text.trimmed, date: date, today: Day.key(date), board: board)
     }
 
     func cached(_ request: AgendaRequest) -> AgendaResult? {
@@ -172,7 +175,23 @@ final class Desk: ObservableObject {
         if selection == nil { selectFirst() }
     }
 
+    func toggleBoard() {
+        guard library.hasPlus else {
+            if panel == nil { show(.plus(.boards)) } else { replacePanel(with: .plus(.boards)) }
+            return
+        }
+        let previous = board
+        library.preference(\.board, !previous)
+        guard board != previous else { return }
+        picked = []
+        picking = false
+        reconcileSelection()
+        jump = selection
+        transition(from: scene, traveling: true)
+    }
+
     func cycleSort() {
+        guard !board else { library.inform("Drag cards or use Move up and Move down to sort"); return }
         let order = library.settings.order.next
         library.preference(\.order, order)
         selectFirst()
@@ -327,6 +346,16 @@ final class Desk: ObservableObject {
             choose(lens, project: project)
             return .handled
         }
+        if press.modifiers.contains(.shift), let id = selection, let item = library.book.items[id] {
+            if board && (press.key == .leftArrow || press.key == .rightArrow) {
+                shiftColumn(item, delta: press.key == .leftArrow ? -1 : 1)
+                return .handled
+            }
+            if (board || library.settings.order == .manual) && (press.key == .upArrow || press.key == .downArrow) {
+                reorder(item, down: press.key == .downArrow)
+                return .handled
+            }
+        }
         switch press.key {
         case .upArrow, "k": move(-1)
         case .downArrow, "j": move(1)
@@ -350,6 +379,7 @@ final class Desk: ObservableObject {
             case ":": show(.command)
             case "r": Task { await library.sync() }
             case "m": toggleMode()
+            case "b": toggleBoard()
             case "v": portal = true
             case "q": if terminal { toggleMode() }
             default:

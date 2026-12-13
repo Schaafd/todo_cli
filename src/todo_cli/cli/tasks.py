@@ -25,6 +25,7 @@ from ..domain import (
     Todo,
     TodoStatus,
 )
+from ..domain.order import manual_key
 from ..domain.parser import SmartDateParser
 from ..domain.schedule import PRESETS, next_due, parse_clock, read_schedule, schedule_label, set_schedule
 from ..presentation import (
@@ -97,7 +98,7 @@ DASHBOARD_SECTION_TITLES = {
     "later": ("Later", IRIS),
     "backlog": ("No date", MUTED),
 }
-SORT_FIELDS = ["agenda", "priority", "due", "created", "project", "status", "text", "id"]
+SORT_FIELDS = ["agenda", "manual", "priority", "due", "created", "project", "status", "text", "id"]
 
 
 COMMON_COMMANDS = [
@@ -1157,6 +1158,7 @@ def _sort_todos(todos, sort_field, reverse=False):
     """Sort todos by specified field"""
     sort_keys = {
         "agenda": agenda_key,
+        "manual": manual_key,
         "priority": lambda t: (
             {"critical": 0, "high": 1, "medium": 2, "low": 3}.get(t.priority.value if t.priority else "medium", 2),
             t.id,

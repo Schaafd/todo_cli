@@ -47,6 +47,7 @@ struct Terminal: View {
                 }.foregroundStyle(Color.sky).frame(minWidth: 44, minHeight: 44)
             }.accessibilityLabel("Open portals").accessibilityValue(desk.currentName)
             Spacer()
+            BoardButton()
             Button { desk.show(.help) } label: {
                 Text(largeText ? "?" : "[?]").foregroundStyle(Color.lilac).frame(minWidth: 44, minHeight: 44)
             }.accessibilityLabel("Help")
@@ -288,6 +289,7 @@ private struct TerminalRow: View {
         HStack(alignment: type.isAccessibilitySize ? .top : .center, spacing: 1) {
             RoundedRectangle(cornerRadius: 2).fill(selected ? Color.jade : .clear).frame(width: 3)
             CheckButton(item: item, terminal: true)
+            if desk.library.settings.order == .manual { ReorderHandle(item: item) }
             Button {
                 if selected || !wide { desk.openEditor(item) }
                 desk.selection = item.id
@@ -313,6 +315,7 @@ private struct TerminalRow: View {
             .accessibilityHint(wide && !selected ? "Select this row" : "Edit task")
             .accessibilityIdentifier("task-\(item.id)")
         }
+        .modifier(RowDestination(item: item))
         .background(selected ? Color.jade.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
     }
 }

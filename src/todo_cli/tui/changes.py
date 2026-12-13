@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 from ..core.errors import ValidationError
 from ..domain import Todo, TodoStatus
+from ..domain.order import ORDER, reordered
 from ..domain.schedule import set_schedule
 from ..services.operation_history import OperationHistory, OperationRecord
 from ..storage import Storage
@@ -98,6 +99,46 @@ def change_one(storage: Storage, project: str, task_id: int, key: str, expected:
             change = OperationRecord.create("edit", todo_id=task_id, before=before, after=task)
         storage.save_project(obj, todos)
         OperationHistory(storage.config).append(change)
+
+
+def reorder_tasks(storage: Storage, rows: list[Todo], source: int, delta: int) -> None:
+    """Recheck the visible order before writing ranks. One Undo reverses a rebalance."""
+    destination = source + delta
+    updates = reordered(rows, source, destination)
+    if not updates:
+        return
+    with storage.transaction():
+        edits = {(row.project, row.id): rank for row, rank in updates}
+        # An independent iCloud edit to either adjacent task can change the
+        # intended gap even if the task being dragged is unchanged.
+        start, end = sorted([source, destination])
+        participants = rows[max(0, start - 1) : end + 2]
+        expected: dict[str, dict[int, Todo]] = {}
+        for row in [*participants, *(task for task, _ in updates)]:
+            expected.setdefault(row.project, {})[row.id] = row
+        changes = []
+        for name in sorted(expected):
+            project, tasks = storage.load_project(name)
+            current = {task.id: task for task in tasks}
+            if len(current) != len(tasks):
+                raise ValidationError("Duplicate task IDs. Repair IDs before editing.")
+            dirty = False
+            for task_id, previous in expected[name].items():
+                task = current.get(task_id)
+                if task is None:
+                    raise ValidationError("Task moved or deleted. Reload with r.")
+                verify_current(task, previous)
+                rank = edits.get((name, task_id))
+                if rank is None:
+                    continue
+                before = Todo.from_dict(task.to_dict())
+                task.custom_fields = {**task.custom_fields, ORDER: rank}
+                task.modified = now_utc()
+                changes.append(OperationRecord.create("edit", todo_id=task_id, before=before, after=task))
+                dirty = True
+            if dirty:
+                storage.save_project(project, tasks)
+        OperationHistory(storage.config).append_batch(changes)
 
 
 def save_edit(storage: Storage, result: EditResult, expected: list[Todo] | None = None) -> EditResult:

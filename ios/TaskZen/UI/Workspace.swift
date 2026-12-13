@@ -94,7 +94,10 @@ struct Workspace: View {
             if active { desk.pulse = nil; desk.transition(from: desk.scene) }
         }
         .onChange(of: library.settings.portalStyle) { _, _ in desk.transition(from: desk.scene) }
-        .onChange(of: library.hasPlus) { _, _ in desk.transition(from: desk.scene) }
+        .onChange(of: library.hasPlus) { _, _ in
+            desk.transition(from: desk.scene)
+            desk.reconcileSelection()
+        }
         .onChange(of: library.revision) { _, _ in desk.reconcileSelection() }
         .onChange(of: phase) { _, state in
             library.setActive(state == .active)
@@ -124,7 +127,9 @@ struct Workspace: View {
     }
 
     @ViewBuilder private func content(size: CGSize, wide: Bool) -> some View {
-        if desk.terminal {
+        if desk.board {
+            BoardView(agenda: desk.agenda, size: size, wide: wide)
+        } else if desk.terminal {
             Terminal(agenda: desk.agenda, size: size, wide: wide)
         } else {
             SanctuaryView(size: size, wide: wide, agenda: desk.agenda)
@@ -201,6 +206,7 @@ private struct PanelHost: View {
 
     @ViewBuilder private var secondary: some View {
         switch panel.kind {
+        case .plus(let feature): Membership(store: library.plus, feature: feature)
         case .details(let id): DetailView(id: id)
         case .settings: SettingsView()
         case .sync: SyncView()

@@ -76,6 +76,9 @@
 		1D252A139EDF7F462FEA0A2A /* Portal.metal in Sources */ = {isa = PBXBuildFile; fileRef = D94908853EBA4AB7A9FEDE75 /* Portal.metal */; };
 		8E71974D1416E09C1D0F18A0 /* PortalPass.swift in Sources */ = {isa = PBXBuildFile; fileRef = E56017A814207C1D37AEC245 /* PortalPass.swift */; };
 		7320BB4268E73F96DF9BD1D0 /* QuickEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 772E2633CBA3D9AC6250AB46 /* QuickEntry.swift */; };
+		D203D5B9FBCED8D2825E44DE /* TaskOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 583FF57EF5F8A7410E31FACA /* TaskOrder.swift */; };
+		0E02FD97CA57B20DA1B29195 /* TaskMovement.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95832BC895BFFD54ECA15AC /* TaskMovement.swift */; };
+		AB4AF13A9F8679A5C0682256 /* Board.swift in Sources */ = {isa = PBXBuildFile; fileRef = A046B038D8B80E5208AB98CC /* Board.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -167,6 +170,9 @@
 		D94908853EBA4AB7A9FEDE75 /* Portal.metal */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.metal; path = Portal.metal; sourceTree = "<group>"; };
 		E56017A814207C1D37AEC245 /* PortalPass.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PortalPass.swift; sourceTree = "<group>"; };
 		772E2633CBA3D9AC6250AB46 /* QuickEntry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = QuickEntry.swift; sourceTree = "<group>"; };
+		583FF57EF5F8A7410E31FACA /* TaskOrder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskOrder.swift; sourceTree = "<group>"; };
+		C95832BC895BFFD54ECA15AC /* TaskMovement.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskMovement.swift; sourceTree = "<group>"; };
+		A046B038D8B80E5208AB98CC /* Board.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Board.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -258,6 +264,7 @@
 				531A8BC3EDB2C5B0900E47C6 /* SchedulePhrase.swift */,
 				B866DAA8E37E258B99CE46E9 /* BatchCapture.swift */,
 				E8DDD1CCA59F77B318294B5C /* Scenes.swift */,
+				583FF57EF5F8A7410E31FACA /* TaskOrder.swift */,
 				E58812D80B90457366EBAB7F /* Capture.swift */,
 				C09BAAA22B122A2A580CB870 /* ConsoleCommand.swift */,
 				3110CAF95B436DF37C7E4946 /* DriveFiles.swift */,
@@ -282,6 +289,8 @@
 				D94908853EBA4AB7A9FEDE75 /* Portal.metal */,
 				E56017A814207C1D37AEC245 /* PortalPass.swift */,
 				772E2633CBA3D9AC6250AB46 /* QuickEntry.swift */,
+				C95832BC895BFFD54ECA15AC /* TaskMovement.swift */,
+				A046B038D8B80E5208AB98CC /* Board.swift */,
 				1F021663DFF9FFC7BA54AB8E /* Atmosphere.swift */,
 				1DC32699322C70C8C6EBA11A /* CalmList.swift */,
 				CF724214387D10B37BEE5C1A /* Desk.swift */,
@@ -525,6 +534,7 @@
 				AAF1D8AA1A75A604220D4133 /* SchedulePhrase.swift in Sources */,
 				4F016DBC6E0B511EC1080EE3 /* BatchCapture.swift in Sources */,
 				9EDC48151E97CD4C994FDDA3 /* Scenes.swift in Sources */,
+				D203D5B9FBCED8D2825E44DE /* TaskOrder.swift in Sources */,
 				2C17DDEFC9A9936295C02925 /* Capture.swift in Sources */,
 				75C9D23CA411B3541CAA0027 /* ConsoleCommand.swift in Sources */,
 				B20C97E217E751CF0CCCA89D /* DriveFiles.swift in Sources */,
@@ -548,6 +558,8 @@
 				1D252A139EDF7F462FEA0A2A /* Portal.metal in Sources */,
 				8E71974D1416E09C1D0F18A0 /* PortalPass.swift in Sources */,
 				7320BB4268E73F96DF9BD1D0 /* QuickEntry.swift in Sources */,
+				0E02FD97CA57B20DA1B29195 /* TaskMovement.swift in Sources */,
+				AB4AF13A9F8679A5C0682256 /* Board.swift in Sources */,
 				3139BF7D8C68796046C63701 /* Atmosphere.swift in Sources */,
 				EEB87F370A31C13B18A418EC /* CalmList.swift in Sources */,
 				79707EEB4B95E717C1C96090 /* Desk.swift in Sources */,

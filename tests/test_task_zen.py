@@ -6,10 +6,17 @@ import pytest
 from click.testing import CliRunner
 
 from todo_cli.cli.tasks import main
+from todo_cli.config import ConfigModel
+from todo_cli.core.errors import ValidationError
+from todo_cli.domain import Project
+from todo_cli.domain.order import LIMIT, ORDER, SPACE, manual_key, reordered
 from todo_cli.domain.schedule import extract_schedule, next_due, parse_clock, read_schedule, set_schedule
 from todo_cli.domain.todo import Todo
 from todo_cli.presentation import agenda_key, plain_task, task_line
-from todo_cli.tui.changes import move_to
+from todo_cli.services.operation_history import OperationHistory
+from todo_cli.storage import Storage
+from todo_cli.tui.app import TodoDashboardApp
+from todo_cli.tui.changes import move_to, reorder_tasks
 from todo_cli.zen import profile
 
 
@@ -100,3 +107,42 @@ def test_no_fallback_if_icloud_offline_or_profile_redirected(tmp_path, monkeypat
     with pytest.raises(ValueError, match="no longer points"):
         profile(root)
     assert not (tmp_path / ".todo").exists()
+
+
+def test_manual_order_rebalances_dense_ranks_in_one_undo(tmp_path):
+    config = ConfigModel(data_dir=str(tmp_path / "plans"), backup_dir=str(tmp_path / "backups"))
+    storage = Storage(config)
+    rows = [
+        Todo(id=i, text=f"Row {i}", project=name, custom_fields={ORDER: 8 + i})
+        for i, name in enumerate(["studio", "home", "studio"], 1)
+    ]
+    storage.save_project(Project(name="studio"), [rows[0], rows[2]])
+    storage.save_project(Project(name="home"), [rows[1]])
+    ordered = sorted(storage.get_all_todos(), key=manual_key)
+    assert reordered(ordered, 0, -1) == []
+    reorder_tasks(storage, ordered, 2, -1)
+    assert [t.id for t in sorted(storage.get_all_todos(), key=manual_key)] == [1, 3, 2]
+    with pytest.raises(ValidationError, match="changed"):
+        reorder_tasks(storage, ordered, 0, 1)
+    OperationHistory(config).undo_last(storage)
+    assert [manual_key(t) for t in sorted(storage.get_all_todos(), key=manual_key)] == [(9, 1), (10, 2), (11, 3)]
+    for invalid in (False, "4", LIMIT + 1):
+        assert manual_key(Todo(id=1, text="One", custom_fields={ORDER: invalid})) == (SPACE, 1)
+
+
+@pytest.mark.asyncio
+async def test_dashboard_shift_arrows_reorder_manual_list_and_undo(tmp_path):
+    config = ConfigModel(data_dir=str(tmp_path / "plans"), backup_dir=str(tmp_path / "backups"))
+    storage = Storage(config)
+    storage.save_project(Project(name="inbox"), [Todo(id=i, text=f"Task {i}") for i in (1, 2, 3)])
+    app = TodoDashboardApp(config=config, storage=storage)
+    async with app.run_test(size=(90, 27)) as pilot:
+        await pilot.press("1", "s", "s", "s", "s", "home")
+        assert app.sort_name == "Manual"
+        await pilot.press("shift+down")
+        assert [t.id for t in app.listing.rows] == [2, 1, 3]
+        assert app.listing.selected.id == 1
+        await pilot.press("u")
+        assert [t.id for t in app.listing.rows] == [1, 2, 3]
+        await pilot.press("end", "shift+up")
+        assert [t.id for t in app.listing.rows] == [1, 3, 2]

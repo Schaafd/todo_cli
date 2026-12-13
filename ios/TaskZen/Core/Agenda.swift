@@ -58,11 +58,19 @@ enum Lens: Int, CaseIterable, Codable, Identifiable, Sendable {
 }
 
 enum Order: String, CaseIterable, Codable, Sendable {
-    case agenda, priority, id, title
+    case agenda, priority, id, title, manual
     var label: String { self == .id ? "ID" : rawValue.capitalized }
     var next: Self { Self.allCases[(Self.allCases.firstIndex(of: self)! + 1) % Self.allCases.count] }
 
     func sorted(_ rows: [Item]) -> [Item] {
+        if self == .manual {
+            var ranked: [(item: Item, rank: Int)] = rows.map { ($0, $0.manualRank) }
+            ranked.sort { a, b in
+                if a.rank != b.rank { return a.rank < b.rank }
+                return a.item.id < b.item.id
+            }
+            return ranked.map(\.item)
+        }
         if self == .agenda {
             // Decode each stored timestamp once instead of several times per comparison.
             return rows.map { (item: $0, due: $0.due ?? "~", time: $0.clock ?? "~") }.sorted { a, b in
@@ -81,7 +89,7 @@ enum Order: String, CaseIterable, Codable, Sendable {
         case .title:
             let comparison = a.title.localizedStandardCompare(b.title)
             if comparison != .orderedSame { return comparison == .orderedAscending }
-        case .id: break
+        case .id, .manual: break
         }
         return a.id < b.id
     }
@@ -97,9 +105,10 @@ struct AgendaRequest: Equatable, Sendable {
     let query: String
     let date: Date
     let today: String
+    var board = false
 
     func resolve(in book: Book) -> AgendaResult {
-        let agenda = Agenda(book, lens: lens, project: project, order: order, query: query, now: date)
+        let agenda = Agenda(book, lens: lens, project: project, order: order, query: query, now: date, board: board)
         return AgendaResult(request: self, agenda: agenda)
     }
 }
@@ -129,6 +138,7 @@ struct Agenda: Sendable {
     var counts: [Lens: Int] = [:]
     var projectCounts: [String: Int] = [:]
     var children: [Int: [Item]] = [:]
+    var columns: [StateOfTask: [Item]] = [:]
     var problem: String?
     var today: String
     var minutes = 0
@@ -145,9 +155,9 @@ struct Agenda: Sendable {
     var done: Int { counts[.done, default: 0] }
     var progress: Double { Double(done) / Double(max(open + done, 1)) }
 
-    init(_ book: Book, lens: Lens, project: String?, order: Order, query: String, now: Date = .now) {
+    init(_ book: Book, lens: Lens, project: String?, order: Order, query: String, now: Date = .now, board: Bool = false) {
         today = Day.key(now)
-        showsListProgress = query.isEmpty && [.open, .today, .pinned, .week, .undated].contains(lens)
+        showsListProgress = !board && query.isEmpty && [.open, .today, .pinned, .week, .undated].contains(lens)
         let end = Day.shift(7, from: now)
         let days = (-6...0).map { Day.shift($0, from: now) }
         let matches: (Item) -> Bool
@@ -183,8 +193,14 @@ struct Agenda: Sendable {
                 weekly[index] += 1
                 if index == 6 { completedToday += 1 }
             }
-            if views.contains(lens) && matches(task) { rows.append(task) }
+            let included = views.contains(lens) || (board && lens.includesClosedCard(task, today: today, through: end))
+            if included && matches(task) { rows.append(task) }
         }
-        rows = order.sorted(rows)
+        rows = (board ? Order.manual : order).sorted(rows)
+        if board {
+            // Keyboard navigation follows the same column order as touch.
+            columns = Dictionary(grouping: rows, by: \.status)
+            rows = StateOfTask.columns.flatMap { columns[$0, default: []] }
+        }
     }
 }

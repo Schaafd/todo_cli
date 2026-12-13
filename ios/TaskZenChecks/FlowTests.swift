@@ -41,6 +41,25 @@ final class FlowTests: XCTestCase {
     }
 
     @MainActor
+    func testDragToAnOffscreenBoardColumnAndReturnToList() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        app.launchArguments = ["--zen-sample", "--zen-board", "-AppleLanguages", "(en)"]
+        app.launch()
+        let card = app.buttons["task-1"].firstMatch
+        let blocked = app.buttons["column-blocked"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
+        XCTAssertTrue(blocked.isHittable)
+        card.press(forDuration: 0.85, thenDragTo: blocked)
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "2 tasks"), object: blocked)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 8), .completed)
+        tap(app, "board")
+        XCTAssertTrue(app.buttons["task-1"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["task-1"].label.localizedCaseInsensitiveContains("Blocked"))
+    }
+
+    @MainActor
     func testFreeBatchAndUpgradePreserveTheDraft() {
         continueAfterFailure = false
         let app = XCUIApplication()

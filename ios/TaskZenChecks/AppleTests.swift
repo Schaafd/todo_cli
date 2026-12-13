@@ -281,6 +281,44 @@ final class AppleTests: XCTestCase {
     }
 
     @MainActor
+    func testBoardDropGuardUndoAndManualOrdering() throws {
+        var vault = Vault()
+        try vault.book.save(Item("First", id: 1))
+        try vault.book.save(Item("Second", id: 2))
+        let library = Library(preview: vault)
+        let desk = Desk(library)
+        library.plus.useSample(unlocked: false)
+        desk.toggleBoard()
+        XCTAssertFalse(desk.board)
+        XCTAssertNotNil(desk.panel)
+        desk.panel = nil
+        library.plus.useSample(unlocked: true)
+        desk.toggleBoard()
+        XCTAssertTrue(desk.board)
+        let card = try library.book.item(1)
+        let token = desk.token(card)
+        XCTAssertFalse(Desk(library).accept([token], status: .completed))
+        XCTAssertFalse(desk.accept([token, token], status: .completed))
+        XCTAssertTrue(desk.accept([token], status: .inProgress))
+        XCTAssertEqual(library.book.items[1]?.status, .inProgress)
+        XCTAssertFalse(desk.accept([token], status: .completed))
+        XCTAssertTrue(desk.accept([desk.token(try library.book.item(1))], status: .completed))
+        XCTAssertEqual(desk.agenda.columns[.completed]?.map(\.id), [1])
+        library.undo()
+        XCTAssertEqual(library.book.items[1]?.status, .inProgress)
+        let stale = desk.token(try library.book.item(1))
+        library.plus.useSample(unlocked: false)
+        XCTAssertFalse(desk.board)
+        XCTAssertFalse(desk.accept([stale], status: .blocked))
+        XCTAssertEqual(library.book.items[1]?.status, .inProgress)
+        library.preference(\.order, .manual)
+        desk.reorder(try library.book.item(1), down: true)
+        XCTAssertEqual(desk.agenda.rows.map(\.id), [2, 1])
+        library.undo()
+        XCTAssertEqual(desk.agenda.rows.map(\.id), [1, 2])
+    }
+
+    @MainActor
     func testBatchReviewIsAtomicAcrossEntitlementAndSyncChanges() throws {
         let library = Library(preview: Vault())
         let desk = Desk(library)

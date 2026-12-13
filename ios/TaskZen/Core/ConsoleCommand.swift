@@ -69,7 +69,7 @@ enum ConsoleCommand: Equatable {
         }
         if tail.isEmpty {
             if let index = Int(op), let lens = Lens(rawValue: index) { return .lens(lens) }
-            if ["help", "focus", "sync", "undo", "calm", "info", "projects", "sort", "sound", "settings"].contains(op) {
+            if ["help", "focus", "sync", "undo", "calm", "info", "projects", "sort", "sound", "settings", "board", "boards"].contains(op) {
                 return .global(op)
             }
         }
@@ -122,7 +122,7 @@ enum ConsoleCommand: Equatable {
         var lens = args.has("all") ? Lens.everything : view
         var terms: [String] = []
         let order = args["sort"] ?? (args.has("priority-sort") ? "priority" : nil)
-        if let order, Order(rawValue: order) == nil { throw ZenError("Sort by agenda, priority, id or title.") }
+        if let order, Order(rawValue: order) == nil { throw ZenError("Sort by agenda, priority, id, title or manual.") }
         if let status = args["status"] {
             guard let state = StateOfTask(rawValue: status) else { throw ZenError("Check the task status.") }
             if lens == .open { lens = .everything; terms.append("NOT is:archived") }

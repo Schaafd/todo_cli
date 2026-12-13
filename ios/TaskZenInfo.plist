@@ -26,6 +26,17 @@
     <true/>
     <key>NSRemindersFullAccessUsageDescription</key>
     <string>Connect the lists you choose. Task Zen reads their reminders and writes your edits, new tasks and completions back after you review the connection.</string>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.schaafd.taskzen.card</string>
+            <key>UTTypeDescription</key>
+            <string>Task Zen card</string>
+            <key>UTTypeConformsTo</key>
+            <array><string>public.data</string></array>
+        </dict>
+    </array>
     <key>UIApplicationSceneManifest</key>
     <dict>
         <key>UIApplicationSupportsMultipleScenes</key>

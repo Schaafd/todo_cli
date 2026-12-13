@@ -168,7 +168,7 @@ struct CommandPrompt: View {
     private var examples: [String] {
         var options = ["add Plan a walk #weekend due Friday", "today", "search is:open (is:overdue OR due:today)"]
         if let id = desk.selection { options.insert(contentsOf: ["done \(id)", "edit \(id)", "pin \(id)"], at: 1) }
-        return options + ["batch Call Kai tomorrow at 4 pm then book a train", "steps Plan a hike: pack lunch, fill bottle", "list --pinned", "quick Take five --due tomorrow --dry-run", "projects", "undo", "sync", "help"]
+        return options + ["batch Call Kai tomorrow at 4 pm then book a train", "steps Plan a hike: pack lunch, fill bottle", "list --pinned", "quick Take five --due tomorrow --dry-run", "projects", "board", "undo", "sync", "help"]
     }
 
     private func execute() {
@@ -226,6 +226,9 @@ struct CommandPrompt: View {
             case .global(let name):
                 switch name {
                 case "undo": library.undo()
+                case "board", "boards":
+                    desk.toggleBoard()
+                    if !library.hasPlus { return }
                 case "calm": if desk.terminal { desk.toggleMode() }
                 case "sort": desk.cycleSort()
                 case "projects": desk.showProjects = true; desk.portal = true

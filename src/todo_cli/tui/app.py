@@ -13,6 +13,7 @@ from ..application.task_commands import add_task_from_input
 from ..config import ConfigModel, get_config
 from ..core.errors import TodoCliError
 from ..domain import Todo, TodoStatus
+from ..domain.order import manual_key
 from ..domain.schedule import schedule_label
 from ..presentation import (
     IRIS,
@@ -31,7 +32,7 @@ from ..presentation import (
 )
 from ..services.operation_history import OperationHistory, OperationRecord
 from ..storage import Storage
-from .changes import change_one, save_edit
+from .changes import change_one, reorder_tasks, save_edit
 from .editor import EditResult, EditTodoScreen, SubtaskDraft, TaskEntry, _subtask_from_todo
 from .palette import configured_filter
 from .widgets import VIEWS, ConfirmDelete, DetailScreen, KeyGuide, TaskList, ViewLink
@@ -43,6 +44,7 @@ SORTS = {
     "Priority": priority_key,
     "ID": lambda task: task.id,
     "Title": lambda task: task.text.casefold(),
+    "Manual": manual_key,
 }
 
 
@@ -133,6 +135,8 @@ class TodoDashboardApp(App[None]):
         ("r", "reload", "Reload"),
         ("question_mark,f1", "guide", "Help"),
         ("down,j", "move(1)", "Next"),
+        ("shift+up", "reorder(-1)", "Move task up"),
+        ("shift+down", "reorder(1)", "Move task down"),
         ("up,k", "move(-1)", "Previous"),
         ("left,h", "cycle(-1)", "Previous view"),
         ("right,l", "cycle(1)", "Next view"),
@@ -373,6 +377,19 @@ class TodoDashboardApp(App[None]):
     def action_move(self, delta: int):
         self.listing.select(self.listing.cursor + delta)
         self.update_selection()
+
+    def action_reorder(self, delta: int):
+        if self.sort_name != "Manual":
+            self.notify("Press s to choose Manual order, then Shift+↑ or Shift+↓.")
+            return
+        task = self.listing.selected
+        if task is None:
+            return
+        try:
+            reorder_tasks(self.storage, self.listing.rows, self.listing.cursor, delta)
+            self.action_reload(preferred=(task.project, task.id))
+        except (TodoCliError, ValueError, OSError) as exc:
+            self.notify(str(exc), severity="error")
 
     def action_first(self):
         self.action_move(-len(self.listing.rows))

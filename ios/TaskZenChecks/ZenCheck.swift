@@ -23,6 +23,8 @@ enum ZenCheck {
             check(mobile.items[1]?.clock == "16:00" && mobile.items[1]?.alertLead == .onTime)
             try mobile.toggle(1)
             try mobile.save(Capture.parse("Hang art #gallery [pin] tomorrow at 9 am 30 minutes before", id: mobile.next, project: "studio"))
+            let ordered = Order.manual.sorted(Array(mobile.items.values))
+            try mobile.move(ordered[1], beside: ordered[0], visible: ordered)
             let initial = ReminderFields(try mobile.item(2))
             let row = RemoteRow(identifier: "g", fingerprint: "g1", fields: initial)
             let paired = try ReminderPlan.make(book: mobile, route: Route(id: "r", name: "Gallery", project: "gallery"), rows: [row])
@@ -42,6 +44,7 @@ enum ZenCheck {
             let before = try previous.book.item(2)
             let after = try plan.merged.item(2)
             check(before.text("created") == after.text("created"))
+            check(before.manualRank == 0 && after.manualRank == 0)
             let row = RemoteRow(identifier: "g", fingerprint: "g1", fields: ReminderFields(before))
             let sync = try ReminderPlan.make(book: plan.merged, route: previous.routes[0], rows: [row])
             check(sync.issues.isEmpty && sync.sent == 1)
@@ -59,8 +62,61 @@ enum ZenCheck {
         try inputs()
         try scheduleAndCapture()
         try scenes()
+        try boardChecks()
         try bookAndDrive(root)
         print("\(count) Task Zen checks passed.")
+    }
+
+    static func boardChecks() throws {
+        var vault = Vault()
+        for i in 1...7 {
+            var task = Item("Row \(i)", id: i, project: i == 7 ? "elsewhere" : "studio", now: now)
+            task.due = i == 6 ? Day.shift(2, from: now) : Day.key(now)
+            if i == 4 { task.archived = true }
+            if i == 5 { task.setStatus(.cancelled, now: now) }
+            if i == 2 { task.setStatus(.completed, now: now) }
+            try vault.book.save(task, now: now)
+        }
+        func today(_ board: Bool, _ query: String = "") -> [Item] {
+            Agenda(vault.book, lens: .today, project: "studio", order: .manual, query: query,
+                   now: now, board: board).rows
+        }
+        let cards = today(true)
+        check(cards.map(\.id) == [1,3,2,5] && today(false).map(\.id) == [1,3])
+        check(today(true, "is:open") == today(false))
+        check(Set(StateOfTask.columns) == Set(StateOfTask.allCases))
+        try vault.edit("Move") { book in
+            try book.move(cards[1], to: .completed, beside: cards[2], visible: cards, now: now)
+        }
+        check(today(true).map(\.id) == [1,3,2,5] && vault.book.items[3]?.done == true)
+        check(today(false).map(\.id) == [1] && vault.history.last?.after.count == 1)
+        let changed = vault.book
+        mustFail { try vault.book.move(cards[1], to: .pending, visible: cards) }
+        check(changed == vault.book)
+        try vault.undo()
+        check(today(true) == cards)
+        try vault.edit("Reorder") { book in
+            try book.move(cards[0], beside: cards[1], after: true, visible: cards.filter(\.open), now: now)
+        }
+        check(today(false).map(\.id) == [3,1])
+        try vault.undo()
+        // Deliberately exhaust a gap and make sure rebalancing touches no
+        // closed cards, other projects or unselected dates.
+        vault.book.items[1]?.setCustom("zenOrder", .int(9))
+        vault.book.items[2]?.setCustom("zenOrder", .int(10))
+        vault.book.items[2]?.setStatus(.pending, now: now)
+        let dense = today(false)
+        try vault.edit("Reorder") { book in
+            try book.move(dense[2], beside: dense[1], visible: dense, now: now)
+        }
+        check(today(false).map(\.id) == [1,3,2])
+        check(vault.book.items[6]?.custom("zenOrder") == nil)
+        check(vault.book.items[7]?.custom("zenOrder") == nil)
+        try vault.undo()
+        check(today(false) == dense)
+        vault.book.items[1]?.setCustom("zenOrder", .int(Int.max))
+        check(vault.book.items[1]?.manualRank == Item.orderSpace)
+        check(try ConsoleCommand.parse("board") == .global("board"))
     }
 
     static func scenes() throws {
