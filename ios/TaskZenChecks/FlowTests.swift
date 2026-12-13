@@ -1,6 +1,15 @@
 import XCTest
 
 final class FlowTests: XCTestCase {
+    /// Only these isolated UI tests export screenshots of the composer and
+    /// locked sample. A device build contains no sample or test attachments.
+    @MainActor private func capture(_ name: String, in app: XCUIApplication) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "TaskZen-" + name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     @MainActor private func tap(_ app: XCUIApplication, _ id: String, file: StaticString = #filePath, line: UInt = #line) {
         let button = app.buttons[id].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 8), "Can't find \(id)", file: file, line: line)
@@ -112,6 +121,8 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue([reminder.label, reminder.value as? String ?? ""].joined().contains("On time"))
         reminder.tap()
         tap(app, "30 minutes before")
+        XCTAssertTrue(reminder.waitForExistence(timeout: 6))
+        capture("Reminder", in: app)
         tap(app, "save-quick")
         let task = app.buttons["task-1"]
         XCTAssertTrue(task.waitForExistence(timeout: 8))
@@ -135,12 +146,21 @@ final class FlowTests: XCTestCase {
         let note = "Buy stamps tomorrow at 4 pm then call Kai"
         enter(app, note, inField: "capture")
         tap(app, "capture-Subtasks")
+        for (id, cost) in [("plus-month", "4.99"), ("plus-year", "49.99")] {
+            let plan = app.buttons[id].firstMatch
+            XCTAssertTrue(plan.waitForExistence(timeout: 8))
+            XCTAssertTrue(plan.label.contains(cost), plan.label)
+            XCTAssertFalse(plan.isEnabled, "A sample must never start a charge")
+        }
+        XCTAssertFalse(app.buttons["subscribe"].exists)
+        capture("Plus", in: app)
         tap(app, "close-plus")
         XCTAssertTrue(app.textFields["capture"].waitForExistence(timeout: 6))
         XCTAssertEqual(app.textFields["capture"].value as? String, note)
         tap(app, "capture-Multiple")
         tap(app, "save-quick")
         XCTAssertTrue(app.staticTexts["Task 1"].waitForExistence(timeout: 6))
+        capture("Batch", in: app)
         tap(app, "save-quick")
         XCTAssertTrue(app.buttons["task-1"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["task-2"].waitForExistence(timeout: 8))

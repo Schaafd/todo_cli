@@ -120,13 +120,13 @@ jobs:
         timeout-minutes: 24
         run: bash ios/TaskZenTools/simulator-tests.sh test
       - name: Collect compact and regular app layouts
-        if: ${{ !cancelled() && steps.tests.outcome == 'success' && matrix.slug == 'duo' }}
+        if: ${{ !cancelled() && steps.tests.outcome == 'success' }}
         run: bash ios/TaskZenTools/simulator-tests.sh layouts
       - name: Share app layout checks
-        if: ${{ !cancelled() && steps.tests.outcome == 'success' && matrix.slug == 'duo' }}
+        if: ${{ !cancelled() && steps.tests.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: task-zen-layouts
+          name: ${{ matrix.slug == 'duo' && 'task-zen-layouts' || 'task-zen-phone-layouts' }}
           path: ${{ runner.temp }}/layouts
           retention-days: 14
       - name: Collect failure screenshots

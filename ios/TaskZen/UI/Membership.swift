@@ -160,6 +160,7 @@ struct Membership: View {
                             selected ? Color.jade : .white.opacity(0.18), lineWidth: selected ? 1.6 : 0.8))
                 }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
                     .disabled(product == nil || store.purchasing)
+                    .accessibilityLabel(plan.name + ", " + priceLabel(product, for: plan))
                     .accessibilityIdentifier("plus-" + plan.period)
             }
             if store.loading || !store.checked {

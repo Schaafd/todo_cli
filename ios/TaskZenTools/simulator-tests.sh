@@ -190,9 +190,14 @@ case "$1" in
     layouts)
         xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Zen.xcresult" \
             --output-path "$RUNNER_TEMP/layouts"
-        # Require the real display transition test in addition to the hosted layouts.
-        grep -q 'Duo-Open-Calm' "$RUNNER_TEMP/layouts/manifest.json"
-        grep -q 'Duo-Open-Terminal' "$RUNNER_TEMP/layouts/manifest.json"
+        for screen in Reminder Plus Batch; do
+            grep -q "TaskZen-$screen" "$RUNNER_TEMP/layouts/manifest.json"
+        done
+        if [[ "$phone" == "iPhone Duo" ]]; then
+            # Require real display transitions in addition to hosted layouts.
+            grep -q 'Duo-Open-Calm' "$RUNNER_TEMP/layouts/manifest.json"
+            grep -q 'Duo-Open-Terminal' "$RUNNER_TEMP/layouts/manifest.json"
+        fi
         ;;
     *) exit 2 ;;
 esac
