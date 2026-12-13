@@ -1,0 +1,10 @@
+Try one task across Task Zen, iCloud Drive and Apple Reminders.
+
+1. Start with an empty workspace. Create a private folder in Files → iCloud Drive and a new, empty Reminders list. Name both Task Zen Test.
+2. In Task Zen, add “Watch the sunrise #trial”. Under … → Sync & backup, choose the folder in Files. Check the preview and tap Connect and sync. Look for projects/trial.md in the folder.
+3. Choose a Reminders list, allow access and pair the trial project with Task Zen Test. Preview two-way sync and confirm the one outgoing task.
+4. Rename it in Reminders. Return to Task Zen, tap Sync now and check the file for the new title. Complete the task in Task Zen, then reopen it in Reminders. Check for one open task in all three places.
+
+The folder syncs every project. A Reminders connection syncs the entire selected list. Use one phone for the pairing. Disconnect both in Sync & backup when done.
+
+If anything goes wrong, include the device, iOS version, build and steps in TestFlight feedback. Please leave personal task details out.
