@@ -251,6 +251,27 @@ final class AppleTests: XCTestCase {
 
     #if targetEnvironment(simulator)
     @MainActor
+    func testSubscriptionDeadlineAndGracePeriod() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let future = now.addingTimeInterval(180)
+        let past = now.addingTimeInterval(-180)
+        func access(_ end: Date, _ state: Product.SubscriptionInfo.RenewalState?, _ grace: Date? = nil) -> Date? {
+            PlusStore.accessDeadline(expires: end, state: state, grace: grace, now: now)
+        }
+        XCTAssertEqual(access(future, nil), future)
+        XCTAssertEqual(access(future, .subscribed), future)
+        XCTAssertNil(access(now, .subscribed))
+        XCTAssertNil(access(past, nil))
+        XCTAssertNil(access(future, .expired))
+        XCTAssertNil(access(future, .revoked))
+        XCTAssertNil(access(future, .inBillingRetryPeriod, future))
+        XCTAssertEqual(access(past, .inGracePeriod, future), future)
+        XCTAssertNil(access(past, .inGracePeriod))
+        XCTAssertNil(access(past, .inGracePeriod, now))
+        XCTAssertNil(access(past, .subscribed, future))
+    }
+
+    @MainActor
     func testPlusMonthlyAndYearlyPurchasesExpireAndRestore() async throws {
         let file = try XCTUnwrap(Bundle(for: AppleTests.self).url(forResource: "Plus", withExtension: "storekit"))
         XCTAssertNil(Bundle.main.url(forResource: "Plus", withExtension: "storekit"))
@@ -309,26 +330,34 @@ final class AppleTests: XCTestCase {
             await store.purchase(plan) { try await $0.purchase(confirmIn: scene) }
             #endif
             XCTAssertEqual(store.current, plan, store.message ?? "Purchase did not unlock Plus")
+            XCTAssertTrue(store.unlocked)
             XCTAssertNil(store.message)
             XCTAssertTrue(session.allTransactions().contains { $0.productIdentifier == plan.id })
             let restored = PlusStore()
             print("StoreKit Test · restore \(plan.name)")
             await restored.restore()
             XCTAssertEqual(restored.current, plan, restored.message ?? "Purchase did not restore")
+            XCTAssertTrue(restored.unlocked)
             XCTAssertNil(restored.operation)
             XCTAssertEqual(restored.message, "Purchases restored.")
             print("StoreKit Test · expire \(plan.name)")
             try session.expireSubscription(productIdentifier: plan.id)
-            for _ in 0..<30 {
+            // Expiration is immediate in the test server, but propagation
+            // to the simulator can take as long as purchase delivery. Require
+            // both live stores to lock before another AppStore.sync() call.
+            let stop = ContinuousClock.now.advanced(by: .seconds(30))
+            repeat {
                 await store.refresh()
-                if !store.unlocked { break }
-                try await Task.sleep(for: .milliseconds(100))
-            }
+                await restored.refresh()
+                if store.current == nil && restored.current == nil { break }
+                try await Task.sleep(for: .milliseconds(250))
+            } while ContinuousClock.now < stop
+            XCTAssertNil(store.current)
             XCTAssertFalse(store.unlocked)
-            // Both a previously entitled workspace and a fresh restore must
-            // stay locked even with a signed transaction in the history.
-            await restored.refresh()
+            XCTAssertNil(restored.current)
             XCTAssertFalse(restored.unlocked)
+            // A fresh restore must stay locked even with a signed transaction
+            // still present in the history.
             print("StoreKit Test · restore expired \(plan.name)")
             let expired = PlusStore()
             await expired.restore()

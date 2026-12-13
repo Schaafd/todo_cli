@@ -32,10 +32,12 @@ final class PlusStore: ObservableObject {
     @Published private(set) var message: String?
     private(set) var sample = false
     private var listener: Task<Void, Never>?
+    private var statusListener: Task<Void, Never>?
+    private var serviceEnd: Date?
     private var expiry: Task<Void, Never>?
     private var pendingCheck: Task<Void, Never>?
 
-    var unlocked: Bool { current != nil }
+    var unlocked: Bool { current != nil && (sample || (serviceEnd ?? .distantPast) > .now) }
 
     @discardableResult
     func start() -> Task<Void, Never>? {
@@ -46,11 +48,23 @@ final class PlusStore: ObservableObject {
                 await self.accept(event)
             }
         }
+        // An expiration or a grace-period change need not deliver a new
+        // purchase. Recheck the signed records while the app stays open.
+        statusListener = Task { [weak self] in
+            for await status in Product.SubscriptionInfo.Status.updates {
+                guard !Task.isCancelled, let self else { return }
+                guard case let .verified(transaction) = status.transaction,
+                      PlusPlan(rawValue: transaction.productID) != nil,
+                      self.current != nil || status.state == .inGracePeriod else { continue }
+                await self.refresh()
+            }
+        }
         return Task { await refresh() }
     }
 
     deinit {
         listener?.cancel()
+        statusListener?.cancel()
         expiry?.cancel()
     }
 
@@ -78,20 +92,54 @@ final class PlusStore: ObservableObject {
         if pendingCheck == check { pendingCheck = nil }
     }
 
+    /// An offline current transaction is valid through its signed end.
+    /// Only a verified billing grace period may extend that date.
+    static func accessDeadline(expires: Date, state: Product.SubscriptionInfo.RenewalState?,
+                               grace: Date?, now: Date) -> Date? {
+        if state == .inGracePeriod {
+            guard let grace, grace > now else { return nil }
+            return grace
+        }
+        guard state == nil || state == .subscribed, expires > now else { return nil }
+        return expires
+    }
+
+    private static func verifiedDeadline(_ transaction: Transaction) async -> Date? {
+        guard var end = transaction.expirationDate else { return nil }
+        var state: Product.SubscriptionInfo.RenewalState?
+        var grace: Date?
+        // During a plan change the status may still describe a different
+        // transaction in the same group. Never mix their dates.
+        if let status = await transaction.subscriptionStatus,
+           case let .verified(latest) = status.transaction,
+           latest.id == transaction.id, latest.productID == transaction.productID {
+            guard !latest.isUpgraded, latest.revocationDate == nil, let updated = latest.expirationDate else { return nil }
+            end = min(end, updated)
+            state = status.state
+            if state == .inGracePeriod, case let .verified(renewal) = status.renewalInfo,
+               renewal.originalTransactionID == transaction.originalID,
+               renewal.currentProductID == transaction.productID {
+                grace = renewal.gracePeriodExpirationDate
+            }
+        }
+        return accessDeadline(expires: end, state: state, grace: grace, now: .now)
+    }
+
     private func readEntitlements() async {
         var active: PlusPlan?
         var expires: Date?
-        // The verified current set includes billing grace periods. Expired
-        // and revoked transactions outside that set grant no access.
         for await result in Transaction.currentEntitlements {
             guard case let .verified(transaction) = result,
                   let plan = PlusPlan(rawValue: transaction.productID),
                   transaction.productType == .autoRenewable, transaction.revocationDate == nil,
-                  !transaction.isUpgraded else { continue }
+                  !transaction.isUpgraded,
+                  let deadline = await Self.verifiedDeadline(transaction),
+                  deadline > (expires ?? .distantPast) else { continue }
             active = plan
-            expires = transaction.expirationDate
+            expires = deadline
         }
         guard !sample, !Task.isCancelled else { return }
+        serviceEnd = expires
         if current != active {
             current = active
             message = nil
@@ -99,10 +147,10 @@ final class PlusStore: ObservableObject {
         checked = true
         expiry?.cancel()
         if let expires {
-            let delay = max(2, min(86_400, expires.timeIntervalSinceNow + 1))
+            let delay = max(0.1, min(86_400, expires.timeIntervalSinceNow))
             expiry = Task { [weak self] in
                 do {
-                    try await Task.sleep(for: .seconds(expires <= .now ? 300 : delay))
+                    try await Task.sleep(for: .seconds(delay))
                     await self?.refresh()
                 } catch {}
             }
