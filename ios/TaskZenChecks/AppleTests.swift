@@ -252,6 +252,7 @@ final class AppleTests: XCTestCase {
     func testPlusMonthlyAndYearlyPurchasesExpireAndRestore() async throws {
         let file = try XCTUnwrap(Bundle(for: AppleTests.self).url(forResource: "Plus", withExtension: "storekit"))
         XCTAssertNil(Bundle.main.url(forResource: "Plus", withExtension: "storekit"))
+        print("StoreKit Test · install bundled catalog")
         let session = try SKTestSession(contentsOf: file)
         session.resetToDefaultState()
         session.disableDialogs = true
@@ -261,6 +262,7 @@ final class AppleTests: XCTestCase {
         }
         session.clearTransactions()
         defer { session.clearTransactions(); session.resetToDefaultState() }
+        print("StoreKit Test · read initial entitlements and products")
         let store = PlusStore()
         await store.refresh()
         XCTAssertFalse(store.unlocked)
@@ -271,12 +273,15 @@ final class AppleTests: XCTestCase {
             let product = try XCTUnwrap(store.products[plan])
             XCTAssertTrue(plan.matches(product))
             XCTAssertEqual(product.price, Decimal(string: plan == .monthly ? "4.99" : "49.99")!)
+            print("StoreKit Test · purchase \(plan.name)")
             await store.purchase(plan)
             XCTAssertEqual(store.current, plan, store.message ?? "Purchase did not unlock Plus")
             XCTAssertTrue(session.allTransactions().contains { $0.productIdentifier == plan.id })
             let restored = PlusStore()
+            print("StoreKit Test · restore \(plan.name)")
             await restored.restore()
             XCTAssertEqual(restored.current, plan, restored.message ?? "Purchase did not restore")
+            print("StoreKit Test · expire \(plan.name)")
             try session.expireSubscription(productIdentifier: plan.id)
             for _ in 0..<30 {
                 await store.refresh()

@@ -2,9 +2,37 @@ name: Task Zen
 on:
   push:
     branches: [codex/task-zen, master]
-    paths: ['ios/TaskZen/**', 'ios/TaskZenChecks/**', 'ios/TaskZenTools/**', 'ios/TaskZen.xcodeproj/**', 'ios/TaskZenInfo.plist', '.github/workflows/task-zen.yml', 'src/todo_cli/storage.py', 'src/todo_cli/domain/**']
+    paths:
+      - 'ios/TaskZen/**'
+      - 'ios/TaskZenChecks/**'
+      - 'ios/TaskZenTools/**'
+      - 'ios/TaskZen.xcodeproj/**'
+      - 'ios/TaskZenInfo.plist'
+      - 'ios/TodoCLI/Models/Task.swift'
+      - 'ios/TodoCLI/Persistence/**'
+      - '.github/workflows/task-zen.yml'
+      - 'src/todo_cli/storage.py'
+      - 'src/todo_cli/domain/**'
+      - 'src/todo_cli/zen.py'
+      - 'src/todo_cli/application/task_schedule.py'
+      - 'tests/test_task_zen.py'
+      - 'tests/test_web_task_files.py'
   pull_request:
-    paths: ['ios/TaskZen/**', 'ios/TaskZenChecks/**', 'ios/TaskZenTools/**', 'ios/TaskZen.xcodeproj/**', 'ios/TaskZenInfo.plist', '.github/workflows/task-zen.yml', 'src/todo_cli/storage.py', 'src/todo_cli/domain/**']
+    paths:
+      - 'ios/TaskZen/**'
+      - 'ios/TaskZenChecks/**'
+      - 'ios/TaskZenTools/**'
+      - 'ios/TaskZen.xcodeproj/**'
+      - 'ios/TaskZenInfo.plist'
+      - 'ios/TodoCLI/Models/Task.swift'
+      - 'ios/TodoCLI/Persistence/**'
+      - '.github/workflows/task-zen.yml'
+      - 'src/todo_cli/storage.py'
+      - 'src/todo_cli/domain/**'
+      - 'src/todo_cli/zen.py'
+      - 'src/todo_cli/application/task_schedule.py'
+      - 'tests/test_task_zen.py'
+      - 'tests/test_web_task_files.py'
   workflow_dispatch:
 
 permissions:
@@ -12,7 +40,9 @@ permissions:
 
 concurrency:
   group: task-zen-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep the current device evidence when a beta checkpoint arrives.
+  # GitHub retains just the latest pending run for this branch.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/codex/task-zen' }}
 
 jobs:
   apple:
@@ -37,6 +67,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Match the Duo toolchain to the TestFlight archive
+        if: matrix.slug == 'duo'
+        run: |
+          directory=/Applications/Xcode_27.2.app/Contents/Developer
+          test -x "$directory/usr/bin/xcodebuild"
+          echo "DEVELOPER_DIR=$directory" >> "$GITHUB_ENV"
       - name: Inspect SDK and available phones
         run: |
           xcodebuild -version
@@ -49,6 +85,7 @@ jobs:
             uv run --locked sh ios/TaskZenTools/check-core.sh --stress
           else
             uv run --locked sh ios/TaskZenTools/check-core.sh
+            uv run --locked python -m pytest tests/test_task_zen.py tests/test_web_task_files.py
           fi
       - name: Check the Metal compiler for portal transitions
         run: bash ios/TaskZenTools/metal.sh
