@@ -134,7 +134,7 @@ struct Membership: View {
             else {
                 Text((store.current?.name ?? "Plus") + " subscription").font(.headline)
                 Button("Manage Subscription") { manage = true }
-                    .buttonStyle(.bordered).controlSize(.large)
+                    .buttonStyle(.bordered).controlSize(.large).disabled(store.operation != nil)
             }
         }
     }
@@ -159,7 +159,7 @@ struct Membership: View {
                         .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(
                             selected ? Color.jade : .white.opacity(0.18), lineWidth: selected ? 1.6 : 0.8))
                 }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
-                    .disabled(product == nil || store.purchasing)
+                    .disabled(product == nil || store.operation != nil)
                     .accessibilityLabel(plan.name + ", " + priceLabel(product, for: plan))
                     .accessibilityIdentifier("plus-" + plan.period)
             }
@@ -172,15 +172,15 @@ struct Membership: View {
                     Task { await store.purchase(choice) { try await purchase($0) } }
                 } label: {
                     Group {
-                        if store.purchasing { ProgressView() }
+                        if store.operation == .purchase { ProgressView("Confirming purchase…") }
                         else { Text("Subscribe · \(price) / \(choice.period)").fontWeight(.semibold) }
                     }.frame(maxWidth: .infinity, minHeight: 36)
                 }.buttonStyle(.borderedProminent).controlSize(.large)
                     .tint(Color.jade).foregroundStyle(Color.ink)
-                    .disabled(store.purchasing).accessibilityIdentifier("subscribe")
+                    .disabled(store.operation != nil).accessibilityIdentifier("subscribe")
             } else {
                 Button("Retry prices") { Task { await loadPlans() } }
-                    .buttonStyle(.bordered).controlSize(.large).disabled(store.purchasing)
+                    .buttonStyle(.bordered).controlSize(.large).disabled(store.operation != nil)
             }
             Text("Billed to your Apple Account. Renews automatically each \(choice.period) until canceled. Manage or cancel in Settings → Apple Account → Subscriptions.")
                 .font(.footnote).foregroundStyle(Color.dim).multilineTextAlignment(.center)
@@ -205,9 +205,14 @@ struct Membership: View {
         VStack(spacing: 10) {
             Text("Lists, natural-language capture, alerts and sync stay free. You can always read and finish your existing subtasks.")
                 .font(.footnote).multilineTextAlignment(.center).foregroundStyle(Color.dim)
-            Button("Restore Purchases") { Task { await store.restore() } }
-                .frame(minHeight: 44).disabled(store.purchasing || store.sample)
-                .accessibilityIdentifier("restore-plus")
+            Button {
+                Task { await store.restore() }
+            } label: {
+                if store.operation == .restore { ProgressView("Restoring purchases…") }
+                else { Text("Restore Purchases") }
+            }
+            .frame(minHeight: 44).disabled(store.operation != nil || store.sample)
+            .accessibilityIdentifier("restore-plus")
             ViewThatFits {
                 HStack(spacing: 22) { links }
                 VStack { links }

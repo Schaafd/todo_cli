@@ -22,11 +22,13 @@ enum PlusPlan: String, CaseIterable, Identifiable {
 /// preference can never grant a subscription.
 @MainActor
 final class PlusStore: ObservableObject {
+    enum Operation { case purchase, restore }
+
     @Published private(set) var current: PlusPlan?
     @Published private(set) var checked = false
     @Published private(set) var products = [PlusPlan: Product]()
     @Published private(set) var loading = false
-    @Published private(set) var purchasing = false
+    @Published private(set) var operation: Operation?
     @Published private(set) var message: String?
     private(set) var sample = false
     private var listener: Task<Void, Never>?
@@ -108,7 +110,7 @@ final class PlusStore: ObservableObject {
     }
 
     func loadProducts() async {
-        guard !sample, !loading, !purchasing else { return }
+        guard !sample, !loading, operation == nil else { return }
         loading = true
         defer { loading = false }
         message = nil
@@ -119,18 +121,20 @@ final class PlusStore: ObservableObject {
                 if let plan = PlusPlan(rawValue: product.id), plan.matches(product) { catalog[plan] = product }
             }
             products = catalog
-            if catalog.isEmpty { message = "Plans are unavailable in this storefront. Try again or restore a purchase." }
+            if catalog.isEmpty && operation == nil && !unlocked {
+                message = "Plans are unavailable in this storefront. Try again or restore a purchase."
+            }
         } catch {
-            message = "The App Store couldn’t load prices. Check your connection and try again."
+            if operation == nil && !unlocked { message = "The App Store couldn’t load prices. Check your connection and try again." }
         }
     }
 
     func purchase(_ plan: PlusPlan,
                   using action: @MainActor (Product) async throws -> Product.PurchaseResult) async {
-        guard let product = products[plan], !purchasing, !sample, !unlocked, checked else { return }
-        purchasing = true
+        guard let product = products[plan], operation == nil, !sample, !unlocked, checked else { return }
+        operation = .purchase
         message = nil
-        defer { purchasing = false }
+        defer { operation = nil }
         do {
             switch try await action(product) {
             case .success(let result): await accept(result)
@@ -149,24 +153,45 @@ final class PlusStore: ObservableObject {
             return
         }
         guard PlusPlan(rawValue: transaction.productID) != nil else { return }
-        await refresh()
-        if unlocked || transaction.revocationDate != nil || transaction.isUpgraded ||
-            (transaction.expirationDate ?? .distantFuture) <= Date.now {
+        let ended = transaction.revocationDate != nil || transaction.isUpgraded ||
+            (transaction.expirationDate ?? .distantFuture) <= Date.now
+        if ended {
+            await refresh()
+        } else {
+            await confirmAccess()
+        }
+        if unlocked || ended {
             await transaction.finish()
         } else {
             message = "Apple is still confirming your access. Try Restore Purchases if this persists."
         }
     }
 
+    /// A completed purchase or sync can briefly precede the updated
+    /// entitlement set. Re-read only that signed set, never the purchase
+    /// action or the sync that can present an authentication prompt.
+    private func confirmAccess() async {
+        await refresh()
+        for delay in [100, 250, 550, 1_100] {
+            guard !unlocked, !Task.isCancelled else { return }
+            do { try await Task.sleep(for: .milliseconds(delay)) }
+            catch { return }
+            guard !unlocked else { return }
+            await refresh()
+        }
+    }
+
     func restore() async {
-        guard !purchasing, !sample else { return }
-        purchasing = true
+        guard operation == nil, !sample else { return }
+        operation = .restore
         message = nil
-        defer { purchasing = false }
+        defer { operation = nil }
         do {
             try await AppStore.sync()
-            await refresh()
-            message = unlocked ? "Purchases restored." : "No active Task Zen Plus plan was found for this Apple Account."
+            await confirmAccess()
+            guard !Task.isCancelled else { return }
+            message = unlocked ? "Purchases restored." :
+                "No active Plus plan found. If you just subscribed, wait a moment and restore again."
         } catch { message = "Couldn’t restore purchases. \(error.localizedDescription)" }
     }
 }

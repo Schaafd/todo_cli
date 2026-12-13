@@ -280,9 +280,15 @@ final class AppleTests: XCTestCase {
             let product = try XCTUnwrap(store.products[plan])
             XCTAssertTrue(plan.matches(product))
             XCTAssertEqual(product.price, Decimal(string: plan == .monthly ? "4.99" : "49.99")!)
-            await store.purchase(plan) { _ in .userCancelled }
+            await store.purchase(plan) { _ in
+                XCTAssertEqual(store.operation, .purchase)
+                await store.purchase(plan) { _ in XCTFail("Duplicate checkout"); return .userCancelled }
+                await store.restore()
+                XCTAssertEqual(store.operation, .purchase)
+                return .userCancelled
+            }
             XCTAssertNil(store.current)
-            XCTAssertFalse(store.purchasing)
+            XCTAssertNil(store.operation)
             XCTAssertNil(store.message)
             await store.purchase(plan) { _ in .pending }
             XCTAssertFalse(store.unlocked)
@@ -309,6 +315,8 @@ final class AppleTests: XCTestCase {
             print("StoreKit Test · restore \(plan.name)")
             await restored.restore()
             XCTAssertEqual(restored.current, plan, restored.message ?? "Purchase did not restore")
+            XCTAssertNil(restored.operation)
+            XCTAssertEqual(restored.message, "Purchases restored.")
             print("StoreKit Test · expire \(plan.name)")
             try session.expireSubscription(productIdentifier: plan.id)
             for _ in 0..<30 {
@@ -317,6 +325,17 @@ final class AppleTests: XCTestCase {
                 try await Task.sleep(for: .milliseconds(100))
             }
             XCTAssertFalse(store.unlocked)
+            // Both a previously entitled workspace and a fresh restore must
+            // stay locked even with a signed transaction in the history.
+            await restored.refresh()
+            XCTAssertFalse(restored.unlocked)
+            print("StoreKit Test · restore expired \(plan.name)")
+            let expired = PlusStore()
+            await expired.restore()
+            XCTAssertNil(expired.current)
+            XCTAssertTrue(expired.checked)
+            XCTAssertNil(expired.operation)
+            XCTAssertTrue(expired.message?.contains("No active Plus plan") == true)
         }
     }
 
