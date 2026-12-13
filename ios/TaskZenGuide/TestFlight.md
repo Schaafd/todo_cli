@@ -8,11 +8,21 @@ This beta is invitation only. You can test sync on an iPhone without Xcode, a ca
 
 ## Try Task Zen 1.3
 
-1. Update in place to keep your projects and connections. In Calm, go to **… → Settings → Portal animation**. Choose **Tidal ripple**, set **Speed → Natural**, then tap **Preview transition**. Look for a falling drop, a small splash and reflections that spread across the screen.
-2. In the preview, change **Natural** to **Brisk** or **Unhurried**. The preview plays again and saves the new speed. Use **Replay** as often as you like. Close the preview to try **Prism warp**, **Vortex**, **Soft fade** or **Off**. Try iOS **Reduce Motion** too.
-3. [Give two lists different backgrounds](README.md#try-a-transition). Switch between them, then try scrolling, switching again or opening a task while the water is moving. On Duo, open or fold the phone mid-transition. You should always stay on the selected list.
-4. Complete a test task. Check that it changes immediately and the smaller ripple starts at the checkmark. This effect has its own **Ripple** switch under **When a task is done**.
-5. For an existing sync connection, leave it connected. Check that the heading above your list names the intended project, then use **Sync now**. For a new pairing, follow [the trial steps below](#use-an-existing-test-project).
+In Calm, go to **… → Settings → Portal animation**. Choose **Tidal ripple**, set **Speed → Natural**, then tap **Preview transition**. The preview uses the scenery alone so you can watch the drop without changing lists or editing tasks.
+
+<p>
+  <img src="images/Tidal-Drop.jpg" width="31%" alt="A clear drop falls toward the tree in Stillwater">
+  <img src="images/Tidal-Impact.jpg" width="31%" alt="Small beads and reflections appear where the drop hits">
+  <img src="images/Tidal-Ripple.jpg" width="31%" alt="The wave bends the Today heading and task rows as the northern lights appear">
+</p>
+
+The iPhone 17 simulator shows the fall, splash and spreading wave during a list transition. [See it across both panes on Duo](images/Tidal-Duo.jpg) or [watch all four effects](images/Portals.mp4).
+
+1. **Choose a pace.** In the preview, change **Natural** to **Brisk** or **Unhurried**. The preview plays again and saves the speed. Use **Replay** to watch again. Close the preview to try **Prism warp**, **Vortex**, **Soft fade** or **Off**. iOS **Reduce Motion** takes priority over these choices.
+2. **Switch lists.** [Give two lists different backgrounds](README.md#try-a-transition). Try scrolling, switching again or opening a task while the water is moving. On Duo, open or fold the phone mid-transition. You should stay on the selected list.
+3. **Check the rows.** In Terminal mode, switch from **Today** to **All open** and back. The titles should match the new list immediately, even while the drop is falling.
+4. **Finish a test task.** The checkmark should change immediately and a smaller ripple should start there. This effect has its own **Ripple** switch under **When a task is done**.
+5. **Check sync.** In **… → Sync & backup**, check the project name above your Reminders list. If it matches, use **Sync now**. For a new connection, follow [the trial steps below](#use-an-existing-test-project).
 
 ## Try the new controls
 
@@ -67,6 +77,7 @@ Relaunch and check **Restore Purchases** if access is missing. If products do no
 
 - **No app or no build** — Check the invitation on the intended Apple Account. The internal group needs an active build. A GitHub simulator download cannot be installed on your iPhone.
 - **No folder or list** — Check that iCloud Drive is on and the folder is writable. In iOS Settings, check Reminders access for Task Zen. Open **Sync & backup** to see the last exchange or any error.
+- **Wrong project above the list** — [Disconnect just that Reminders list](README.md#sync-with-apple-reminders), then select the intended project and list. Check the preview before connecting. Earlier copies remain in the previous project.
 - **Send feedback** — In TestFlight, select Task Zen and use **Send Beta Feedback**. Include the device, iOS version, build, steps and what happened. Keep private tasks and account details out of screenshots.
 - **Update** — Tap **Update** in TestFlight. Apple makes each build available for [up to 90 days](https://testflight.apple.com/). Back up important projects before switching builds.
 - **Finish the sync test** — In **Sync & backup**, choose **Disconnect list**, then **Disconnect folder**. Existing tasks, files and reminders stay in place. Remove the test copies separately if you want. Deleting the app also removes its local-only data and snapshots.
