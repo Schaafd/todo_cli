@@ -45,15 +45,9 @@ struct BoardView: View {
         VStack(spacing: 0) {
             header
             if !desk.query.isEmpty { FilterStrip().padding(.horizontal) }
-            HStack(spacing: 6) {
-                ForEach(StateOfTask.columns, id: \.self) { status in
-                    StatusTarget(status: status, count: agenda.columns[status, default: []].count,
-                                 active: status == visible, inline: wide && size.width >= 740 && type <= .xLarge,
-                                 captioned: !compact && size.width >= 345 && type <= .xxLarge) {
-                        go(to: status)
-                    }
-                }
-            }.padding(.horizontal, 15).padding(.bottom, compact ? 5 : 12)
+            StatusStrip(columns: agenda.columns, visible: visible, compact: compact,
+                        inline: wide && size.width >= 740 && type <= .xLarge,
+                        captioned: !compact && size.width >= 345 && type <= .xxLarge, go: go)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(StateOfTask.columns, id: \.self) { status in
@@ -132,10 +126,77 @@ struct BoardView: View {
     }
 }
 
-/// These stay in reach even when the destination column is offscreen.
-private struct StatusTarget: View {
+/// A single landing area covers the entire row, including the spaces
+/// between the buttons. Measure the actual positions for Dynamic Type and RTL.
+private struct StatusStrip: View {
     @EnvironmentObject private var desk: Desk
-    @State private var hovered = false
+    @Namespace private var space
+    @State private var centers: [StateOfTask: CGFloat] = [:]
+    @State private var hovered: StateOfTask?
+    let columns: [StateOfTask: [Item]]
+    let visible: StateOfTask?
+    let compact: Bool
+    let inline: Bool
+    let captioned: Bool
+    let go: (StateOfTask) -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(StateOfTask.columns, id: \.self) { status in
+                StatusTarget(hovered: hovered == status, status: status, count: columns[status, default: []].count,
+                             active: status == visible, inline: inline, captioned: captioned) { go(status) }
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(space)).midX } action: {
+                        centers[status] = $0
+                    }
+            }
+        }
+        .padding(.horizontal, 15).padding(.bottom, compact ? 5 : 12)
+        .coordinateSpace(name: space)
+        .contentShape(Rectangle())
+        .onDrop(of: [TaskDrag.contentType], delegate: StatusDrop(desk: desk, centers: centers, hovered: $hovered))
+    }
+}
+
+struct StatusDrop: DropDelegate {
+    let desk: Desk
+    let centers: [StateOfTask: CGFloat]
+    @Binding var hovered: StateOfTask?
+
+    func target(at x: CGFloat) -> StateOfTask? {
+        guard x.isFinite else { return nil }
+        // Break an exact tie consistently in visual order.
+        return centers.min { (abs($0.value - x), $0.value) < (abs($1.value - x), $1.value) }?.key
+    }
+
+    func dropEntered(info: DropInfo) { hovered = target(at: info.location.x) }
+    func dropExited(info: DropInfo) { hovered = nil }
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        let next = target(at: info.location.x)
+        if hovered != next { hovered = next }
+        return DropProposal(operation: next == nil ? .cancel : .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        hovered = nil
+        let providers = info.itemProviders(for: [TaskDrag.contentType])
+        guard providers.count == 1, let provider = providers.first, let status = target(at: info.location.x) else {
+            return false
+        }
+        _ = provider.loadTransferable(type: TaskDrag.self) { [weak desk] result in
+            Task { @MainActor in
+                guard let desk else { return }
+                switch result {
+                case .success(let token): _ = desk.accept([token], status: status)
+                case .failure: desk.library.inform("Couldn't move this card. Drag it again.")
+                }
+            }
+        }
+        return true
+    }
+}
+
+private struct StatusTarget: View {
+    let hovered: Bool
     let status: StateOfTask
     let count: Int
     let active: Bool
@@ -170,9 +231,6 @@ private struct StatusTarget: View {
         .accessibilityHint("Show column or drop a task here").accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityIdentifier("column-" + status.rawValue)
         .accessibilityShowsLargeContentViewer { Label(status.boardName, systemImage: status.symbol) }
-        .dropDestination(for: TaskDrag.self) { tokens, _ in
-            desk.accept(tokens, status: status)
-        } isTargeted: { hovered = $0 }
     }
 }
 
@@ -285,7 +343,7 @@ private struct BoardCard: View {
             }.buttonStyle(.plain).accessibilityIdentifier("task-\(item.id)")
                 // The text owns the drag. The checkmark and overflow menu
                 // are separate controls with their own long-press behavior.
-                .draggable(desk.token(item)) { DragPreview(item: item) }
+                .onDrag { desk.token(item).provider() } preview: { DragPreview(item: item) }
                 .accessibilityHint("Edit task. Drag to a status or choose a move action.")
                 .accessibilityActions { moves }
             Menu {

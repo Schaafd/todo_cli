@@ -59,6 +59,7 @@ final class FlowTests: XCTestCase {
         if XCTWaiter.wait(for: [moved], timeout: 8) != .completed {
             let shot = XCTAttachment(screenshot: app.screenshot())
             shot.name = "Board after dragging to Blocked"
+            shot.lifetime = .keepAlways
             add(shot)
             let after = blocked.value as? String ?? "unknown"
             XCTFail("Blocked changed from \(before) to \(after), expected 2 tasks. \(app.debugDescription)")
@@ -92,6 +93,7 @@ final class FlowTests: XCTestCase {
         } while ContinuousClock.now < end
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "List after dragging row three onto row one"
+        shot.lifetime = .keepAlways
         add(shot)
         XCTFail("Manual order did not change. \(app.debugDescription)")
     }

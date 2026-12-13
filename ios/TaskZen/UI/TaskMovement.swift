@@ -9,9 +9,16 @@ struct TaskDrag: Codable, Transferable {
     let task: Int
     let board: Bool
 
+    static let contentType = UTType(exportedAs: "com.schaafd.taskzen.card", conformingTo: .data)
+
     static var transferRepresentation: some TransferRepresentation {
-        CodableRepresentation(contentType: UTType(exportedAs: "com.schaafd.taskzen.card", conformingTo: .data))
-            .visibility(.ownProcess)
+        CodableRepresentation(contentType: contentType).visibility(.ownProcess)
+    }
+
+    func provider() -> NSItemProvider {
+        let provider = NSItemProvider()
+        provider.register(self)
+        return provider
     }
 }
 

@@ -181,8 +181,9 @@ case "$1" in
             -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$RUNNER_TEMP/zen-build" \
             -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 360 \
             -maximum-test-execution-time-allowance 420 -resultBundlePath "$results" test-without-building; then
-            xcrun xcresulttool export attachments --path "$results" --output-path "$RUNNER_TEMP/failures" \
-                --only-failures || true
+            # --only-failures omits the screenshots we attach immediately
+            # before XCTFail. The isolated simulator contains sample data only.
+            xcrun xcresulttool export attachments --path "$results" --output-path "$RUNNER_TEMP/failures" || true
             exit 1
         fi
         ;;

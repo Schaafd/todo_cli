@@ -304,8 +304,7 @@ final class AppleTests: XCTestCase {
 
     func testCardTransferIsLocalAndRoundTrips() async throws {
         let token = TaskDrag(session: UUID(), revision: 42, task: 3, board: true)
-        let provider = NSItemProvider()
-        provider.register(token)
+        let provider = token.provider()
         // Only the visibility query requires 18.2. Exercise the actual
         // in-process provider round trip on every supported OS.
         if #available(iOS 18.2, *) {
@@ -321,6 +320,38 @@ final class AppleTests: XCTestCase {
         XCTAssertEqual(received.task, token.task)
         XCTAssertEqual(received.revision, token.revision)
         XCTAssertEqual(received.board, token.board)
+    }
+
+    @MainActor
+    func testStatusStripHandlesGapsWideLabelsAndReversedColumns() throws {
+        var vault = Vault()
+        var card = Item("Cover proofs", id: 1)
+        card.pinned = true
+        try vault.book.save(card)
+        var blocked = Item("Wildflowers", id: 2)
+        blocked.status = .blocked
+        try vault.book.save(blocked)
+        vault.preferences.board = true
+        vault.preferences.lastLens = .open
+        let library = Library(preview: vault)
+        let desk = Desk(library)
+        let centers: [StateOfTask: CGFloat] = [.pending: 48, .inProgress: 132, .blocked: 201,
+                                              .completed: 276, .cancelled: 352]
+        let strip = StatusDrop(desk: desk, centers: centers, hovered: .constant(nil))
+        XCTAssertEqual(strip.target(at: 0), .pending)
+        XCTAssertEqual(strip.target(at: 90), .pending)
+        XCTAssertEqual(strip.target(at: 91), .inProgress)
+        XCTAssertEqual(strip.target(at: 402), .cancelled)
+        XCTAssertNil(strip.target(at: .nan))
+        let reversed = StatusDrop(desk: desk, centers: centers.mapValues { 402 - $0 }, hovered: .constant(nil))
+        XCTAssertEqual(reversed.target(at: 0), .cancelled)
+        XCTAssertEqual(reversed.target(at: 352), .pending)
+        let source = try library.book.item(1)
+        XCTAssertTrue(desk.accept([desk.token(source)], status: strip.target(at: 201)))
+        XCTAssertEqual(desk.agenda.columns[.blocked]?.count, 2)
+        XCTAssertTrue(try library.book.item(1).pinned)
+        library.undo()
+        XCTAssertEqual(desk.agenda.columns[.blocked]?.count, 1)
     }
 
     @MainActor
