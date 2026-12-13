@@ -152,8 +152,8 @@ struct CalmRow: View {
             .contextMenu { ItemMenu(item: item) }
             if library.settings.order == .manual && !desk.picking { ReorderHandle(item: item) }
         }
-        .modifier(RowDestination(item: item))
         .padding(.vertical, compact ? 0 : 7)
+        .modifier(MoveDestination(item: item))
         .padding(.trailing, 10)
         .overlay(alignment: .bottom) { Divider().overlay(.white.opacity(0.14)).padding(.leading, 48) }
         .background {
@@ -318,6 +318,7 @@ struct CalmList: View {
                 }
             }
             .refreshable { await library.sync() }
+            .modifier(MoveSurface(board: false))
             .onChange(of: desk.jump) { _, id in
                 if let id {
                     withAnimation(desk.reduceMotion ? nil : .easeInOut(duration: 0.22)) { proxy.scrollTo(id, anchor: .center) }

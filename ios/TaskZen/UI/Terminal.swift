@@ -181,6 +181,7 @@ struct Terminal: View {
                     }.padding(.horizontal, 9)
                 }
                 .refreshable { await library.sync() }
+                .modifier(MoveSurface(board: false))
                 .onChange(of: desk.jump) { _, target in
                     if let target { proxy.scrollTo(target, anchor: .center); desk.jump = nil }
                 }
@@ -328,7 +329,7 @@ private struct TerminalRow: View {
             .accessibilityHint(wide && !selected ? "Select this row" : "Edit task")
             .accessibilityIdentifier("task-\(item.id)")
         }
-        .modifier(RowDestination(item: item))
+        .modifier(MoveDestination(item: item))
         .background(selected ? Color.jade.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
     }
 }

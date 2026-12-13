@@ -4,8 +4,6 @@ import Metal
 import EventKit
 import UIKit
 import SwiftUI
-import CoreTransferable
-import UniformTypeIdentifiers
 #if targetEnvironment(simulator)
 import StoreKitTest
 import StoreKit
@@ -322,25 +320,58 @@ final class AppleTests: XCTestCase {
         }
     }
 
-    func testCardTransferIsLocalAndRoundTrips() async throws {
-        let token = TaskDrag(session: UUID(), revision: 42, task: 3, board: true)
-        let provider = NSItemProvider()
-        provider.register(token)
-        // Only the visibility query requires 18.2. Exercise the actual
-        // in-process provider round trip on every supported OS.
-        if #available(iOS 18.2, *) {
-            XCTAssertTrue(TaskDrag.exportedContentTypes(visibility: .all).isEmpty)
-        }
-        XCTAssertEqual(provider.registeredTypeIdentifiers, ["com.schaafd.taskzen.card"])
-        let received: TaskDrag = try await withCheckedThrowingContinuation { continuation in
-            _ = provider.loadTransferable(type: TaskDrag.self) { result in
-                continuation.resume(with: result)
-            }
-        }
-        XCTAssertEqual(received.session, token.session)
-        XCTAssertEqual(received.task, token.task)
-        XCTAssertEqual(received.revision, token.revision)
-        XCTAssertEqual(received.board, token.board)
+    @MainActor
+    func testManualDragIsLocalAndRequiresAnUnchangedList() throws {
+        XCTAssertNil(Bundle.main.object(forInfoDictionaryKey: "UTExportedTypeDeclarations"))
+        var vault = Vault()
+        vault.preferences.haptics = false
+        try vault.book.save(Item("First", id: 1))
+        var other = Item("Second", id: 2)
+        other.status = .blocked
+        try vault.book.save(other)
+        let library = Library(preview: vault)
+        library.plus.useSample(unlocked: false)
+        let desk = Desk(library)
+        let drag = TaskLift()
+        let item = try library.book.item(2)
+        let start = CGPoint(x: 300, y: 100)
+        let before = CGPoint(x: 90, y: 8)
+        drag.layout.frames[.viewport(nil)] = CGRect(x: 0, y: 0, width: 330, height: 190)
+        drag.layout.frames[.row(nil, 1)] = CGRect(x: 10, y: 0, width: 310, height: 62)
+        drag.layout.frames[.row(nil, 2)] = CGRect(x: 10, y: 62, width: 310, height: 72)
+
+        drag.begin(item, at: start, desk: desk)
+        XCTAssertNil(drag.source)
+        library.preference(\.order, .manual)
+        drag.begin(item, at: start, desk: desk)
+        XCTAssertEqual(drag.source?.id, item.id)
+        drag.move(item.id, to: start)
+        XCTAssertNil(drag.landing)
+        drag.move(item.id, to: before)
+        XCTAssertEqual(drag.landing, .init(status: nil, beside: 1))
+        drag.finish(item.id, at: CGPoint(x: 90, y: -12), desk: desk)
+        XCTAssertNil(drag.source)
+        XCTAssertNil(drag.landing)
+        XCTAssertEqual(library.book, vault.book)
+
+        drag.begin(item, at: start, desk: desk)
+        drag.finish(item.id, at: before, desk: Desk(library))
+        XCTAssertEqual(library.book, vault.book)
+        drag.begin(item, at: start, desk: desk)
+        drag.finish(item.id, at: before, desk: desk)
+        XCTAssertEqual(desk.agenda.rows.map(\.id), [2, 1])
+        XCTAssertEqual(library.book.items[2]?.status, .blocked)
+        XCTAssertNil(drag.source)
+        XCTAssertNil(drag.landing)
+        library.undo()
+        XCTAssertEqual(desk.agenda.rows.map(\.id), [1, 2])
+
+        let current = try library.book.item(2)
+        drag.begin(current, at: start, desk: desk)
+        desk.pin(current)
+        drag.finish(current.id, at: before, desk: desk)
+        XCTAssertEqual(desk.agenda.rows.map(\.id), [1, 2])
+        XCTAssertTrue(try library.book.item(2).pinned)
     }
 
     @MainActor
@@ -358,7 +389,7 @@ final class AppleTests: XCTestCase {
         let desk = Desk(library)
         let centers: [StateOfTask: CGFloat] = [.pending: 48, .inProgress: 132, .blocked: 201,
                                               .completed: 276, .cancelled: 352]
-        var strip = BoardLayout()
+        var strip = TaskDragLayout()
         strip.frames[.strip] = CGRect(x: 0, y: 0, width: 402, height: 64)
         func target(_ x: CGFloat) -> StateOfTask? {
             strip.target(at: CGPoint(x: x, y: 20))?.status
@@ -377,7 +408,7 @@ final class AppleTests: XCTestCase {
         XCTAssertEqual(target(0), .cancelled)
         XCTAssertEqual(target(352), .pending)
         let source = try library.book.item(1)
-        XCTAssertTrue(desk.accept([desk.token(source)], status: target(201)))
+        XCTAssertTrue(desk.accept(desk.token(source), status: target(201)))
         XCTAssertEqual(desk.agenda.columns[.blocked]?.count, 2)
         XCTAssertTrue(try library.book.item(1).pinned)
         library.undo()
@@ -401,19 +432,19 @@ final class AppleTests: XCTestCase {
         XCTAssertTrue(desk.board)
         let card = try library.book.item(1)
         let token = desk.token(card)
-        XCTAssertFalse(Desk(library).accept([token], status: .completed))
-        XCTAssertFalse(desk.accept([token, token], status: .completed))
-        XCTAssertTrue(desk.accept([token], status: .inProgress))
+        XCTAssertFalse(Desk(library).accept(token, status: .completed))
+        XCTAssertFalse(desk.accept(token, status: nil))
+        XCTAssertTrue(desk.accept(token, status: .inProgress))
         XCTAssertEqual(library.book.items[1]?.status, .inProgress)
-        XCTAssertFalse(desk.accept([token], status: .completed))
-        XCTAssertTrue(desk.accept([desk.token(try library.book.item(1))], status: .completed))
+        XCTAssertFalse(desk.accept(token, status: .completed))
+        XCTAssertTrue(desk.accept(desk.token(try library.book.item(1)), status: .completed))
         XCTAssertEqual(desk.agenda.columns[.completed]?.map(\.id), [1])
         library.undo()
         XCTAssertEqual(library.book.items[1]?.status, .inProgress)
         let stale = desk.token(try library.book.item(1))
         library.plus.useSample(unlocked: false)
         XCTAssertFalse(desk.board)
-        XCTAssertFalse(desk.accept([stale], status: .blocked))
+        XCTAssertFalse(desk.accept(stale, status: .blocked))
         XCTAssertEqual(library.book.items[1]?.status, .inProgress)
         library.preference(\.order, .manual)
         desk.reorder(try library.book.item(1), down: true)

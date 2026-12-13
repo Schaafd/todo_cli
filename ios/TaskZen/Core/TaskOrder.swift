@@ -94,18 +94,19 @@ extension Book {
     }
 }
 
-/// Frames share the board's coordinate system. A card may be laid out
-/// outside the clipped part of its column, so test its viewport first.
-struct BoardLayout {
+/// Frames share coordinates inside one list or board. Only rows inside
+/// the clipped part of a column or list can receive a drop.
+struct TaskDragLayout {
     enum Zone: Hashable {
         case strip
         case shortcut(StateOfTask)
         case heading(StateOfTask)
-        case viewport(StateOfTask)
-        case card(StateOfTask, Int)
+        // A nil status identifies a manual list, which mixes statuses.
+        case viewport(StateOfTask?)
+        case row(StateOfTask?, Int)
     }
     struct Landing: Equatable {
-        let status: StateOfTask
+        let status: StateOfTask?
         var beside: Int?
         var after = false
     }
@@ -114,6 +115,9 @@ struct BoardLayout {
 
     func target(at point: CGPoint) -> Landing? {
         guard point.x.isFinite, point.y.isFinite else { return nil }
+        if let list = frames[.viewport(nil)] {
+            return list.contains(point) ? row(at: point, in: nil) : nil
+        }
         if frames[.strip]?.contains(point) == true {
             // The spaces between buttons belong to the closest visible
             // status. Measure real centers for wider labels and RTL.
@@ -127,12 +131,18 @@ struct BoardLayout {
         for status in StateOfTask.columns {
             if frames[.heading(status)]?.contains(point) == true { return Landing(status: status) }
             guard frames[.viewport(status)]?.contains(point) == true else { continue }
-            for (key, frame) in frames {
-                guard case let .card(column, id) = key, column == status,
-                      frame.insetBy(dx: -5, dy: -5).contains(point) else { continue }
-                return Landing(status: column, beside: id, after: point.y >= frame.midY)
-            }
-            return Landing(status: status)
+            return row(at: point, in: status) ?? Landing(status: status)
+        }
+        return nil
+    }
+
+    private func row(at point: CGPoint, in status: StateOfTask?) -> Landing? {
+        // Fill gaps between cards. List rows include their own padding
+        // and may touch, so never turn a boundary into two destinations.
+        for (key, frame) in frames {
+            guard case let .row(column, id) = key, column == status else { continue }
+            let hit = status == nil ? frame : frame.insetBy(dx: -5, dy: -5)
+            if hit.contains(point) { return Landing(status: column, beside: id, after: point.y >= frame.midY) }
         }
         return nil
     }

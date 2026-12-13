@@ -109,10 +109,21 @@ final class FlowTests: XCTestCase {
 
     @MainActor
     func testManualListDragChangesOrder() async throws {
+        try await checkManualListDrag(terminal: false)
+    }
+
+    @MainActor
+    func testTerminalGripChangesOrder() async throws {
+        try await checkManualListDrag(terminal: true)
+    }
+
+    @MainActor
+    private func checkManualListDrag(terminal: Bool) async throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         defer { app.terminate() }
-        app.launchArguments = ["--zen-sample", "--zen-manual", "--zen-free"]
+        app.launchArguments = ["--zen-sample", "--zen-manual", "--zen-free", "-AppleLanguages", "(en)"]
+        if terminal { app.launchArguments.insert("--zen-terminal", at: 1) }
         app.launch()
         let grip = app.buttons["reorder-3"].firstMatch
         let first = app.buttons["task-1"].firstMatch
@@ -125,7 +136,14 @@ final class FlowTests: XCTestCase {
         // Either half of the first row puts the third row above the second.
         let end = ContinuousClock.now.advanced(by: .seconds(8))
         repeat {
-            if third.exists && second.exists && third.frame.midY < second.frame.midY { return }
+            if third.exists && second.exists && third.frame.midY < second.frame.midY {
+                grip.tap()
+                let down = app.buttons["Move down"].firstMatch
+                XCTAssertTrue(down.waitForExistence(timeout: 8))
+                down.tap()
+                XCTAssertGreaterThan(third.frame.midY, first.frame.midY)
+                return
+            }
             try await Task.sleep(for: .milliseconds(200))
         } while ContinuousClock.now < end
         let shot = XCTAttachment(screenshot: app.screenshot())

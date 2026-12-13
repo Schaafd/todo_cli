@@ -112,8 +112,8 @@ enum ZenCheck {
     }
 
     static func boardChecks() throws {
-        var layout = BoardLayout()
-        func land(_ x: CGFloat, _ y: CGFloat) -> BoardLayout.Landing? {
+        var layout = TaskDragLayout()
+        func land(_ x: CGFloat, _ y: CGFloat) -> TaskDragLayout.Landing? {
             layout.target(at: CGPoint(x: x, y: y))
         }
         layout.frames[.strip] = CGRect(x: 0, y: 60, width: 390, height: 55)
@@ -126,9 +126,9 @@ enum ZenCheck {
         layout.frames[.heading(.pending)] = CGRect(x: 12, y: 115, width: 170, height: 44)
         layout.frames[.viewport(.pending)] = CGRect(x: 12, y: 159, width: 170, height: 315)
         layout.frames[.viewport(.blocked)] = CGRect(x: 194, y: 159, width: 170, height: 315)
-        layout.frames[.card(.pending, 1)] = CGRect(x: 22, y: 134, width: 150, height: 90)
-        layout.frames[.card(.pending, 3)] = CGRect(x: 22, y: 234, width: 150, height: 90)
-        layout.frames[.card(.blocked, 4)] = CGRect(x: 204, y: 434, width: 150, height: 90)
+        layout.frames[.row(.pending, 1)] = CGRect(x: 22, y: 134, width: 150, height: 90)
+        layout.frames[.row(.pending, 3)] = CGRect(x: 22, y: 234, width: 150, height: 90)
+        layout.frames[.row(.blocked, 4)] = CGRect(x: 204, y: 434, width: 150, height: 90)
         check(land(90, 140) == .init(status: .pending))
         check(land(90, 159) == .init(status: .pending, beside: 1))
         check(land(90, 227) == .init(status: .pending, beside: 1, after: true))
@@ -138,6 +138,21 @@ enum ZenCheck {
         check(land(188, 200) == nil && land(310, 140) == nil)
         check(land(255, 450) == .init(status: .blocked, beside: 4))
         check(land(255, 490) == nil && land(255, 200) == .init(status: .blocked))
+
+        layout.frames = [
+            .viewport(nil): CGRect(x: 0, y: 0, width: 375, height: 300),
+            .row(nil, 1): CGRect(x: 12, y: -18, width: 351, height: 64),
+            .row(nil, 2): CGRect(x: 12, y: 46, width: 351, height: 154),
+            .row(nil, 3): CGRect(x: 12, y: 200, width: 351, height: 122)
+        ]
+        check(land(13, 45.99) == .init(status: nil, beside: 1, after: true))
+        check(land(13, 46) == .init(status: nil, beside: 2))
+        check(land(346, 122) == .init(status: nil, beside: 2))
+        check(land(346, 123) == .init(status: nil, beside: 2, after: true))
+        check(land(110, 200) == .init(status: nil, beside: 3))
+        check(land(300, -8) == nil && land(150, 301) == nil && land(370, 17) == nil)
+        layout.frames[.row(nil, 1)] = nil
+        check(land(44, 7) == nil)
 
         var vault = Vault()
         for i in 1...7 {
