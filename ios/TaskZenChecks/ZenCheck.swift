@@ -295,6 +295,9 @@ extension ZenCheck {
         check(dispute.issues.first?.fields == ["Task ID reused"] && dispute.updates.isEmpty)
         let both = try DrivePlan.make(base: base, local: local, remote: remote, decisions: [1: .both])
         check(both.merged.items[1]?.pinned == false && both.merged.items[2]?.pinned == true)
+        var exhausted = local
+        exhausted.highWater = Int.max - 1
+        mustFail { _ = try DrivePlan.make(base: base, local: exhausted, remote: remote, decisions: [1: .both]) }
         let replacement = try DrivePlan.make(base: base, local: base, remote: remote)
         check(replacement.issues.count == 1)
         var equivalent = base
@@ -326,6 +329,24 @@ extension ZenCheck {
         check(stable.route.links.count == 2)
         let recovered = try ReminderPlan.make(book: book, route: route, rows: [saved])
         check(recovered.operations.isEmpty && recovered.linked == 1 && recovered.received == 0)
+        var ownRepeat = book
+        ownRepeat.items[1]?.recurrence = "daily"
+        ownRepeat.items[1]?.setCustom("zenManagedRepeat", .flag(true))
+        var nativeRepeat = saved
+        nativeRepeat.recurring = true
+        mustFail { _ = try ReminderPlan.make(book: ownRepeat, route: route, rows: [nativeRepeat]) }
+        mustFail { _ = try ReminderPlan.make(book: ownRepeat, route: linked, rows: [nativeRepeat, remote]) }
+        let nativeOnly = try ReminderPlan.make(book: book, route: route, rows: [nativeRepeat])
+        check(nativeOnly.linked == 1 && nativeOnly.operations.isEmpty)
+        let managedOnly = try ReminderPlan.make(book: ownRepeat, route: route, rows: [saved])
+        var finished = saved.fields
+        finished.done = true
+        let completion = RemoteRow(identifier: "B", fingerprint: "B2", fields: finished, completedAt: now)
+        let advanced = try ReminderPlan.make(book: managedOnly.merged, route: managedOnly.route, rows: [completion], now: now)
+        check(advanced.merged.items[3]?.due == Day.shift(2, from: now))
+        check(advanced.merged.items[3]?.custom("zenReminder") == nil && advanced.merged.items[3]?.done == false)
+        let repeated = try ReminderPlan.make(book: advanced.merged, route: advanced.route, rows: [completion], now: now)
+        check(repeated.operations.map(\.id) == [3] && repeated.merged.items.count == 3)
         var edited = savedBook
         edited.items[1]?.priority = .high
         var change = saved.fields

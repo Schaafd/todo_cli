@@ -102,7 +102,10 @@ struct ReminderPlan: Sendable {
             guard !row.identifier.isEmpty, byID.updateValue(row, forKey: row.identifier) == nil else {
                 throw ZenError("This list returned duplicate reminder identifiers. Try again when it finishes syncing.")
             }
-            _ = try row.fields.title.checkedTitle()
+            do { _ = try row.fields.title.checkedTitle() }
+            catch {
+                throw ZenError("A reminder in \(route.name) has an empty, multiline or very long title. Give it a single line of 1–500 characters and sync again.")
+            }
             if let external = row.fingerprint { byFingerprint[external, default: []].append(row) }
         }
         var consumed = Set<String>()
@@ -176,9 +179,7 @@ struct ReminderPlan: Sendable {
             if let fields {
                 let template = item ?? Item("", id: id, project: route.project, now: now)
                 let applied = fields.applied(to: template, completedAt: row?.completedAt, now: now)
-                if row?.recurring == true && applied.custom("zenManagedRepeat") == .flag(true) {
-                    throw ZenError("Task #\(id) repeats in both apps. Turn off one rule before syncing.")
-                }
+                if let row { try checkRepeat(applied, row: row) }
                 if applied != item {
                     try plan.merged.save(applied, now: now)
                     plan.received += 1
@@ -206,6 +207,7 @@ struct ReminderPlan: Sendable {
             let fields = ReminderFields(item)
             let matching = candidates[fields] ?? []
             if matching.count == 1, newTasks[fields]?.count == 1, let row = matching.first {
+                try checkRepeat(item, row: row)
                 consumed.insert(row.identifier)
                 try plan.bind(item.id, to: row)
                 plan.linked += 1
@@ -225,6 +227,14 @@ struct ReminderPlan: Sendable {
         }
         _ = try plan.merged.validated()
         return plan
+    }
+
+    // Check both an existing pair and an identical match during first
+    // connection, before either system can schedule a second copy.
+    private static func checkRepeat(_ item: Item, row: RemoteRow) throws {
+        if row.recurring && item.custom("zenManagedRepeat") == .flag(true) {
+            throw ZenError("Task #\(item.id) repeats in both apps. Turn off one rule before syncing.")
+        }
     }
 
     private mutating func write(_ item: Item, row: RemoteRow?) {

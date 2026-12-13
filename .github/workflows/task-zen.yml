@@ -44,13 +44,20 @@ jobs:
           xcrun simctl list devices available | grep -E 'iOS|iPhone'
           xcrun simctl help | grep -Ei 'pose|fold|rotate|state' || true
       - name: Verify CLI compatibility and sync
-        run: uv run --locked sh ios/TaskZenTools/check-core.sh
+        run: |
+          if [[ "$PHONE" == "iPhone Duo" ]]; then
+            uv run --locked sh ios/TaskZenTools/check-core.sh --stress
+          else
+            uv run --locked sh ios/TaskZenTools/check-core.sh
+          fi
       - name: Build for testing
         id: build
         run: |
+          flags='$(inherited)'
+          if [[ "$PHONE" == "iPhone Duo" ]]; then flags+=' -D TASKZEN_DUO_CI'; fi
           xcodebuild -project ios/TaskZen.xcodeproj -scheme TaskZen -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/zen-build" \
-            -quiet build-for-testing
+            -quiet OTHER_SWIFT_FLAGS="$flags" build-for-testing
       - name: Boot simulator
         timeout-minutes: 8
         run: bash ios/TaskZenTools/simulator-tests.sh boot
@@ -59,7 +66,7 @@ jobs:
         timeout-minutes: 8
         run: bash ios/TaskZenTools/simulator-tests.sh install
       - name: Capture the running app
-        timeout-minutes: 7
+        timeout-minutes: 9
         run: bash ios/TaskZenTools/simulator-tests.sh preview
       - name: Collect simulator screenshots
         if: ${{ !cancelled() }}

@@ -273,7 +273,9 @@ final class Desk: ObservableObject {
         }
         // Some hardware keyboards send the unshifted character and a
         // modifier, others the composed punctuation.
-        if input == UIKeyCommand.f1 || (press.modifiers.contains(.shift) && input == "/") {
+        // Catalyst represents F1 as the Unicode function key, UIKit as a named key.
+        if press.key.character == "\u{F704}" || input == UIKeyCommand.f1 ||
+           (press.modifiers.contains(.shift) && input == "/") {
             show(.help)
             return .handled
         }

@@ -146,6 +146,7 @@ struct DrivePlan: Sendable {
                     chosen = there
                     if var copy = here {
                         copy.id = result.merged.next
+                        guard copy.id < Int.max else { throw ZenError("No task IDs remain. Renumber the workspace before keeping both.") }
                         result.merged.highWater = copy.id
                         result.merged.items[copy.id] = copy
                         result.sent += 1

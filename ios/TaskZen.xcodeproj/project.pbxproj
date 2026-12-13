@@ -660,7 +660,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphonesimulator27.*]" = "$(inherited) TASKZEN_DUO_SIMULATOR";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphonesimulator27.3*]" = "$(inherited) TASKZEN_DUO_SDK";
 				TEST_TARGET_NAME = TaskZen;
 				VALIDATE_PRODUCT = YES;
 			};
@@ -749,7 +749,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphonesimulator27.*]" = "$(inherited) TASKZEN_DUO_SIMULATOR";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphonesimulator27.3*]" = "$(inherited) TASKZEN_DUO_SDK";
 				TEST_TARGET_NAME = TaskZen;
 			};
 			name = Debug;

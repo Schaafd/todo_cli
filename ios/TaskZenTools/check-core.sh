@@ -1,6 +1,10 @@
 #!/bin/sh
 # Run from a checkout with the CLI's locked Python dependencies available.
 set -eu
+if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != "--stress" ]; }; then
+    echo "Usage: check-core.sh [--stress]" >&2
+    exit 2
+fi
 cd "$(dirname "$0")/.."
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT HUP INT TERM
@@ -12,3 +16,9 @@ python3 TaskZenChecks/roundtrip.py seed "$work/cases"
 "$work/checks" "$work/cases"
 python3 TaskZenChecks/roundtrip.py check "$work/cases"
 python3 TaskZenChecks/profile.py "$work/checks"
+if [ "${1:-}" = "--stress" ]; then
+    mkdir "$work/stress"
+    cp TaskZen/Core/*.swift TaskZenChecks/SyncStress.swift "$work/stress/"
+    xcrun swiftc -swift-version 5 -O -whole-module-optimization -warnings-as-errors "$work/stress/"*.swift -o "$work/soak"
+    "$work/soak"
+fi

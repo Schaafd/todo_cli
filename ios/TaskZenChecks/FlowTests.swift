@@ -67,24 +67,42 @@ final class FlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["task-7"].exists)
     }
 
-    #if targetEnvironment(simulator) && TASKZEN_DUO_SIMULATOR
-    /// Changing the simulated hinge switches active displays. Check visible
-    /// controls as well as the angle, and restore the pose for other tests.
-    @available(iOS 27.1, *)
+    #if targetEnvironment(simulator) && (TASKZEN_DUO_CI || TASKZEN_DUO_SDK)
+    #if TASKZEN_DUO_CI
+    /// Xcode 27.1 has the Duo runtime but no XCUIHinge. Signal the host
+    /// through this disposable test runner's Documents directory, never the app.
+    private func moveDuo(_ degrees: Int) async throws {
+        let files = FileManager.default
+        let docs = try files.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        let marker = docs.appendingPathComponent("zen-pose-\(degrees)")
+        try Data().write(to: marker, options: .atomic)
+        for _ in 0..<180 {
+            if files.fileExists(atPath: marker.appendingPathExtension("done").path) { return }
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        XCTFail("No response from the Duo simulator for \(degrees)°")
+    }
+    #endif
+
     @MainActor
     func testDuoCarriesSelectionAndDraftAcrossDisplays() async throws {
-        guard let hinge = XCUIDevice.shared.hinge else { throw XCTSkip("Requires an iPhone Duo simulator") }
         continueAfterFailure = false
+        #if !TASKZEN_DUO_CI
+        guard #available(iOS 27.3, *), let hinge = XCUIDevice.shared.hinge else {
+            throw XCTSkip("Requires an iPhone Duo simulator")
+        }
         let angle = hinge.angle
         defer { hinge.angle = angle }
         hinge.angle = 0
+        func moveDuo(_ degrees: Int) async throws { hinge.angle = .pi * CGFloat(degrees) / 180 }
+        #endif
         let app = XCUIApplication()
         app.launchArguments = ["--zen-sample", "-AppleLanguages", "(en)"]
         app.launch()
         XCTAssertTrue(app.buttons["mode"].waitForExistence(timeout: 12))
         let closed = app.frame.width
         XCTAssertFalse(app.buttons["wide-details-1"].exists)
-        hinge.angle = .pi
+        try await moveDuo(180)
         let open = app.buttons["wide-details-1"].waitForExistence(timeout: 15)
         let calm = XCTAttachment(screenshot: app.screenshot())
         calm.name = "Duo-Open-Calm"
@@ -102,10 +120,10 @@ final class FlowTests: XCTestCase {
         add(terminal)
         tap(app, "wide-edit-2")
         enter(app, " by the lake", inField: "edit-title")
-        hinge.angle = .pi / 2
+        try await moveDuo(90)
         try await Task.sleep(for: .seconds(1))
         XCTAssertTrue(app.textFields["edit-title"].waitForExistence(timeout: 8))
-        hinge.angle = 0
+        try await moveDuo(0)
         for _ in 0..<60 {
             if app.frame.width <= closed + 1 { break }
             try await Task.sleep(for: .milliseconds(250))
