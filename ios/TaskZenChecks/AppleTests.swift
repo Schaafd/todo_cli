@@ -364,6 +364,9 @@ final class AppleTests: XCTestCase {
     func testNavigationUsesPortalPreferencesAndRespectsReducedMotion() {
         let library = Library(preview: Vault())
         let desk = Desk(library)
+        XCTAssertEqual(desk.pace, .natural)
+        library.preference(\.portalPace, .brisk)
+        XCTAssertEqual(desk.pace, .brisk)
         library.preference(\.portalStyle, .vortex)
         desk.choose(.today)
         XCTAssertEqual(desk.previousScene, .tarn)
@@ -381,6 +384,31 @@ final class AppleTests: XCTestCase {
         desk.choose(.open)
         XCTAssertEqual(desk.motion, .prism)
         XCTAssertNotNil(desk.previousScene)
+    }
+
+    @MainActor
+    func testTidalDropLeavesSpaceToFallAndCompletionInterruptsThePortal() throws {
+        var vault = Vault()
+        vault.preferences.portalStyle = .ripple
+        vault.preferences.chime = false
+        vault.preferences.haptics = false
+        let desk = Desk(Library(preview: vault))
+        desk.choose(.today, origin: UnitPoint(x: 0.8, y: 0.06))
+        let first = desk.passage
+        XCTAssertEqual(desk.lens, .today)
+        XCTAssertEqual(desk.sceneOrigin, UnitPoint(x: 0.8, y: 0.32))
+        XCTAssertEqual(desk.reveal, 0)
+        desk.complete(at: CGPoint(x: 18, y: 320))
+        XCTAssertNotNil(desk.pulse)
+        XCTAssertNil(desk.previousScene)
+        XCTAssertNil(desk.portalFrame)
+        desk.playTransition(first)
+        XCTAssertEqual(desk.reveal, 1)
+        XCTAssertNotNil(desk.pulse)
+        desk.choose(.pinned, origin: UnitPoint(x: 1, y: 1))
+        XCTAssertNil(desk.pulse)
+        XCTAssertEqual(desk.sceneOrigin, UnitPoint(x: 0.83, y: 0.65))
+        XCTAssertEqual(PortalStyle.vortex.focalPoint(.topLeading), .topLeading)
     }
 
     @MainActor
@@ -403,7 +431,7 @@ final class AppleTests: XCTestCase {
         let first = try XCTUnwrap(desk.pulse)
         XCTAssertEqual(first.origin(in: CGRect(x: 10, y: -20, width: 400, height: 200)), UnitPoint(x: 0.25, y: 0.5))
         XCTAssertEqual(first.origin(in: .zero), .center)
-        XCTAssertLessThan(Pulse.duration, 0.65)
+        XCTAssertTrue((1.0...1.6).contains(Pulse.duration))
         desk.complete()
         desk.playPulse(first.id)
         XCTAssertNotEqual(desk.pulse?.id, first.id)

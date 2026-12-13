@@ -185,6 +185,8 @@ case "$1" in
             capture Waves --zen-scene=wave
             capture Portal --zen-transition
             capture Vortex --zen-transition --zen-vortex
+            capture Drop --zen-transition --zen-ripple --zen-fall
+            capture Impact --zen-transition --zen-ripple --zen-impact
             capture Ripple --zen-transition --zen-ripple
         else
             pose 180
@@ -192,6 +194,7 @@ case "$1" in
             capture Inner-Terminal --zen-terminal
             capture Inner-Projects --zen-projects
             capture Inner-Aurora --zen-scene=Aurora
+            capture Inner-Ripple --zen-transition --zen-ripple
             capture Inner-Board --zen-board --zen-scene=Terraces
             pose 0
         fi

@@ -265,12 +265,20 @@ enum ZenCheck {
         check(Sanctuary.originals.count == 4 && gallery.filter { !$0.premium } == Sanctuary.originals)
         check(gallery.allSatisfy { Sanctuary.originals.contains($0.music) && !$0.title.isEmpty })
         check(PortalStyle.allCases.filter { !$0.warps } == [.dissolve, .off] && PortalStyle.off.duration == 0)
-        check(PortalStyle.allCases.allSatisfy { $0 == .off || (0.1...0.5).contains($0.duration) })
-        check(PortalStyle.dissolve.duration < PortalStyle.ripple.duration)
+        check(PortalStyle.ripple.duration == 3.15)
+        check(PortalPace.allCases.allSatisfy { PortalStyle.off.duration(at: $0) == 0 })
+        for style in PortalStyle.allCases where style != .off {
+            check(style.duration(at: .brisk) < style.duration && style.duration == style.duration(at: .natural))
+            check(style.duration < style.duration(at: .unhurried))
+            check((style.warps ? 1.0...3.2 : 0.5...0.9).contains(style.duration))
+        }
+        check(PortalStyle.dissolve.duration < PortalStyle.prism.duration)
+        check(PortalStyle.prism.duration < PortalStyle.vortex.duration)
+        check(PortalStyle.vortex.duration < PortalStyle.ripple.duration)
         var p = Preferences()
         // Old archives do not have list, board or animation fields.
         p = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p))
-        check(p.lists == nil && p.portalStyle == nil && p.board == nil)
+        check(p.lists == nil && p.portalStyle == nil && p.portalPace == nil && p.board == nil)
         p.assign(.grove, to: .general, project: nil, lens: .open)
         p.assign(.tide, to: .project, project: "work", lens: .today)
         p.assign(.wave, to: .list, project: "work", lens: .today)
@@ -281,6 +289,7 @@ enum ZenCheck {
         check(p.scene(for: nil, lens: .today, plus: true) == .fox)
         check(p.scene(for: "home", lens: .today, plus: true) == .grove)
         p.portalStyle = .vortex
+        p.portalPace = .unhurried
         p.board = true
         let decoded = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p))
         check(decoded == p)

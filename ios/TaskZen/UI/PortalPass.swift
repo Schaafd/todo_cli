@@ -17,12 +17,12 @@ final class PortalSurface {
         // to disk. Limit the longest edge on unfolded and external displays.
         let bounds = view.bounds
         let format = UIGraphicsImageRendererFormat()
-        format.scale = min(view.traitCollection.displayScale, 1.7, 1240 / max(bounds.width, bounds.height))
+        format.scale = min(view.traitCollection.displayScale, 2.25, 1800 / max(bounds.width, bounds.height))
         format.opaque = true
         format.preferredRange = .standard
         var complete = false
         let frame = UIGraphicsImageRenderer(size: bounds.size, format: format).image { _ in
-            complete = view.drawHierarchy(in: CGRect(origin: .zero, size: bounds.size), afterScreenUpdates: false)
+            complete = view.drawHierarchy(in: CGRect(origin: .zero, size: bounds.size), afterScreenUpdates: true)
         }
         return complete ? frame : nil
     }
@@ -40,8 +40,23 @@ struct PortalAnchor: UIViewRepresentable {
     func updateUIView(_ uiView: UIView, context: Context) {}
 }
 
-/// The new list stays interactive throughout the transition. Animate it
-/// independently of the outgoing pixels, with the same moving focal point.
+extension PortalStyle {
+    func animation(at pace: PortalPace) -> Animation {
+        let time = duration(at: pace)
+        // The physics in Metal uses elapsed time, including the acceleration
+        // of the falling drop. A second easing curve would speed up the fall.
+        return self == .dissolve ? .easeInOut(duration: time) : .linear(duration: time)
+    }
+
+    func focalPoint(_ origin: UnitPoint) -> UnitPoint {
+        guard self == .ripple else { return origin }
+        // Land a little above the task rows. On a project thumbnail, keep
+        // the chosen side but leave room for the drop above the impact.
+        return UnitPoint(x: min(0.83, max(0.17, origin.x)),
+                         y: min(0.65, max(0.32, origin.y - 0.04)))
+    }
+}
+
 struct PortalPass: ViewModifier, Animatable {
     let style: PortalStyle
     let active: Bool
@@ -54,43 +69,28 @@ struct PortalPass: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
-        let warp = active && style.warps && amount < 1
-        let lift = warp ? sin(amount * .pi) : 0
-        content
-            .scaleEffect(1 + lift * (style == .ripple ? 0.024 : 0.056), anchor: origin)
-            .rotationEffect(.degrees(style == .vortex ? lift * -4 : 0), anchor: origin)
-            .overlay {
-                if warp {
-                    GeometryReader { geo in
-                        ZStack {
-                            if let frame {
-                                // The shader composites the old frame, its feathered
-                                // waterline and the glass highlights in one pass.
-                                Image(uiImage: frame).resizable()
-                                    .frame(width: geo.size.width, height: geo.size.height)
-                                    .modifier(PortalRefraction(style: style, origin: origin, size: geo.size,
-                                                               outgoing: true, completion: false, amount: amount))
-                            }
-                            if frame == nil || !PortalRefraction.useShader {
-                                PortalLight(style: style, origin: origin, amount: amount).opacity(lift)
-                            }
-                        }
-                    }
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false).accessibilityHidden(true)
-                    .transition(.identity)
+        content.overlay {
+            if active, let frame, amount < 1 {
+                GeometryReader { geo in
+                    Image(uiImage: frame).resizable()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .modifier(PortalRefraction(style: style, origin: origin, size: geo.size,
+                                                   outgoing: true, completion: false, amount: amount))
                 }
+                .ignoresSafeArea()
+                .allowsHitTesting(false).accessibilityHidden(true)
+                .transition(.identity)
             }
+        }
     }
 }
 
-/// Safe for static artwork or a single Image only. Never wrap live controls.
+/// Only apply this to an image or scenery. UIKit-backed controls stay in
+/// the unfiltered layer so scrolling, drag and drop and VoiceOver stay live.
 struct PortalRefraction: ViewModifier, Animatable {
-    #if ZEN_PREVIEW
-    static let useShader = false
-    #else
-    static let useShader = MTLCreateSystemDefaultDevice() != nil
-    #endif
+    static let useShader = MTLCreateSystemDefaultDevice() != nil &&
+        Bundle.main.url(forResource: "default", withExtension: "metallib") != nil
+
     let style: PortalStyle
     let origin: UnitPoint
     let size: CGSize
@@ -103,47 +103,16 @@ struct PortalRefraction: ViewModifier, Animatable {
     }
 
     @ViewBuilder func body(content: Content) -> some View {
-        if amount >= 0 && amount < 1 && style.warps {
-            if Self.useShader {
-                let variant: Float = completion ? 3 : (style == .vortex ? 1 : (style == .ripple ? 2 : 0))
-                let shader = ShaderLibrary.zenPortal(
-                    .float2(size), .float2(CGPoint(x: origin.x * size.width, y: origin.y * size.height)),
-                    .float(Float(amount)), .float(variant), .float(outgoing ? 1.0 : 0.0))
-                let padding: CGFloat = completion ? 12 : (style == .ripple ? 22 : 82)
-                content.layerEffect(shader, maxSampleOffset: CGSize(width: padding, height: padding))
-            } else {
-                let lift = sin(amount * .pi)
-                content.scaleEffect(1 + lift * (completion ? 0 : 0.05), anchor: origin)
-                    .rotationEffect(.degrees(style == .vortex ? lift * 7 : 0), anchor: origin)
-                    .opacity(outgoing ? 1 - amount : 1)
-            }
+        if amount >= 0 && amount < 1 && style.warps && Self.useShader {
+            let variant: Float = completion ? 3 : (style == .vortex ? 1 : (style == .ripple ? 2 : 0))
+            let shader = ShaderLibrary.zenPortal(
+                .float2(size), .float2(CGPoint(x: origin.x * size.width, y: origin.y * size.height)),
+                .float(Float(amount)), .float(variant), .float(outgoing ? 1.0 : 0.0))
+            // Includes the bead's inverted image and Prism's spectral split.
+            let padding: CGFloat = completion ? 12 : (style == .ripple ? 36 : 52)
+            content.layerEffect(shader, maxSampleOffset: CGSize(width: padding, height: padding))
         } else {
-            content
+            content.opacity(outgoing ? 1 - min(1, max(0, amount)) : 1)
         }
-    }
-}
-
-private struct PortalLight: View {
-    let style: PortalStyle
-    let origin: UnitPoint
-    let amount: Double
-
-    var body: some View {
-        let colors: [Color] = style == .ripple
-            ? [.sky, .jade, .cyan, .white, .blue, .sky]
-            : [.cyan, .mint, .yellow, .orange, .pink, .purple, .blue, .cyan]
-        let spectrum = AngularGradient(colors: colors, center: origin,
-                                       angle: .degrees((style == .vortex ? -280 : 120) * amount))
-        ZStack {
-            Aperture(origin: origin, amount: amount)
-                .stroke(spectrum, lineWidth: 19)
-                .blur(radius: 9).opacity(0.4)
-            ForEach(0..<3, id: \.self) { band in
-                let progress = max(0, amount - Double(band) * (style == .ripple ? 0.17 : 0.042))
-                Aperture(origin: origin, amount: progress)
-                    .stroke(spectrum, lineWidth: band == 0 ? 3 : 1.3)
-                    .opacity(band == 0 ? 0.97 : 0.53)
-            }
-        }.blendMode(.screen)
     }
 }

@@ -15,7 +15,7 @@ struct Panel: Identifiable {
 }
 
 struct Pulse: Identifiable, Equatable {
-    static let duration = 0.58
+    static let duration = 1.35
     let id = UUID()
     let point: CGPoint
     var amount = 0.0
@@ -46,6 +46,7 @@ final class Desk: ObservableObject {
     @Published var sceneOrigin = UnitPoint.center
     let surface = PortalSurface()
     private(set) var portalFrame: UIImage?
+    private var captureOnArrival = false
     @Published var previousScene: Sanctuary?
     @Published var reveal: Double = 1
     @Published var picking = false
@@ -72,6 +73,7 @@ final class Desk: ObservableObject {
     }
     var scene: Sanctuary { background(lens, project: project) }
     var motion: PortalStyle { reduceMotion ? .off : (library.settings.portalStyle ?? .prism) }
+    var pace: PortalPace { library.settings.portalPace ?? .natural }
     var board: Bool { library.hasPlus && library.settings.board == true }
     var terminal: Bool { library.settings.mode == .terminal }
     var currentName: String { project.map(library.book.label) ?? lens.title }
@@ -132,14 +134,14 @@ final class Desk: ObservableObject {
             endTransition()
             return
         }
-        // The new selection hasn't been drawn yet. Capture the previous
-        // frame once, before SwiftUI commits this turn's view changes.
-        // Rapid key repeats should never capture a partially warped frame.
-        portalFrame = motion.warps && traveling && panel == nil && previousScene == nil ? surface.snapshot() : nil
+        // First mount the destination on the old landscape. Otherwise a slow
+        // transition could show the previous list or picker over new buttons.
+        captureOnArrival = motion.warps && traveling && panel == nil && previousScene == nil
+        portalFrame = nil
         passage &+= 1
         pulse = nil
         previousScene = old
-        sceneOrigin = origin
+        sceneOrigin = motion.focalPoint(origin)
         reveal = 0
     }
 
@@ -147,7 +149,11 @@ final class Desk: ObservableObject {
     // timer or let an older animation clear the next navigation.
     func playTransition(_ id: Int) {
         guard passage == id, previousScene != nil, reveal == 0 else { return }
-        let curve = Animation.timingCurve(0.18, 0.52, 0.48, 0.98, duration: motion.duration)
+        if captureOnArrival {
+            captureOnArrival = false
+            portalFrame = surface.snapshot()
+        }
+        let curve = motion.animation(at: pace)
         withAnimation(curve, completionCriteria: .logicallyComplete) {
             reveal = 1
         } completion: { [weak self] in
@@ -157,20 +163,21 @@ final class Desk: ObservableObject {
 
     func endTransition() {
         passage &+= 1
+        captureOnArrival = false
         portalFrame = nil
         if previousScene != nil { previousScene = nil }
         if reveal != 1 { reveal = 1 }
     }
 
     #if DEBUG && targetEnvironment(simulator)
-    func previewPortal() {
+    func previewPortal(at fraction: Double) {
         guard library.isPreview, !reduceMotion else { return }
         let old = scene
         portalFrame = surface.snapshot()
         library.preference(\.landscape, .aurora)
         previousScene = old
-        sceneOrigin = .center
-        reveal = 0.46
+        sceneOrigin = motion.focalPoint(.center)
+        reveal = fraction
     }
     #endif
 
@@ -233,6 +240,7 @@ final class Desk: ObservableObject {
     }
 
     func complete(at point: CGPoint? = nil) {
+        if previousScene != nil { endTransition() }
         sound.complete(library.settings)
         if library.settings.ripples && !reduceMotion {
             pulse = Pulse(point: point ?? .zero)
@@ -241,7 +249,7 @@ final class Desk: ObservableObject {
 
     func playPulse(_ id: UUID) {
         guard pulse?.id == id, pulse?.amount == 0 else { return }
-        withAnimation(.timingCurve(0.20, 0.50, 0.45, 0.96, duration: Pulse.duration)) {
+        withAnimation(.linear(duration: Pulse.duration)) {
             pulse?.amount = 1
         } completion: { [weak self] in
             if self?.pulse?.id == id { self?.pulse = nil }
@@ -343,6 +351,7 @@ final class Desk: ObservableObject {
 
     func key(_ press: KeyPress) -> KeyPress.Result {
         guard panel == nil, deletion == nil else { return .ignored }
+        if previousScene != nil { endTransition() }
         let input = press.characters
         if press.key == .escape {
             if portal { portal = false }

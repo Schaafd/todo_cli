@@ -99,14 +99,27 @@ enum PortalStyle: String, CaseIterable, Identifiable, Codable {
     }
     var duration: Double {
         switch self {
-        case .prism: return 0.38
-        case .vortex: return 0.42
-        case .ripple: return 0.46
-        case .dissolve: return 0.18
+        case .prism: return 1.65
+        case .vortex: return 1.90
+        case .ripple: return 3.15
+        case .dissolve: return 0.70
         case .off: return 0
         }
     }
     var warps: Bool { self != .off && self != .dissolve }
+    func duration(at pace: PortalPace) -> TimeInterval { duration * pace.scale }
+}
+
+enum PortalPace: String, CaseIterable, Codable {
+    case brisk = "Brisk", natural = "Natural", unhurried = "Unhurried"
+
+    var scale: Double {
+        switch self {
+        case .brisk: return 0.60
+        case .natural: return 1
+        case .unhurried: return 1.30
+        }
+    }
 }
 
 enum SceneScope: String, CaseIterable, Identifiable {

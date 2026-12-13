@@ -12,6 +12,7 @@ struct Preferences: Equatable, Codable {
     // Optional fields let existing on-device workspaces decode unchanged.
     var lists: [String: Sanctuary]?
     var portalStyle: PortalStyle?
+    var portalPace: PortalPace?
     var board: Bool?
     var chime = true
     var haptics = true

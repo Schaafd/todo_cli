@@ -53,7 +53,8 @@ struct TaskZenApp: App {
                     let flags = ProcessInfo.processInfo.arguments
                     guard flags.contains("--zen-sample"), flags.contains("--zen-transition") else { return }
                     do { try await Task.sleep(for: .seconds(1)) } catch { return }
-                    desk.previewPortal()
+                    let point = flags.contains("--zen-fall") ? 0.12 : flags.contains("--zen-impact") ? 0.185 : 0.37
+                    desk.previewPortal(at: point)
                 }
                 #endif
         }

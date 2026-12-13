@@ -20,19 +20,18 @@ struct Workspace: View {
         width == .regular && size.width >= 600 && size.height >= 456 && !text.isAccessibilitySize
     }
 
-    var body: some View {
+    private var stage: some View {
         GeometryReader { proxy in
             let size = proxy.size
             let wide = Self.usesTwoPanes(size, width: widthClass, text: type)
             ZStack(alignment: .bottom) {
-                if desk.terminal { Color.console.ignoresSafeArea() }
-                else { Scenery().ignoresSafeArea() }
+                Scenery().ignoresSafeArea()
 
                 if let reason = library.blocked {
                     recovery(reason)
                 } else {
                     content(size: size, wide: wide)
-                        .opacity(desk.previousScene != nil && desk.motion == .dissolve ? desk.reveal : 1)
+                        .opacity(desk.previousScene != nil && desk.motion == .dissolve ? 0.36 + 0.64 * desk.reveal : 1)
                         .accessibilityHidden(desk.portal)
                         .allowsHitTesting(!desk.portal)
                     if let pulse = desk.pulse, !reduced {
@@ -53,6 +52,9 @@ struct Workspace: View {
             .coordinateSpace(name: "workspace")
             .modifier(PortalPass(style: desk.motion, active: desk.previousScene != nil,
                                  origin: desk.sceneOrigin, frame: desk.portalFrame, amount: desk.reveal))
+            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in
+                if desk.previousScene != nil { desk.endTransition() }
+            }, including: desk.previousScene == nil ? .subviews : .all)
             .onChange(of: size) { _, _ in
                 if desk.previousScene != nil { desk.endTransition() }
             }
@@ -62,13 +64,19 @@ struct Workspace: View {
             .background {
                 if desk.previousScene != nil {
                     let passage = desk.passage
-                    Color.clear.onAppear { desk.playTransition(passage) }.id(passage)
+                    Color.clear.task(id: passage) {
+                        await Task.yield()
+                        if !Task.isCancelled { desk.playTransition(passage) }
+                    }
                 }
             }
         }
+    }
+
+    private var workspace: some View {
         // The keyboard belongs to a presented editor. Keep the workspace
         // behind it at its original size through the presentation.
-        .ignoresSafeArea(.keyboard)
+        stage.ignoresSafeArea(.keyboard)
         .background(Color.ink.ignoresSafeArea())
         .foregroundStyle(.white)
         .tint(desk.terminal ? Color.jade : desk.scene.highlight)
@@ -97,22 +105,35 @@ struct Workspace: View {
             Button("Cancel", role: .cancel) { desk.deletion = nil }
         } message: { item in Text(item.title) }
         .modifier(ErrorPresenter(library: library))
-        .onAppear {
+    }
+
+    var body: some View {
+        workspace.onAppear {
             keyboard = true
             desk.reduceMotion = reduced
             library.setActive(phase == .active)
         }
-        .onChange(of: desk.portal) { _, showing in if !showing { keyboard = true } }
+        .onChange(of: desk.portal) { _, showing in
+            if !showing { keyboard = true }
+            else if desk.previousScene != nil { desk.endTransition() }
+        }
+        .onChange(of: desk.panel?.id) { _, new in
+            if new != nil && desk.previousScene != nil { desk.endTransition() }
+        }
         .onChange(of: reduced) { _, active in
             desk.reduceMotion = active
             if active { desk.pulse = nil; desk.transition(from: desk.scene) }
         }
         .onChange(of: library.settings.portalStyle) { _, _ in desk.transition(from: desk.scene) }
+        .onChange(of: library.settings.portalPace) { _, _ in desk.endTransition() }
         .onChange(of: library.hasPlus) { _, _ in
             desk.transition(from: desk.scene)
             desk.reconcileSelection()
         }
-        .onChange(of: library.revision) { _, _ in desk.reconcileSelection() }
+        .onChange(of: library.revision) { _, _ in
+            if desk.previousScene != nil { desk.endTransition() }
+            desk.reconcileSelection()
+        }
         .task(id: phase) {
             if phase == .active { await desk.account.refresh() }
         }

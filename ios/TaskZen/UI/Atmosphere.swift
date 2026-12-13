@@ -86,24 +86,27 @@ struct Scenery: View {
         GeometryReader { geo in
             let drop = desk.previousScene == nil ? desk.pulse : nil
             let rect = geo.frame(in: .named("workspace"))
-            let center = drop.map { $0.origin(in: rect) } ?? desk.sceneOrigin
-            let backdrop = desk.previousScene != nil && desk.portalFrame == nil
             ZStack {
+                background(desk.scene, size: geo.size)
                 if let old = desk.previousScene, desk.portalFrame == nil {
-                    landscape(old, in: geo.size)
+                    // While the destination lays out, retain only the old
+                    // scenery. This also works when a sheet prevents capture.
+                    background(old, size: geo.size)
+                        .modifier(PortalRefraction(style: desk.motion, origin: desk.sceneOrigin,
+                                                   size: geo.size, outgoing: true, completion: false,
+                                                   amount: desk.reveal))
                 }
-                landscape(desk.scene, in: geo.size)
-                    .mask {
-                        if desk.previousScene == nil || desk.portalFrame != nil { Color.white }
-                        else if desk.motion == .dissolve { Color.white.opacity(desk.reveal) }
-                        else { Aperture(origin: desk.sceneOrigin, amount: desk.reveal) }
-                    }
             }
-            .modifier(PortalRefraction(style: drop == nil ? desk.motion : .ripple, origin: center,
-                                       size: geo.size, outgoing: false, completion: drop != nil,
-                                       amount: drop?.amount ?? (backdrop ? desk.reveal : 1)))
+            .modifier(PortalRefraction(style: .ripple, origin: drop?.origin(in: rect) ?? .center,
+                                       size: geo.size, outgoing: false, completion: true,
+                                       amount: drop?.amount ?? 1))
         }
         .accessibilityHidden(true).allowsHitTesting(false)
+    }
+
+    @ViewBuilder private func background(_ scene: Sanctuary, size: CGSize) -> some View {
+        if desk.terminal { Color.console }
+        else { landscape(scene, in: size) }
     }
 
     private func landscape(_ scene: Sanctuary, in size: CGSize) -> some View {
@@ -128,20 +131,6 @@ struct Scenery: View {
     }
 }
 
-struct Aperture: Shape {
-    let origin: UnitPoint
-    var amount: Double
-    var animatableData: Double {
-        get { amount }
-        set { amount = newValue }
-    }
-    func path(in rect: CGRect) -> Path {
-        let radius = hypot(rect.width * max(origin.x, 1-origin.x), rect.height * max(origin.y, 1-origin.y)) * amount
-        return Path(ellipseIn: CGRect(x: origin.x * rect.width - radius, y: origin.y * rect.height - radius,
-                                      width: radius * 2, height: radius * 2))
-    }
-}
-
 extension Pulse {
     // Touches use workspace coordinates. The photograph extends under
     // the safe areas, so its local origin differs from the list's.
@@ -152,8 +141,7 @@ extension Pulse {
     }
 }
 
-/// Animate only these highlights and the photograph beneath the list. A
-/// completed row can disappear immediately without interrupting the water.
+/// Keep the checkmark legible above the moving water in both modes.
 struct CompletionWave: View, Animatable {
     var pulse: Pulse
     var color: Color
@@ -168,34 +156,17 @@ struct CompletionWave: View, Animatable {
             let size = proxy.size
             let origin = pulse.origin(in: proxy.frame(in: .named("workspace")))
             let center = CGPoint(x: origin.x * size.width, y: origin.y * size.height)
-            let reach = hypot(max(center.x, size.width - center.x), max(center.y, size.height - center.y))
-            Canvas { context, _ in
-                // A narrow sunlit edge with a darker hollow immediately behind it.
-                let spacing = min(125, max(56, min(size.width, size.height) * 0.21))
-                for i in 0..<3 {
-                    let radius = 8 + t * reach - CGFloat(i) * spacing
-                    guard radius > 0 else { continue }
-                    let fade = (1 - t) * min(1, radius / 24) * pow(0.62, Double(i))
-                    let diameter = radius * 2
-                    let circle = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius,
-                                                       width: diameter, height: diameter))
-                    let gradient = Gradient(stops: [
-                        .init(color: .clear, location: 0),
-                        .init(color: .black.opacity(0.12 * fade), location: 0.45),
-                        .init(color: color.opacity(0.22 * fade), location: 0.88),
-                        .init(color: .white.opacity(0.52 * fade), location: 1)
-                    ])
-                    context.fill(circle, with: .radialGradient(gradient, center: center,
-                                                              startRadius: max(0, radius - 26), endRadius: radius))
-                    context.stroke(circle, with: .color(color.opacity(fade * 0.8)), lineWidth: 1.2)
-                }
+            if !PortalRefraction.useShader {
+                // Gentle pool of light on systems without Metal.
+                RadialGradient(colors: [color.opacity(0.23 * (1 - t)), .clear], center: origin,
+                               startRadius: 0, endRadius: 20 + 0.6 * t * max(size.width, size.height))
             }
             Image(systemName: "checkmark")
                 .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(Color.ink).frame(width: 26, height: 26)
                 .background(color, in: Circle())
-                .scaleEffect(0.82 + 0.32 * min(1, t * 4))
-                .opacity(min(1, max(0, (0.55 - t) * 5)))
+                .scaleEffect(0.82 + 0.26 * min(1, t * 8))
+                .opacity(min(1, max(0, (0.38 - t) * 6)))
                 .position(center)
         }
         .transition(.identity)
