@@ -50,7 +50,23 @@ Debug launch flags `--zen-sample`, `--zen-terminal`, `--zen-projects` and `--zen
 
 The EventKit integration test requires a disposable simulator. The hosted workflow pre-grants access there and writes a marker in the test app’s container. The test creates a unique calendar on a local source, reads only that calendar, and removes it at teardown. It also reloads the saved links, edits project Markdown separately, changes a reminder in a second EventKit store and checks that all three copies agree. A timed reminder exercises preservation of a time, time zone, alarm and URL after changing its due day. It skips on an ordinary local run and is excluded on physical devices. Folder tests use temporary directories and the real file coordinator. They do not sign in to a cloud account.
 
-## Before distributing a signed build
+## Internal TestFlight builds
+
+[Install a private beta and try sync](TestFlight.md) · [TestFlight workflow](../../.github/workflows/task-zen-testflight.yml) · [Apple’s internal tester guide](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/)
+
+The public repository contains source and test fixtures. A private TestFlight invitation is separate. The release job uses [Apple cloud signing](https://developer.apple.com/help/account/certificates/cloud-managed-certificates/) and limits the upload to internal testing. It cannot submit an App Store release or invite testers.
+
+1. Run `python3 -B -m unittest discover -s ios/TestFlight` locally. The tests use a temporary key and intercept the Xcode export. A push changing the release scripts or workflow on `codex/task-zen` performs an unsigned archive check by default.
+2. Require a successful [Task Zen run](https://github.com/Schaafd/todo_cli/actions/workflows/task-zen.yml) on the same app source, project, CLI and tests. Inspect the [source check](../TestFlight/verified-source.sh) before changing its exceptions.
+3. Protect the GitHub environment `task-zen-testflight` with a required owner review, no admin bypass and only the branch `codex/task-zen`. The sole owner must be able to review their own deployment. Keep the environment empty between releases.
+4. Update the beta testing notes in `ios/TestFlight` and include `[task-zen-internal]` in the owner’s release commit message. Push to the iOS branch. This requests a deployment after an unsigned device archive and the source check pass.
+5. Review the pending deployment. Verify the exact commit, workflow, dependencies and branch tip. Supply `ASC_KEY_ID`, `ASC_ISSUER_ID` and the original contents of `ASC_PRIVATE_KEY` as temporary **environment** secrets only for an authorized upload. Never put them in the source tree, commit, command arguments, logs or artifacts. [GitHub reads environment secrets when the job starts](https://docs.github.com/en/actions/reference/security/secrets#when-github-actions-reads-secrets).
+6. Approve only that run. The job rebuilds the archive on a fresh hosted runner, checks the branch tip again and exports through Xcode. Remove all three environment secrets after the attempt, including on failure. Verify the environment is empty.
+7. Check the build in App Store Connect after Apple processes it. Add only the intended build to the private group, review **What to Test** and check that the build is available to the intended tester. Leave automatic distribution off. If an upload ends with an uncertain result, check the build list before retrying.
+
+The [archive check](../TestFlight/release.py) inspects the app ID, platform, build number, privacy manifest, Reminders permission string, export declaration and media. Reassess privacy and export compliance when the app’s APIs, dependencies or cryptography change. The folder picker grants access to a chosen iCloud Drive folder. The app has no CloudKit database or private iCloud container to deploy.
+
+## Physical device checklist
 
 Use two test devices and disposable projects. Keep personal tasks out of screenshots, console logs and test reports.
 

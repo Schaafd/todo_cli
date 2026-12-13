@@ -8,7 +8,7 @@ Use [Task Zen](TaskZenGuide/README.md) for iPhone and iPhone Duo. Open `TaskZen.
   <img src="../docs/images/task-zen/Terminal.png" width="31%" alt="The same four tasks in Terminal, with numbered views and the command line">
 </p>
 
-[Setup and sync](TaskZenGuide/README.md) · [Listen to the scores](TaskZenGuide/README.md#landscapes-and-music) · [Test Task Zen](TaskZenGuide/Testing.md)
+[Setup and sync](TaskZenGuide/README.md) · [Install an invited beta](TaskZenGuide/TestFlight.md) · [Listen to the scores](TaskZenGuide/README.md#landscapes-and-music) · [Test Task Zen](TaskZenGuide/Testing.md)
 
 ## Original Todo CLI client
 

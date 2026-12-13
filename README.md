@@ -28,7 +28,7 @@ In the dashboard, press `a`, type `Send proofs #press due tomorrow` and press En
 
 [Task Zen](ios/TaskZenGuide/README.md) opens these same Markdown projects on iPhone. Choose a landscape and a score in Calm mode or switch to the keyboard dashboard in Terminal mode. You can also pair a project with an Apple Reminders list. Both connections are optional.
 
-[See the app and listen](ios/TaskZenGuide/README.md) · [Run the iPhone app](ios/TaskZenGuide/README.md#run-on-iphone) · [Share projects through iCloud Drive](ios/TaskZenGuide/README.md#share-projects-through-icloud-drive) · [Try the Mac preview](ios/TaskZenGuide/README.md#try-it-on-a-mac)
+[See the app and listen](ios/TaskZenGuide/README.md) · [TestFlight for invited testers](ios/TaskZenGuide/TestFlight.md) · [Build in Xcode](ios/TaskZenGuide/README.md#run-on-iphone) · [Share projects through iCloud Drive](ios/TaskZenGuide/README.md#share-projects-through-icloud-drive) · [Try the Mac preview](ios/TaskZenGuide/README.md#try-it-on-a-mac)
 
 ## Your workspace
 

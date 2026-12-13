@@ -2,7 +2,7 @@
 
 One workspace, two ways to use it. Start with a quiet landscape in Calm, or switch to Terminal for a numbered list, a command prompt and keyboard shortcuts. Both modes edit the same tasks. Everything runs on the device, including the music.
 
-[Try it on a Mac](#try-it-on-a-mac) · [Install on iPhone](#run-on-iphone) · [Prebuilt simulator app](#use-the-simulator-download) · [Connect the CLI](#share-projects-through-icloud-drive) · [Connect Reminders](#sync-with-apple-reminders) · [Keyboard guide](#use-a-keyboard) · [Recovery](#recover-a-workspace)
+[TestFlight beta](TestFlight.md) · [Try it on a Mac](#try-it-on-a-mac) · [Build for iPhone](#run-on-iphone) · [Prebuilt simulator app](#use-the-simulator-download) · [Connect the CLI](#share-projects-through-icloud-drive) · [Connect Reminders](#sync-with-apple-reminders) · [Keyboard guide](#use-a-keyboard) · [Recovery](#recover-a-workspace)
 
 <p>
   <img src="../../docs/images/task-zen/Calm.jpg" width="31%" alt="Today over the lake in Calm, with four tasks left and two completed">
@@ -35,7 +35,9 @@ The preview uses sample tasks in memory, so you can try a project, complete a ta
 
 ## Run on iPhone
 
-The app targets iOS 17 and later. Use Xcode 27.1 or later for iPhone Duo and its two display sizes. See [Apple’s iPhone Duo guide](https://developer.apple.com/videos/play/tech-talks/111461/). The project builds from source. Installing on a physical phone requires signing in Xcode.
+Have a private TestFlight invitation? [Install directly on iPhone and try both sync connections](TestFlight.md). You can skip Xcode and the source download.
+
+To build from source, use the steps below. The app targets iOS 17 and later. Use Xcode 27.1 or later for iPhone Duo and its two display sizes. See [Apple’s iPhone Duo guide](https://developer.apple.com/videos/play/tech-talks/111461/).
 
 1. Install Xcode, open it once and let the components finish installing. For Simulator, install an iOS runtime in **Xcode → Settings → Components**.
 2. Run `open ios/TaskZen.xcodeproj` and choose the **TaskZen** scheme.
@@ -54,7 +56,7 @@ The optional flags start with temporary examples on a Debug simulator. External 
 
 ### Use the simulator download
 
-If you have Xcode with an iOS simulator runtime, you can try the compiled app without building it. This download runs in Simulator only. For a real phone, use the signing steps above.
+If you have Xcode with an iOS simulator runtime, you can try the compiled app without building it. This download runs in Simulator only. For a real phone, use a [TestFlight invitation](TestFlight.md) or the signing steps above.
 
 1. Open a successful [Task Zen build](https://github.com/Schaafd/todo_cli/actions/workflows/task-zen.yml?query=branch%3Acodex%2Ftask-zen). In **Artifacts**, download **task-zen-simulator**. GitHub may ask you to sign in. The archives are kept for 14 days.
 2. Extract the artifact and then `TaskZen-simulator.zip`. The app bundle is called `TaskZen.app`.
@@ -245,7 +247,7 @@ Use `./ios/TaskZenTools/todo-zen backup create --name before-change` on your Mac
 
 ## Update or uninstall
 
-For an update, download a fresh copy of the source or pull the latest branch with `git pull --ff-only` and run the same Xcode scheme again using the same team and bundle ID. Keep local signing changes separate from incoming project changes. Rebuild the Mac preview with `./ios/TaskZenTools/mac-preview.sh`.
+For a beta update, open TestFlight and tap **Update** next to Task Zen. For an update from source, download a fresh copy or pull the latest branch with `git pull --ff-only` and run the same Xcode scheme again using the same team and bundle ID. Keep local signing changes separate from incoming project changes. Rebuild the Mac preview with `./ios/TaskZenTools/mac-preview.sh`.
 
 To remove Task Zen, finish pending sync, verify your backups and disconnect the folder and lists. Use **Remove App → Delete App** on iPhone. The shared folder and Apple Reminders items remain. To remove the simulator build and its local data, delete it from that simulator’s Home Screen. To remove just the Mac preview, move `dist/TaskZen/Task Zen Preview.app` to Trash. Remove any PATH entry you added. The optional CLI launcher runs directly from the checkout. Keep its local backups until you have verified another copy.
 
