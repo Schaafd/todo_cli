@@ -183,11 +183,17 @@ Open **… → Scene & sound**. Choose **This list** for the current view, **Pro
 
 ### Try a transition
 
-<p><img src="../../docs/images/task-zen/Portal.jpg" width="34%" alt="Midway through Prism warp, an expanding ring bends the outgoing lake view around the incoming aurora"></p>
+<p>
+  <img src="../../docs/images/task-zen/Portal.jpg" width="31%" alt="Prism warp bends the lake view around an expanding ring of color">
+  <img src="../../docs/images/task-zen/Vortex.jpg" width="31%" alt="Vortex turns the list and controls around the incoming aurora">
+  <img src="../../docs/images/task-zen/Ripple.jpg" width="31%" alt="Tidal ripple sends a series of blue waves through the entire screen">
+</p>
+
+From left to right, the iPhone simulator shows **Prism warp**, **Vortex** and **Tidal ripple** halfway through a switch.
 
 1. Open **Today → … → Scene & sound**. Select **This list** and choose **Stillwater**.
 2. Open **Portals → Lists → Next 7 days**. Choose **This list** in **Scene & sound** again, then choose **Cedar light**.
-3. Choose **Prism warp** under **Portal animation** and switch between the lists. Both of these scenes are free. The screenshot uses **Polar sky** from Plus as the incoming scene.
+3. Choose **Prism warp** under **Portal animation** and switch between the lists. Both of these scenes are free. The screenshots above use **Polar sky** from Plus as the incoming scene.
 
 **Portal animation** is available in the scene picker and Settings. Try Prism warp for a colorful lens, Vortex for a turn, Tidal ripple for waves, Soft fade for a gentle transition or Off for instant changes. iOS Reduce Motion overrides this choice. The completion ripple has its own switch in Settings. Use **Higher contrast** to make tasks stand out over busy artwork.
 
