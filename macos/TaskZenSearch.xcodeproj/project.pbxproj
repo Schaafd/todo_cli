@@ -1,0 +1,96 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		AAD001000000000000000001 = {
+			isa = PBXProject;
+			buildConfigurationList = AAD001000000000000000002;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			knownRegions = (en, Base);
+			mainGroup = AAD001000000000000000003;
+			productRefGroup = AAD001000000000000000004;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (AAD001000000000000000005);
+		};
+		AAD001000000000000000002 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AAD001000000000000000006);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AAD001000000000000000003 = {
+			isa = PBXGroup;
+			children = (AAD001000000000000000007, AAD001000000000000000008, AAD001000000000000000004);
+			sourceTree = "<group>";
+		};
+		AAD001000000000000000004 = {
+			isa = PBXGroup;
+			children = (AAD001000000000000000009);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AAD001000000000000000005 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AAD00100000000000000000A;
+			buildPhases = (AAD00100000000000000000B, AAD00100000000000000000C, AAD00100000000000000000D);
+			buildRules = ();
+			dependencies = ();
+			name = TaskZenSearch;
+			productName = TaskZenSearch;
+			productReference = AAD001000000000000000009;
+			productType = "com.apple.product-type.application";
+		};
+		AAD001000000000000000006 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		AAD001000000000000000007 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../src/todo_cli/macos/TaskZenSearch.swift"; sourceTree = SOURCE_ROOT; };
+		AAD001000000000000000008 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../src/todo_cli/macos/MacActions.swift"; sourceTree = SOURCE_ROOT; };
+		AAD001000000000000000009 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = TaskZenSearch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AAD00100000000000000000A = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AAD00100000000000000000E);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AAD00100000000000000000B = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (AAD00100000000000000000F, AAD001000000000000000010);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAD00100000000000000000C = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		AAD00100000000000000000D = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		AAD00100000000000000000E = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Task Zen Search";
+				MARKETING_VERSION = 0.5.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.schaafd.TaskZen.Search;
+				PRODUCT_MODULE_NAME = TaskZenSearch;
+				PRODUCT_NAME = TaskZenSearch;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_APP_SHORTCUTS_METADATA = YES;
+			};
+			name = Release;
+		};
+		AAD00100000000000000000F = {isa = PBXBuildFile; fileRef = AAD001000000000000000007; };
+		AAD001000000000000000010 = {isa = PBXBuildFile; fileRef = AAD001000000000000000008; };
+	};
+	rootObject = AAD001000000000000000001;
+}

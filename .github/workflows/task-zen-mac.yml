@@ -1,0 +1,32 @@
+name: Task Zen Mac shortcuts
+on:
+  push:
+    branches: [codex/task-zen, master]
+    paths:
+      - 'macos/**'
+      - 'src/todo_cli/macos/*.swift'
+      - '.github/workflows/task-zen-mac.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and check four Mac App Intents
+        run: |
+          xcodebuild -version
+          python3 -I macos/build_shortcuts.py "$RUNNER_TEMP/mac-shortcuts"
+      - name: Save only the generated catalog and source hashes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: task-zen-mac-shortcuts
+          path: ${{ runner.temp }}/mac-shortcuts
+          if-no-files-found: error
+          retention-days: 14

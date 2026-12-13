@@ -36,6 +36,7 @@ def check_wheel(path: Path) -> None:
         "todo_cli/cli/mcp_server.py",
         "todo_cli/cli/spotlight.py",
         "todo_cli/macos/TaskZenSearch.swift",
+        "todo_cli/macos/MacActions.swift",
         "todo_cli/macos/Zen.icns",
         "todo_cli/query_syntax.md",
         "todo_cli/tui/workspace.tcss",

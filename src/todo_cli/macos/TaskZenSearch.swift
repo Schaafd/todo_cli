@@ -1,6 +1,7 @@
 // Task Zen Search is built locally by 'todo-zen spotlight install'.
 // A fixed binary and private pipes keep task text out of command arguments.
 import AppKit
+import AppIntents
 import CoreSpotlight
 import SwiftUI
 import UniformTypeIdentifiers
@@ -270,60 +271,76 @@ final class SearchModel: ObservableObject {
     func request(_ command: Request = Request(action: "list"), toggle: Bool? = nil) {
         guard !busy else { return }
         busy = true
+        Task {
+            do { _ = try await execute(command, toggle: toggle) }
+            catch { warning = error.localizedDescription }
+        }
+    }
+
+    /// On cold launch a foreground refresh can still be reading the same
+    /// folder. Serialize shortcuts with the window and preserve drafts.
+    func runShortcut(_ command: Request) async throws -> Snapshot {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(15))
+        while busy, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(80)) }
+        try Task.checkCancellation()
+        guard !busy, !capturing || draft.isEmpty else {
+            throw SearchFailure("Finish the current change in \(Settings.name) first.")
+        }
+        busy = true
+        guard let result = try await execute(command, fromShortcut: true) else {
+            throw SearchFailure("Open \(Settings.name) and check the workspace.")
+        }
+        return result
+    }
+
+    private func execute(_ command: Request, toggle: Bool? = nil, fromShortcut: Bool = false) async throws -> Snapshot? {
+        defer { busy = false }
         message = ""
         warning = ""
         let originalDraft = draft
         let folder = URL(fileURLWithPath: Settings.folder).appendingPathComponent("projects")
         let stamp = try? folder.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-        Task {
-            defer { busy = false }
-            if toggle == false || Settings.pending {
-                enabled = false
-                do {
-                    try await catalog.clear()
-                    message = "Removed this workspace from Spotlight."
-                } catch {
-                    warning = "Couldn’t clear Spotlight. Refresh to retry removal."
-                    return
-                }
-                if toggle == false { return }
-            }
+        if toggle == false || Settings.pending {
+            enabled = false
             do {
-                let snapshot = try await command.run()
-                lastStamp = stamp
-                rows = snapshot.tasks
-                if let selected = snapshot.selected {
-                    if originalDraft == draft {
-                        draft = ""
-                        startSearch()
-                    }
-                    present(selected)
-                    message = "Added task"
-                } else if command.action == "complete" {
-                    selection = nil
-                    message = "Completed · Use \(Settings.shared ? "todo-zen" : "todo") undo to reverse the latest change."
-                }
-                if let id = revealID {
-                    revealID = nil
-                    present(id)
-                }
+                try await catalog.clear()
+                message = "Removed this workspace from Spotlight."
             } catch {
-                warning = error.localizedDescription
-                return
+                throw SearchFailure("Couldn’t clear Spotlight. Refresh to retry removal.")
             }
-            if toggle == true {
-                Settings.save(true)
-                enabled = true
+            if toggle == false { return nil }
+        }
+        let snapshot = try await command.run()
+        lastStamp = stamp
+        rows = snapshot.tasks
+        if let selected = snapshot.selected {
+            if originalDraft == draft {
+                if !fromShortcut { draft = "" }
+                startSearch()
             }
-            if enabled {
-                do {
-                    try await catalog.replace(rows)
-                    if toggle == true { message = "Sent \(rows.count) open tasks to Spotlight." }
-                } catch {
-                    warning = "Couldn’t update Spotlight. Check System Settings and refresh."
-                }
+            present(selected)
+            message = "Added task"
+        } else if command.action == "complete" {
+            selection = nil
+            message = "Completed · Use \(Settings.shared ? "todo-zen" : "todo") undo to reverse the latest change."
+        }
+        if let id = revealID {
+            revealID = nil
+            present(id)
+        }
+        if toggle == true {
+            Settings.save(true)
+            enabled = true
+        }
+        if enabled {
+            do {
+                try await catalog.replace(rows)
+                if toggle == true { message = "Sent \(rows.count) open tasks to Spotlight." }
+            } catch {
+                warning = "Couldn’t update Spotlight. Check System Settings and refresh."
             }
         }
+        return snapshot
     }
 }
 
@@ -420,8 +437,11 @@ struct SearchWindow: View {
                     }
                 }
                 .listStyle(.inset).accessibilityLabel("Open tasks")
-                .onChange(of: model.selection) { _, value in
-                    if let value { proxy.scrollTo(value, anchor: .center) }
+                .task(id: model.selection) {
+                    // Scrolling inside the selection callback re-enters
+                    // NSTableView while it is still applying the new rows.
+                    await Task.yield()
+                    if !Task.isCancelled, let value = model.selection { proxy.scrollTo(value, anchor: .center) }
                 }
                 .overlay {
                     if results.isEmpty, !model.busy {
@@ -487,6 +507,9 @@ struct SearchWindow: View {
 final class ServiceProvider: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.servicesProvider = self
+        if Bundle.main.url(forResource: "Metadata", withExtension: "appintents") != nil {
+            MacShortcuts.updateAppShortcutParameters()
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -534,6 +557,7 @@ struct MainScene: App {
     }
 }
 
+#if !TASK_ZEN_MAC_TESTS
 @main
 enum Launcher {
     @MainActor static func main() {
@@ -553,3 +577,4 @@ enum Launcher {
         }
     }
 }
+#endif

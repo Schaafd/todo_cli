@@ -212,6 +212,11 @@ def install(ctx: click.Context) -> None:
         (contents / "Info.plist").write_bytes(plistlib.dumps(info))
         shutil.copyfile(ASSETS / "Zen.icns", contents / "Resources/Zen.icns")
         click.echo(f"Building {app.stem}…")
+        # Copy both inputs together. A cloud file provider can adjust source
+        # timestamps in place while swiftc is still reading the checkout.
+        inputs = [Path(temporary) / name for name in ("TaskZenSearch.swift", "MacActions.swift")]
+        for source in inputs:
+            shutil.copyfile(ASSETS / source.name, source)
         run(
             "/usr/bin/xcrun",
             "swiftc",
@@ -223,7 +228,9 @@ def install(ctx: click.Context) -> None:
             "5",
             "-parse-as-library",
             "-O",
-            ASSETS / "TaskZenSearch.swift",
+            "-module-name",
+            EXECUTABLE,
+            *inputs,
             "-o",
             executable,
             timeout=240,
