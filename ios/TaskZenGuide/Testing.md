@@ -100,6 +100,8 @@ The authoritative exchange files are `projects/<name>.md` in a user-selected fol
 
 A project uses YAML front matter followed by prose and checkbox rows. Names use 1–240 UTF-8 bytes, with no leading dot, slash, backslash or control character. Wrapped project descriptions, including prose that looks like a checkbox, stay separate from the task rows. Checked titles support 1–500 single-line characters. The visible checkbox, inline tokens and HTML metadata must travel together. Leave the `<!-- id:… -->` and `<!-- todo:… -->` comments intact. A task date is a calendar label. The original time and offset are retained when changing a day. Timestamps for edits and completions represent instants.
 
+For creation, edit and completion timestamps, use a full ISO 8601 date and time with a zone. The source update after build 8.1 writes UTC with a `+00:00` offset and keeps the CLI’s six fractional digits when needed. It reads whole seconds too. The parser matches the [fractional seconds setting](https://developer.apple.com/documentation/foundation/date/iso8601formatstyle/includingfractionalseconds) to each timestamp so older versions of Foundation can read both forms. The round-trip test checks the exact completion time in Python after an edit in Swift.
+
 The Swift and Python models share these optional Markdown `custom_fields`. Older tasks can omit every field.
 
 | Field | Meaning |

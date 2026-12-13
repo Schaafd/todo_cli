@@ -307,7 +307,7 @@ enum ZenCheck {
         let (header, rail) = try Markdown.read(String(contentsOf: travel, encoding: .utf8), project: "Grüße漢字🌄")
         check(header.label == "Long weekend 🌄" && rail.count == 1)
         var ticket = rail[0]
-        ticket.setStatus(.completed, now: now)
+        ticket.setStatus(.completed, now: Day.instant("2026-12-12T20:21:22.885006Z")!)
         try header.markdown([ticket], updatingStatsAt: now).write(to: travel, atomically: true, encoding: .utf8)
         let file = root.appendingPathComponent("study.md")
         let (page, tasks) = try Markdown.read(String(contentsOf: file, encoding: .utf8), project: "study")
@@ -558,7 +558,8 @@ extension ZenCheck {
         check(sample.unpairedProjects == ["inbox"])
         try sample.book.addProject("Inbox")
         for id in 1...3 { try sample.book.save(Item("Study \(id)", id: id, project: "class", now: now), now: now) }
-        try sample.book.toggle(3, now: now)
+        let finishedAt = Day.instant("2026-12-12T17:30:00.061723+05:30")!
+        try sample.book.toggle(3, now: finishedAt)
         let course = Route(id: "course", name: "Assignments", project: "class")
         let originals = try (1...2).map { id in
             RemoteRow(identifier: "row-\(id)", fingerprint: nil, fields: ReminderFields(try sample.book.item(id)))
@@ -566,7 +567,7 @@ extension ZenCheck {
         let first = try ReminderPlan.make(book: sample.book, route: course, rows: originals, now: now.addingTimeInterval(300))
         check(first.linked == 2 && first.sent == 1 && first.received == 0 && first.issues.isEmpty)
         check(first.operations.first?.id == 3 && first.operations.first?.fields?.done == true)
-        check(first.operations.first?.completionDate == now)
+        check(first.operations.first?.completionDate == finishedAt)
         check(sample.unpairedProjects == ["class", "Inbox"])
         sample.routes = [course]
         sample.routes[0].paused = true
@@ -855,6 +856,18 @@ extension ZenCheck {
         }
         check(Day.sameInstant("2026-12-12T15:00:00.543Z", "2026-12-12T09:00:00.543000-06:00"))
         check(!Day.sameInstant("2026-12-12T15:00:00.544Z", "2026-12-12T09:00:00.543000-06:00"))
+        check(!Day.sameInstant("2026-12-12T15:00:00.000001Z", "2026-12-12T15:00:00Z"))
+        check(Day.instant("15:00:00.123") == nil)
+        for (input, expected) in [
+            ("2026-12-12T15:00:00.885Z", "2026-12-12T15:00:00.885000+00:00"),
+            ("2026-12-12T23:45:00.061723-03:30", "2026-12-13T03:15:00.061723+00:00"),
+            ("2000-12-31T23:59:59.999999Z", "2000-12-31T23:59:59.999999+00:00"),
+            ("2026-12-12T15:00:00Z", "2026-12-12T15:00:00+00:00")
+        ] {
+            check(Day.instant(input).map { Day.stamp($0) } == expected)
+            check(Day.instant(expected).map { Day.stamp($0) } == expected)
+        }
+        check(Day.stamp(Date(timeIntervalSinceReferenceDate: -0.0000003)) == "2001-01-01T00:00:00+00:00")
         for day in ["2000-02-29", "2024-02-29", "2027-01-31", "2028-12-31"] { check(Day.valid(day)) }
         for day in ["0000-12-31", "2026-2-2", "2026-11-31", "2026-13-01", "1900-02-29",
                     "2026-02-29", "2030-1x-10", "2027-00-10", "2026-10-00"] { check(!Day.valid(day)) }

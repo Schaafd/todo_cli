@@ -117,24 +117,31 @@ enum Day {
     }
 
     static func stamp(_ date: Date = .now) -> String {
-        // Match datetime.isoformat() in the CLI. This avoids rewriting valid
-        // timestamps simply because Python spells UTC differently.
-        let value = date.ISO8601Format(.init(includingFractionalSeconds: true))
-        guard value.hasSuffix("Z"), let point = value.firstIndex(of: ".") else { return value }
-        let fraction = String(value[value.index(after: point)...].dropLast().prefix(6))
-            .padding(toLength: 6, withPad: "0", startingAt: 0)
-        return String(value[..<point]) + (fraction == "000000" ? "" : "." + fraction) + "+00:00"
+        // The CLI stores microseconds. Foundation's fractional formatter
+        // can truncate to milliseconds again each time a date is saved.
+        let seconds = date.timeIntervalSinceReferenceDate
+        let whole = seconds.rounded(.down)
+        let micros = Int(((seconds - whole) * 1_000_000).rounded())
+        // Carry before formatting so rounding can cross midnight.
+        let carry = micros == 1_000_000
+        let base = Date(timeIntervalSinceReferenceDate: carry ? whole + 1 : whole)
+        let clock = base.ISO8601Format().dropLast() // Replace Z with Python's UTC offset.
+        if micros == 0 || carry { return clock + "+00:00" }
+        return clock + String(format: ".%06d+00:00", micros)
     }
 
     static func sameInstant(_ first: String, _ second: String) -> Bool {
         if first == second { return true }
         guard let a = instant(first), let b = instant(second) else { return false }
-        return abs(a.timeIntervalSince(b)) < 0.000001
+        // A one-microsecond difference can be slightly smaller in binary.
+        return abs(a.timeIntervalSince(b)) < 0.0000005
     }
 
     static func instant(_ stamp: String) -> Date? {
-        (try? Date(stamp, strategy: .iso8601.time(includingFractionalSeconds: true)))
-            ?? (try? Date(stamp, strategy: .iso8601))
+        // Earlier Foundation versions require the fractional flag to match
+        // the input. Using .time(...) alone drops the date and zone.
+        let style = Date.ISO8601FormatStyle(includingFractionalSeconds: stamp.contains("."))
+        return try? Date(stamp, strategy: style)
     }
 
     static func natural(_ text: String, now: Date) -> String? {

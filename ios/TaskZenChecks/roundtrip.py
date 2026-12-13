@@ -109,6 +109,7 @@ travel, rail = ProjectMarkdownFormat.from_markdown((folder / "travel.md").read_t
 assert travel.name == "Grüße漢字🌄" and travel.display_name == "Long weekend 🌄"
 assert travel.stats["total_tasks"] == travel.stats["completed_tasks"] == 1
 assert travel.progress == 1 and rail[0].completed
+assert rail[0].completed_date == datetime(2026, 12, 12, 20, 21, 22, 885006, tzinfo=UTC)
 project, result = ProjectMarkdownFormat.from_markdown((folder / "study.md").read_text())
 assert project.display_name == p.display_name and project.custom_fields == p.custom_fields
 assert project.description == p.description
