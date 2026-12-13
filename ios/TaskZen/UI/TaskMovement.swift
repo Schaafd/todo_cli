@@ -69,6 +69,7 @@ struct BoardButton: View {
         Button { desk.toggleBoard() } label: {
             Image(systemName: desk.board ? "list.bullet" : "rectangle.split.3x1")
                 .font(.body.weight(.medium))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .overlay(alignment: .bottomTrailing) {
                     if !library.hasPlus {
                         Image(systemName: "lock.fill").font(.system(size: 10))
@@ -80,6 +81,9 @@ struct BoardButton: View {
         }.buttonStyle(.plain)
             .accessibilityLabel(desk.board ? "List view" : library.hasPlus ? "Board view" : "Board view, requires Plus")
             .accessibilityIdentifier("board")
+            .accessibilityShowsLargeContentViewer {
+                Label(desk.board ? "List" : "Board", systemImage: desk.board ? "list.bullet" : "rectangle.split.3x1")
+            }
     }
 }
 

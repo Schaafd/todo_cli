@@ -129,6 +129,7 @@ struct BoardView: View {
                 Button("How to use boards", systemImage: "questionmark.circle") { desk.show(.help) }
             } label: {
                 Image(systemName: library.review != nil || library.syncProblem != nil ? "exclamationmark.icloud" : "ellipsis")
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }.accessibilityLabel("More options").accessibilityIdentifier("more")
         }.padding(.leading, 20).padding(.trailing, 10)
@@ -290,6 +291,7 @@ private struct StatusTarget: View {
                     if inline { Text(status.boardName).lineLimit(1).minimumScaleFactor(0.8) }
                     Text("\(count)").monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                 }.font(.subheadline.weight(.medium))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 if stacked {
                     Text(status == .inProgress ? "Doing" : status.boardName)
                         .font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.78)
@@ -441,7 +443,8 @@ private struct BoardCard: View {
                 Divider()
                 ItemMenu(item: item)
             } label: {
-                Image(systemName: "ellipsis").font(.headline).frame(width: 44, height: 44).contentShape(Rectangle())
+                Image(systemName: "ellipsis").font(.headline).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }.accessibilityLabel("Move or edit \(item.title)").accessibilityIdentifier("card-menu-\(item.id)")
         }.padding(2)
             .background(Color.white.opacity(active ? 0.13 : 0.075), in: RoundedRectangle(cornerRadius: 16))

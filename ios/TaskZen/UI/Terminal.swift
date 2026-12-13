@@ -39,6 +39,7 @@ struct Terminal: View {
                     if !largeText { Text("calm").fontWeight(.medium) }
                 }.frame(minWidth: 44, minHeight: 44)
             }.accessibilityIdentifier("mode").accessibilityLabel("Calm mode")
+                .accessibilityShowsLargeContentViewer { Label("Calm mode", systemImage: "sun.horizon") }
             Spacer()
             Button { desk.portal = true } label: {
                 Group {
@@ -46,15 +47,19 @@ struct Terminal: View {
                     else { Text("~/\(desk.project ?? "zen")").lineLimit(1) }
                 }.foregroundStyle(Color.sky).frame(minWidth: 44, minHeight: 44)
             }.accessibilityLabel("Open portals").accessibilityValue(desk.currentName)
+                .accessibilityShowsLargeContentViewer { Label("Portals", systemImage: "circle.circle") }
             Spacer()
             BoardButton()
             Button { desk.show(.help) } label: {
                 Text(largeText ? "?" : "[?]").foregroundStyle(Color.lilac).frame(minWidth: 44, minHeight: 44)
             }.accessibilityLabel("Help")
+                .accessibilityShowsLargeContentViewer { Label("Help", systemImage: "questionmark.circle") }
             Button { desk.show(.settings) } label: {
                 Image(systemName: "gearshape").foregroundStyle(.white).frame(width: 44, height: 44)
             }.accessibilityLabel("Settings")
+                .accessibilityShowsLargeContentViewer { Label("Settings", systemImage: "gearshape") }
         }.padding(.leading, 16).padding(.trailing, 6)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private var banner: some View {

@@ -214,11 +214,15 @@ final class AppleTests: XCTestCase {
             ("Portrait", CGSize(width: 626, height: 890), .regular, .large, true),
             ("LargerText", CGSize(width: 626, height: 890), .regular, .accessibility3, false),
             ("LargestText", CGSize(width: 358, height: 709), .compact, .accessibility5, false),
-            ("Narrow", CGSize(width: 358, height: 709), .compact, .large, false)
+            ("Narrow", CGSize(width: 358, height: 709), .compact, .large, false),
+            ("Board-LargestText", CGSize(width: 358, height: 709), .compact, .accessibility5, false)
         ]
         for mode in Mode.allCases {
             if mode != library.settings.mode { desk.toggleMode() }
             for (name, size, width, type, split) in cases {
+                let board = name.hasPrefix("Board-")
+                if desk.board != board { library.preference(\.board, board) }
+                XCTAssertEqual(desk.board, board)
                 XCTAssertEqual(Workspace.usesTwoPanes(size, width: width, text: type), split)
                 host.rootView = AnyView(Workspace()
                     .environmentObject(library)

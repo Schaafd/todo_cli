@@ -247,8 +247,10 @@ struct ListHeading: View {
                         .disabled(!library.connected || library.working)
                 } label: {
                     Image(systemName: "slider.horizontal.3").font(.body.weight(.medium))
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }.accessibilityLabel("Sort, filter and select tasks")
+                    .accessibilityShowsLargeContentViewer { Label("List options", systemImage: "slider.horizontal.3") }
             }
         }.tint(desk.scene.highlight).padding(.leading, 13)
         .padding(.trailing, desk.picking ? 8 : 0)

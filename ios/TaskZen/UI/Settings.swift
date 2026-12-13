@@ -119,7 +119,8 @@ struct ShortcutsView: View {
             }
             Section("Moving tasks") {
                 Text("Choose Sort by → Manual to drag the handle on any list. Drop above or below the center of a task, or tap the handle to move it up or down.")
-                Text("With Plus, tap the board icon to see status columns. Swipe to a column, drag a card to a status at the top, or open its menu to choose a new status. Completed cards stay on date and project boards. Status filters still apply.")
+                Text("With Plus, tap the board icon. Hold a card’s title until it lifts. Drag to a status at the top, or to the top or bottom half of a card. The line shows where it will go.")
+                Text("Tap a card’s menu for the same moves. Completed cards stay on date and project boards. Status filters still apply.")
             }
             Section("Commands") {
                 ForEach(["add Take a walk #health due today", "batch Buy bread then call Kai", "steps Weekend: pack, book a train", "quick Keep @work literal", "list -p studio --pinned",
