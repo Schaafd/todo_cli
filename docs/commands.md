@@ -26,6 +26,18 @@ todo quick -- "--title beginning with dashes"
 | `energy:low`, `energy:medium`, `energy:high` | Energy level for recommendations |
 | `[PIN]` | Pin to the top of the agenda |
 
+For the [Task Zen beta](../INSTALLATION.md#task-zen-for-iphone-and-icloud-drive), use `todo-zen` to work in iCloud Drive or `todo` for the regular profile. The same scheduling flags work with either command.
+
+```sh
+todo-zen add "Pay all my bills tomorrow at 4 pm" -p home
+todo-zen quick "Call Sam" --due Friday --at "4 pm" --remind 30m
+todo-zen edit 12 --at 16:30 --remind 1d
+todo-zen edit 12 --remind none
+todo-zen list --sort manual
+```
+
+Replace `12` with an existing ID. A time without a day uses its next occurrence. Supported values for `--remind` are `on-time`, `5m`, `15m`, `30m`, `1h`, `2h`, `1d`, `2d`, `1w` and `none`. `--at none` clears both the time and alert. The CLI writes this information to the project. [Task Zen or Apple Reminders delivers the alert](../ios/TaskZenGuide/README.md#capture-and-reminders) after sync. Use `s` in the dashboard to reach Manual, then Shift+↑ or Shift+↓ to reorder tasks. Press `u` to undo.
+
 Use `--tag` (`-t`) or `--context` (`-c`) to choose which field stores a name. Repeat either option. `--due` and `--priority` override the parsed values. `quick` keeps the title literal and takes the same explicit options. `add --suggest` and `add --dry-run` leave tasks untouched.
 
 ## Plan and review
@@ -43,7 +55,7 @@ todo board --group-by status
 todo recommend --context office --energy medium --time 30 --explain
 ```
 
-The default order puts pins first, then earlier due dates, higher priorities and lower IDs. Undated tasks follow dated ones within each pin group. `--sort` accepts `agenda`, `priority`, `due`, `created`, `project`, `status`, `text` and `id`. Use `-r` to reverse and `-l 0` to remove the row limit. `list --tag` checks tags and contexts. Search distinguishes them.
+The default order puts pins first, then earlier due dates and times, higher priorities and lower IDs. Undated tasks follow dated ones within each pin group. `--sort` accepts `agenda`, `manual`, `priority`, `due`, `created`, `project`, `status`, `text` and `id`. Use `-r` to reverse and `-l 0` to remove the row limit. `list --tag` checks tags and contexts. Search distinguishes them.
 
 Open includes pending, in-progress and blocked work. `--status` accepts `pending`, `in_progress`, `blocked`, `completed` and `cancelled`. Use `--all` to include archived work. For a focused view, choose `--today` or `--overdue`. `board` can group by `priority`, `tag` or `context` as well as `status`.
 

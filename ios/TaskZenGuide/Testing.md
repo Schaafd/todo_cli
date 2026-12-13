@@ -2,7 +2,7 @@
 
 [User guide](README.md) · [GitHub workflow](../../.github/workflows/task-zen.yml) · [Shared Xcode scheme](../TaskZen.xcodeproj/xcshareddata/xcschemes/TaskZen.xcscheme)
 
-From a checkout on macOS, use **Xcode 27.1 or later** for iPhone Duo. Select the TaskZen scheme. ⌘R launches the app and ⌘U runs its hosted tests and interface flows. To run the portable checks without Xcode, install the Command Line Tools and [uv](https://docs.astral.sh/uv/) and run from the repository root.
+From a checkout on macOS, use **Xcode 27.1 or later** for iPhone Duo. Install the [Metal Toolchain](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components) for portal shaders and the matching iOS runtime. Select the TaskZen scheme. ⌘R launches the app and ⌘U runs its hosted tests and interface flows. To run the portable checks without Xcode, install the Command Line Tools and [uv](https://docs.astral.sh/uv/) and run from the repository root.
 
 ```sh
 uv run --locked sh ios/TaskZenTools/check-core.sh
@@ -12,7 +12,7 @@ The script builds a temporary Swift executable. A Python fixture sends real `Pro
 
 For a longer offline check, run `uv run --locked sh ios/TaskZenTools/check-core.sh --stress`. The [stress test](../TaskZenChecks/SyncStress.swift) changes independent fields across 13 tasks for 500 sync cycles. It reopens the encoded workspace after each exchange, checks the shared and private fields, and requires the next sync to have zero writes. This test simulates the remote rows. The iOS tests below cover EventKit itself.
 
-The [Actions workflow](https://github.com/Schaafd/todo_cli/actions/workflows/task-zen.yml) selects available simulators with `simctl`. The phone and Duo run in separate jobs. Each job captures example screens from the compiled app, runs unit and UI tests, then uploads previews. The interface tests exercise task creation, editing, adding a subtask from the keyboard, undo, relaunch, project selection, commands, search, larger text and a paused focus session across both modes. The search tests check that an edit, a changed query, a different search scope or a timed deferral invalidates an earlier result. The Duo job also builds an unsigned Release for physical devices and packages a Debug simulator app. No private signing keys are required by CI.
+The [Actions workflow](https://github.com/Schaafd/todo_cli/actions/workflows/task-zen.yml) selects available simulators with `simctl`. The phone and Duo run in separate jobs. Each job captures example screens from the compiled app, runs unit and UI tests, then uploads previews. The interface tests exercise task creation, editing, a locked upgrade with draft recovery, batch review, adding a subtask from the keyboard, board drag and drop, undo, relaunch, project selection, commands, search, larger text and a paused focus session across both modes. The search tests check that an edit, a changed query, a different search scope or a timed deferral invalidates an earlier result. The Duo job also builds an unsigned Release for physical devices and packages a Debug simulator app. No private signing keys are required by CI.
 
 The Duo exposes two displays. The workflow folds or opens the simulator and captures the active panel in each pose. The UI test opens the simulator, changes selection and mode, and folds it back with an unsaved edit. CI captures the active inner display during the test, rejects blank frames and verifies the saved title and selection on the outer display. Separately, a layout test renders the same workspace at compact, narrow and regular sizes in both modes with different text sizes. The `task-zen-layouts` artifact contains the test attachments.
 
@@ -28,6 +28,9 @@ The [native XCTest hinge control](https://developer.apple.com/documentation/xcui
 | [ReminderSync](../TaskZen/Core/ReminderSync.swift), [Reminders](../TaskZen/Apple/Reminders.swift), [Library](../TaskZen/Apple/Library.swift) | Reminders reconciliation, EventKit adapter, foreground sync and local commit |
 | [Desk](../TaskZen/UI/Desk.swift), [Workspace](../TaskZen/UI/Workspace.swift) | Shared selection, keyboard controls, panels, lifecycle and adaptive layout |
 | [Atmosphere](../TaskZen/UI/Atmosphere.swift), [Sound](../TaskZen/Apple/Sound.swift) | The visual transition, completion wave, chime and music |
+| [Schedule parser](../TaskZen/Core/SchedulePhrase.swift), [Batch capture](../TaskZen/Core/BatchCapture.swift), [Alerts](../TaskZen/Apple/TaskAlerts.swift) | Local interpretation, review, batch insertion, notification reconciliation and tap handling |
+| [Scenes](../TaskZen/Core/Scenes.swift), [Portal shader](../TaskZen/UI/Portal.metal), [Board](../TaskZen/UI/Board.swift) | Scene selection, full-screen transitions and the five status columns |
+| [Plus](../TaskZen/Apple/PlusStore.swift), [Membership](../TaskZen/UI/Membership.swift) | Verified StoreKit access, purchase, restore and management |
 | [Core tests](../TaskZenChecks/ZenCheck.swift), [iOS tests](../TaskZenChecks/AppleTests.swift), [UI tests](../TaskZenChecks/FlowTests.swift) | Checks for parsing, disk safety, reconciliation, audio resources and complete user actions |
 
 ## Data contract
@@ -36,19 +39,35 @@ The authoritative exchange files are `projects/<name>.md` in a user-selected fol
 
 A project uses YAML front matter followed by prose and checkbox rows. Names use 1–240 UTF-8 bytes, with no leading dot, slash, backslash or control character. Wrapped project descriptions, including prose that looks like a checkbox, stay separate from the task rows. Checked titles support 1–500 single-line characters. The visible checkbox, inline tokens and HTML metadata must travel together. Leave the `<!-- id:… -->` and `<!-- todo:… -->` comments intact. A task date is a calendar label. The original time and offset are retained when changing a day. Timestamps for edits and completions represent instants.
 
+The Swift and Python models share these optional Markdown `custom_fields`. Older tasks can omit every field.
+
+| Field | Meaning |
+| --- | --- |
+| `zenDueTime` | Local wall-clock `HH:mm` on the task's existing due day |
+| `zenAlertMinutes` | Minutes before due. Zero means on time. Absent means no alert. Supported values are 0, 5, 15, 30, 60, 120, 1440, 2880 and 10080 |
+| `zenOrder` | Signed integer for the manual list and board order. Missing values default to `min(id, 4000000000) × 1048576`. Equal ranks use task ID. Moving usually adjusts one row |
+
+The app reschedules local alerts after edits, undo, sync, restoration and significant clock changes. An open task with a confirmed matching native alarm is excluded. Local alerts for a day or week use calendar arithmetic across daylight saving changes. EventKit relative offsets are measured in seconds.
+
 Task Zen uses `custom_fields.zenReminder` for a SHA-256 digest of the external reminder ID when available. The raw local EventKit identifiers and each route’s previous shared fields are stored in the app. `zenUseDescription` keeps a previously shared description from falling back to separate notes if the description is cleared in any of the three editors. `zenManagedRepeat` and `zenNextID` prevent repeated creation of an occurrence. The CLI preserves these custom fields.
 
 An atomic local file in Application Support stores the current book, up to 100 reversible changes, preferences, searches, focus data, a Drive bookmark and synchronization bases. A previous version and a manual snapshot are separate files. Recovery saves a copy of the current file and disconnects external services. The format version is checked on load.
 
 The folder uses the [directory picker and security-scoped access](https://developer.apple.com/documentation/uikit/providing-access-to-directories). Files may be on iCloud Drive or another writable provider. The app coordinates access, checks for unresolved provider conflicts, uses the CLI write lock when writing, compares the original bytes and reads back its proposed Markdown before replacing files. Multi-file updates attempt rollback if a write fails. File coordination and a local lock cannot serialize concurrent edits on separate offline devices.
 
-[EventKit full access](https://developer.apple.com/documentation/eventkit/accessing-the-event-store) is requested only from the list chooser. Each connection targets one writable calendar. The app refetches before committing a reviewed batch. Existing Reminders alarms and repeat rules remain owned by the system. File and EventKit commits are independent. Sync can be retried after interruption. Avoid sharing a list with more than one active bridge.
+[EventKit full access](https://developer.apple.com/documentation/eventkit/accessing-the-event-store) is requested only from the list chooser. Each connection targets one writable calendar. The app refetches before committing a reviewed batch. One relative, supported time alarm round-trips through the shared fields. The app preserves custom, multiple, absolute and location-based alarms and native repeat rules. File and EventKit commits are independent. Sync can be retried after interruption. Avoid sharing a list with more than one active bridge.
 
 ## Test boundaries
 
-Debug launch flags `--zen-sample`, `--zen-terminal`, `--zen-projects` and `--zen-scene=Grove` use example tasks in a simulator. `--zen-blank` uses a separate temporary test folder. `--zen-reset` only resets that test folder when combined with `--zen-blank`. Device releases exclude those fixtures. The optional Mac preview always uses the temporary sample data. The preview and sample workspaces cannot connect external folders or lists.
+Debug launch flags `--zen-sample`, `--zen-terminal`, `--zen-projects`, `--zen-board`, `--zen-transition` and `--zen-scene=Grove` use example tasks in a simulator. `--zen-blank` uses a separate temporary test folder. `--zen-reset` only resets that test folder when combined with `--zen-blank`. Device releases exclude those fixtures. The optional Mac preview always uses the temporary sample data. The preview and sample workspaces cannot connect external folders or lists.
 
 The EventKit integration test requires a disposable simulator. The hosted workflow pre-grants access there and writes a marker in the test app’s container. The test creates a unique calendar on a local source, reads only that calendar, and removes it at teardown. It also reloads the saved links, edits project Markdown separately, changes a reminder in a second EventKit store and checks that all three copies agree. A timed reminder exercises preservation of a time, time zone, alarm and URL after changing its due day. It skips on an ordinary local run and is excluded on physical devices. Folder tests use temporary directories and the real file coordinator. They do not sign in to a cloud account.
+
+## StoreKit checks
+
+`TaskZenTests` contains [Plus.storekit](../TaskZenChecks/Plus.storekit). A local `SKTestSession` tests monthly and annual products, purchase, restore and expiration. The catalog belongs to the test target alone. The release archive checks exclude it. No switch in a device build grants access. Use `--zen-sample` with `--zen-free` to inspect the locked experience on a Debug simulator. An unmodified sample simulates Plus. Sample workspaces cannot purchase.
+
+The official bundle uses `com.schaafd.TaskZen.plus.monthly` and `com.schaafd.TaskZen.plus.yearly` in the Task Zen Plus subscription group at the same service level. Only verified current entitlements unlock these features. Product prices come from StoreKit. The US fallback labels are informational and purchases remain disabled when products are unavailable. Verify the live catalog in [TestFlight](TestFlight.md#test-plus). Sandbox testing is separate from submitting subscriptions or a build for public review.
 
 ## Internal TestFlight builds
 

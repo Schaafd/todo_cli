@@ -28,6 +28,8 @@ In the dashboard, press `a`, type `Send proofs #press due tomorrow` and press En
 
 [Task Zen](ios/TaskZenGuide/README.md) opens these same Markdown projects on iPhone. Choose a landscape and a score in Calm mode or switch to the keyboard dashboard in Terminal mode. You can also pair a project with an Apple Reminders list. Both connections are optional.
 
+The free app includes timed reminders, natural-language batches and four backgrounds. [Task Zen Plus](ios/TaskZenGuide/README.md#task-zen-plus) adds seven scene packs, subtask creation and boards for $4.99/month or $49.99/year in the US. The CLI works independently of the iPhone subscription.
+
 [See the app and listen](ios/TaskZenGuide/README.md) · [TestFlight for invited testers](ios/TaskZenGuide/TestFlight.md) · [Build in Xcode](ios/TaskZenGuide/README.md#run-on-iphone) · [Share projects through iCloud Drive](ios/TaskZenGuide/README.md#share-projects-through-icloud-drive) · [Try the Mac preview](ios/TaskZenGuide/README.md#try-it-on-a-mac)
 
 ### Get the Task Zen beta on your Mac
@@ -64,7 +66,8 @@ A task pinned and due today appears once in the splash, under Pinned. It still c
 | Home / End or `g` / `G` | Jump to the first or last task |
 | Page Up / Page Down | Move by a screenful |
 | `/` or Ctrl+F | Filter the current view as you type. Enter keeps the filter. Esc clears it |
-| `s` | Cycle agenda, priority, ID and title order |
+| `s` | Cycle agenda, priority, ID, title and manual order |
+| Shift+↑ / Shift+↓ | Move the selected task up or down in Manual order. `u` undoes a move |
 | `a` / `n` | Add in one line / open the full editor |
 | `i` | Read full details and notes, including on narrow screens |
 | Enter or `e` | Edit the selection |
@@ -143,7 +146,7 @@ A project backup covers tasks and project metadata. Copy the whole `~/.todo` fol
 
 ## Update or uninstall
 
-Rerun the install command above for the latest version. To uninstall without a checkout, run the following.
+Rerun your [stable](#get-started) or [Task Zen beta](#get-the-task-zen-beta-on-your-mac) installer to stay on the same channel. To uninstall without a checkout, run the following.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Schaafd/todo_cli/master/install.sh | sh -s -- uninstall

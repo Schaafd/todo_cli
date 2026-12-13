@@ -5,10 +5,18 @@ All notable changes to the Todo CLI project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Task Zen 1.1 · iPhone and iPhone Duo beta
+
+- Switch projects and lists with Prism warp, Vortex, Tidal ripple, Soft fade or Off. Choose a scene for each list or project. Reduce Motion takes precedence.
+- Enter times and alerts in plain English, review pasted lists, schedule local notifications and exchange supported alarms with Apple Reminders.
+- Use the free Manual sort with drag handles, keyboard moves and undo. Task Zen Plus adds 23 backgrounds, subtask creation and status boards. The US plans are $4.99 monthly and $49.99 annually.
+- [Try the three-way sync check](ios/TaskZenGuide/TestFlight.md) and [read the new controls](ios/TaskZenGuide/README.md).
+
 ## [0.4.0] - Task Zen beta
 
 - Install `todo-zen` alongside `todo` for an isolated iCloud Drive workspace with automatic dashboard reload.
 - Capture due times and alerts in natural language, edit them in the dashboard or use `--at` and `--remind`. Read, edit and undo without losing Task Zen fields.
+- Choose `--sort manual` or press `s` in the dashboard for Task Zen ordering. Use Shift+↑ or Shift+↓ and undo across projects.
 - Exchange schedules with the iPhone app and Apple Reminders. Keep the original profile separate when installing, updating and uninstalling.
 
 ## [0.3.0] - Unreleased

@@ -3,33 +3,42 @@
 This beta is invitation only. You can test sync on an iPhone without Xcode, a cable or a Mac.
 
 1. Install [TestFlight from Apple](https://apps.apple.com/us/app/testflight/id899247664).
-2. On your iPhone, open the invitation for **Task Zen – Calm To-Do Lists**. Tap **View in TestFlight**, accept the invitation and tap **Install**. If you already accepted, open TestFlight and find Task Zen under Apps.
+2. On your iPhone, open the invitation for **Task Zen – Calm To-Do Lists**. Tap **View in TestFlight**, accept the invitation and tap **Install**. If you already accepted, open TestFlight, find Task Zen under Apps and tap **Update**. Keep the existing installation to preserve its local data.
 3. Open **Task Zen**. It starts with a local workspace. Each connection below has its own preview and confirmation.
 
-## Try both directions with one task
+## Use an existing test project
 
-Start with an empty Task Zen workspace. The folder receives **every project**. The Reminders connection exchanges **one project and its entire list**, including completed items. If you see personal tasks in a preview, tap **Cancel review**.
+If the Task Zen folder and trial list are already set up, **skip creation**. The phone is the bridge between the Mac’s Markdown and Apple Reminders. Keep Task Zen open when testing. The first folder connection exchanges every project in both workspaces. A Reminders connection exchanges the entire selected project and list, including completed items. If the preview includes unexpected data, tap **Cancel review**.
 
-1. In **Files → iCloud Drive**, create an empty private folder named **Task Zen Test**. In Apple Reminders, create a new empty list with that name.
-2. In Task Zen, tap **+**, enter `Watch the sunrise #trial`, check that the project is **trial** and tap **Add**. Find it under **Portals → Projects → trial**.
-3. Open **… → Sync & backup → Choose a folder in Files**. Select **Task Zen Test** in iCloud Drive, check the outgoing task and tap **Connect and sync**. Look for `projects/trial.md` in that folder. Use **Keep Downloaded** in Files if needed.
-4. Under **Sync & backup**, tap **Choose a Reminders list**, allow full Reminders access and select the **trial** project and **Task Zen Test** list. Tap **Preview two-way sync**, review the one outgoing task and tap **Connect and sync**. Pair this list on only one phone.
-5. In Reminders, rename the new reminder to **Watch the sunset**. Return to Task Zen and tap **Sync now**. Check that the new title appears in both the app and the Markdown file.
-6. Finish the task in Task Zen. Check completed items in Reminders and the checked box in `trial.md`. Reopen it in Reminders and return to Task Zen. The task should be open again, with no duplicate.
+1. On the Mac, run `todo-zen info`, then `todo-zen --plain list --project trial --all`. Check the trial tasks in **Reminders → Task Zen Test**. Wait until iCloud Drive and Reminders have delivered them to the iPhone.
+2. On the iPhone, open **Task Zen → … → Sync & backup**. If the folder is already connected, use **Sync now**. Otherwise choose **Choose a folder in Files → iCloud Drive → Task Zen**. Select the parent of `projects`. Review the incoming rows and tap **Connect and sync**. Use **Keep Downloaded** in Files.
+3. Under **Choose a Reminders list**, grant full access. Select project **trial** and list **Task Zen Test**. Tap **Preview two-way sync**. When the two sides contain the same tasks, expect links for the matching pairs. Check the titles and counts before confirming. If already paired, use **Sync now**. Use one phone for this pairing.
+4. On the Mac, run `todo-zen tui` and filter by `#trial`. After each test below, return to Task Zen to sync, wait for iCloud, then press `r` in the terminal. Look for a single copy in all three places.
 
-Task Zen checks for changes after edits, while open and when you return. Give iCloud time to deliver each edit before making the next one. If the copies disagree, use **Compare fields** before choosing what to keep. [More on how sync works](README.md#share-projects-through-icloud-drive).
+| Start here | Try this | Check the other two |
+| --- | --- | --- |
+| Mac | Rename a test task using `e` and save with Ctrl+S | The phone and Reminders show the new title |
+| iPhone | Complete the other test task | Reminders shows it completed and the TUI shows it under `9` |
+| Reminders | Reopen that task and change its due time | Task Zen shows it open with the new time. The Mac shows it under `1` |
+| iPhone | In trial, add `Pay all my bills tomorrow at 4 pm`, then set **Remind me → 30 minutes before** | The Mac shows 16:00 and a 30-minute alert. Check the due time and alarm in Reminders |
 
-### Optional Mac check
+For a short alert test, use a time a few minutes in the future and choose **On time**. Allow notifications in iOS Settings. A matching synced alarm goes through Apple Reminders. An unpaired task uses Task Zen's local notifications. Test one at a time.
 
-On a Mac using the same iCloud Drive, wait for the folder to download in Finder. From this checkout with [Todo CLI installed](../../INSTALLATION.md), run the following in a new Terminal window.
+## Starting from scratch
 
-```sh
-export TASK_ZEN_DIR="$HOME/Library/Mobile Documents/com~apple~CloudDocs/Task Zen Test"
-./ios/TaskZenTools/todo-zen list --project trial --all
-./ios/TaskZenTools/todo-zen add 'From the Mac' --project trial
-```
+If you have no test workspace, begin with an empty installation or a workspace containing only test data.
 
-Return to Task Zen and sync. **From the Mac** should appear once in the project and once in the paired list. Finish it on the phone and repeat the **list** command after iCloud delivers the edit. The launcher keeps your usual CLI profile separate.
+1. Create one private folder called **Task Zen** in **Files → iCloud Drive** and one empty **Task Zen Test** list in Reminders.
+2. In Task Zen, choose **+**, enter `Watch the sunrise #trial` and tap **Add**. Connect the folder and then the list using steps 2 and 3 above. Expect one outgoing task on each connection.
+3. Rename the reminder, return to Task Zen and check the new title. Complete it on the phone and reopen it in Reminders. If you have a Mac, [install the beta commands](../../INSTALLATION.md#task-zen-for-iphone-and-icloud-drive) and try `todo-zen --plain list --project trial --all`.
+
+[How sync handles conflicts and offline edits](README.md#share-projects-through-icloud-drive)
+
+## Test Plus
+
+Use **… → Settings → Task Zen Plus**. The US plans cost $4.99 monthly and $49.99 annually. Choose either plan and check the Apple confirmation sheet for the test environment. [Apple runs TestFlight purchases in the sandbox and accelerates renewals](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testing-subscriptions-and-in-app-purchases-in-testflight). A beta purchase does not buy a production subscription.
+
+Try a locked scene, create subtasks and move a card on a board. Relaunch and check **Restore Purchases** if access is missing. If products do not load, check your connection and storefront, then retry. You can still test all three sync paths for free.
 
 ## Updates, troubleshooting and cleanup
 

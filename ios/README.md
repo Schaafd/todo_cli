@@ -1,6 +1,6 @@
 # iOS apps
 
-Use [Task Zen](TaskZenGuide/README.md) for iPhone and iPhone Duo. Open `TaskZen.xcodeproj` for the offline SwiftUI app, Calm and Terminal modes, iCloud Drive and Apple Reminders. The two projects have separate app identities and storage.
+Use [Task Zen](TaskZenGuide/README.md) for iPhone and iPhone Duo. Open `TaskZen.xcodeproj` for the offline SwiftUI app, Calm and Terminal modes, timed alerts, iCloud Drive and Apple Reminders. [Task Zen Plus](TaskZenGuide/README.md#task-zen-plus) adds more backgrounds, subtask creation and boards. The two projects have separate app identities and storage.
 
 <p>
   <img src="../docs/images/task-zen/Calm.jpg" width="31%" alt="Today over the lake in Calm, with four tasks left and two completed">

@@ -1,8 +1,8 @@
 # Task Zen
 
-One workspace, two ways to use it. Start with a quiet landscape in Calm, or switch to Terminal for a numbered list, a command prompt and keyboard shortcuts. Both modes edit the same tasks. Everything runs on the device, including the music.
+One workspace, two ways to use it. Start with a quiet landscape in Calm, or switch to Terminal for a numbered list, a command prompt and keyboard shortcuts. Both modes edit the same tasks. You can capture, search and finish tasks offline. Sync and Task Zen Plus are optional.
 
-[TestFlight beta](TestFlight.md) · [Try it on a Mac](#try-it-on-a-mac) · [Build for iPhone](#run-on-iphone) · [Prebuilt simulator app](#use-the-simulator-download) · [Connect the CLI](#share-projects-through-icloud-drive) · [Connect Reminders](#sync-with-apple-reminders) · [Keyboard guide](#use-a-keyboard) · [Recovery](#recover-a-workspace)
+[Install the beta](TestFlight.md) · [Capture and reminders](#capture-and-reminders) · [Boards](#lists-and-boards) · [Plus](#task-zen-plus) · [Try it on a Mac](#try-it-on-a-mac) · [Build for iPhone](#run-on-iphone) · [Prebuilt simulator app](#use-the-simulator-download) · [Connect the CLI](#share-projects-through-icloud-drive) · [Connect Reminders](#sync-with-apple-reminders) · [Keyboard guide](#use-a-keyboard) · [Recovery](#recover-a-workspace)
 
 <p>
   <img src="../../docs/images/task-zen/Calm.jpg" width="31%" alt="Today over the lake in Calm, with four tasks left and two completed">
@@ -31,7 +31,7 @@ With recent Apple Command Line Tools on a Mac, run this to build and open an int
 ./ios/TaskZenTools/mac-preview.sh
 ```
 
-The preview uses sample tasks in memory, so you can try a project, complete a task or start a focus session without changing your own lists. Sync is disabled. Quit and reopen to reset. You can reopen it from `dist/TaskZen/Task Zen Preview.app`. This is a local build for the Mac that compiled it.
+The preview uses sample tasks and simulated Plus access in memory, so you can try a project, complete a task or start a focus session without changing your own lists. Purchases, notifications and sync are disabled. Portals use a simplified zoom on this build. Quit and reopen to reset. You can reopen it from `dist/TaskZen/Task Zen Preview.app`. This is a local build for the Mac that compiled it.
 
 ## Run on iPhone
 
@@ -39,7 +39,7 @@ Have a private TestFlight invitation? [Install directly on iPhone and try both s
 
 To build from source, use the steps below. The app targets iOS 17 and later. Use Xcode 27.1 or later for iPhone Duo and its two display sizes. See [Apple’s iPhone Duo guide](https://developer.apple.com/videos/play/tech-talks/111461/).
 
-1. Install Xcode, open it once and let the components finish installing. For Simulator, install an iOS runtime in **Xcode → Settings → Components**.
+1. Install Xcode, open it once and let the components finish installing. In **Xcode → Settings → Components**, install the **Metal Toolchain** for portals and an iOS runtime for Simulator.
 2. Run `open ios/TaskZen.xcodeproj` and choose the **TaskZen** scheme.
 3. For a simulator, select the device and press **⌘R**. For your phone, connect it to your Mac, add your Apple Account in Xcode settings and select the phone. On the **TaskZen** target under **Signing & Capabilities**, choose your team and set a unique bundle identifier. Leave automatic signing enabled.
 4. Press **⌘R** and follow any trust or Developer Mode prompts on your devices. The first real launch opens an empty, local workspace. Choose **+** to make your first task.
@@ -52,7 +52,7 @@ For a simulator you can also skip the project window.
 ./ios/TaskZenTools/run.sh "iPhone 17" --terminal
 ```
 
-The optional flags start with temporary examples on a Debug simulator. External sync is disabled for these examples. Run without them for the simulator’s persistent workspace. On a narrow display, the list fills the available width. On a wide display, tap a different task to select it, then tap it again to edit. The second pane shows the selection and its actions. At accessibility text sizes Task Zen uses one larger pane. In Terminal, tap the mint list name to switch views. The priority moves below each task to leave more room for the title.
+The optional flags start with temporary examples and simulated Plus access on a Debug simulator. Purchases, notifications and external sync are disabled for these examples. A personal build with a different bundle identifier has no access to the official App Store products. Run without them for the simulator’s persistent workspace. On a narrow display, the list fills the available width. On a wide display, tap a different task to select it, then tap it again to edit. The second pane shows the selection and its actions. At accessibility text sizes Task Zen uses one larger pane. In Terminal, tap the mint list name to switch views. The priority moves below each task to leave more room for the title.
 
 ### Use the simulator download
 
@@ -77,7 +77,7 @@ For several booted devices, replace `booted` with the identifier from `xcrun sim
   <img src="../../docs/images/task-zen/Duo-Terminal.png" width="31%" alt="The compact terminal with a numbered list and keyboard shortcuts">
 </p>
 
-On the outer display, you get one list. Open the Duo for a side-by-side view. In Calm the selected task sits over the landscape. In Terminal its details and shortcuts appear on the right. Both modes keep the same selection.
+On the outer display, you get one list. Open the Duo for a side-by-side view. In Calm the selected task sits over the landscape. In Terminal its details and shortcuts appear on the right. Both modes keep the same selection. Board view shows more columns as the display widens.
 
 <p>
   <img src="../../docs/images/task-zen/Duo-Inner-Calm.jpg" width="98%" alt="Open Duo showing the selected task over a mountain lake on the left and the Today list on the right">
@@ -91,14 +91,58 @@ Captured on the outer and inner displays of the iPhone Duo simulator using examp
 
 1. Tap **+** and enter `Send proofs #studio @print due Friday ~high est:20m [pin]`. Check the preview and tap **Add**. Turn off **Recognize fields** if the marks are part of the title.
 2. Tap the circle to finish. A ripple, chime and haptic confirm completion. Tap **Undo** on the message or use **… → Undo**. Visit **Portals → Lists → Completed** to reopen older work.
-3. Tap a title to edit. Add notes, subtasks, dates, a repeat schedule, dependencies or time estimates. When the keyboard is open, tap **Subtask** to jump to the next subtask field. **Save** commits the parent and staged subtasks together. Touch and hold a row for details, focus, pin, archive or delete.
+3. Tap a title to edit. Add notes, dates, a repeat schedule, dependencies or time estimates. With Plus, add subtasks. When the keyboard is open, tap **Subtask** to jump to the next subtask field. **Save** commits the parent and staged subtasks together. Touch and hold a row for details, focus, pin, archive or delete.
 4. Tap the heading or **Portals**. **Lists** has the dashboard views and saved searches. **Projects** has a landscape for each project. Choose **+** there to make an empty project. Within a project, the Lists tab offers both project-only and global views. Swipe the landscape horizontally to cycle lists.
 5. Tap the music note for the current score. **… → Scene & sound** changes the landscape, music and volume. From a project you can assign a separate scene. Tap the reflection to read another. Music stops when the app goes into the background.
 6. Tap **Terminal** for the console. Tap **calm** or type `calm` at the prompt to return. The selected task, list and search carry across.
 
 Use the sliders beside the progress ring to sort, filter or select multiple tasks. Tap the progress ring for **Activity**, including a week of completions, time logged and suggestions that fit your time and energy. Activity dates use your local time zone. A task’s due date stays on the calendar day you chose when you travel.
 
-### Start a focus session
+## Capture and reminders
+
+**Single** shows the title, destination, due time and alert before you tap **Add**. Try one example at a time.
+
+| What you type | What you get |
+| --- | --- |
+| `Pay all my bills tomorrow at 4 pm` | Pay all my bills, due tomorrow at 4 PM with an alert at 4 PM |
+| `Call Kai tomorrow at 4 pm, remind me 30 minutes before` | A 4 PM deadline and a 3:30 PM alert |
+| `Book train on Friday at noon a day before` | A Friday noon deadline and a Thursday noon alert |
+| `Stretch in 45 minutes` | An alert and deadline 45 minutes from now |
+| `Read #studio @print due Friday ~high [pin]` | A pinned high-priority task in Studio, tagged print, with a due day |
+
+A time by itself uses its next occurrence. A day by itself has no automatic alarm. Morning, afternoon and evening on a date mean 9 AM, 2 PM and 6 PM. Review the preview when a word like “Friday” belongs in a title. Turn off **Recognize fields** to keep the words literally.
+
+To change an alert, open the task, pick a due date, turn on **Due time** and choose **Remind me**. Options include Off, On time, 5, 15 or 30 minutes, 1 or 2 hours, 1 or 2 days and 1 week before. A time in the past won't produce a late alert. Remove the time to clear its alert.
+
+Allow notifications when prompted or go to **… → Settings → Reminders**. Task Zen schedules the next 60 local alerts at most and replenishes the queue as you use the app. If more are waiting, open the app regularly. Tap an alert to reach its task. A matching alarm on a connected list is delivered by Apple Reminders after sync. Check notification permissions for both apps. Keep Task Zen open long enough to receive changes from another device.
+
+### Turn a note into tasks
+
+1. Tap **+ → Multiple**. Paste one item per line, separate items with semicolons, or type `Call Kai tomorrow at 4 pm then book a train on Friday`. Bullet lists and common action phrases work too.
+2. Tap **Review**. Check the split, titles and dates. Edit lines or use **…** to move or remove one. **Back** returns the edited lines to the input area. To split strictly by lines, disable **Recognize fields** before review.
+3. Tap **Add** with the count. You can add up to 100 rows at once. One **Undo** reverses that save.
+
+**Subtasks** in Plus treats the first line as the parent. Try `Plan dinner #home: choose a menu, invite Sam, buy groceries`. Check that the first row is the parent before you save. For an existing parent, open it and choose **Subtasks → Generate steps from text**, review the suggestions, tap **Stage** and save the parent. The steps share the parent's project. Splitting runs on the device and uses the actions in your text.
+
+## Lists and boards
+
+For a custom list order, choose **Sliders → Sort by → Manual**. Drag a row by its handle to the upper or lower half of another row. You can also tap the handle to move up or down. Choose another sort to see a different order without losing your arrangement.
+
+With Plus, tap the three-column button beside the list controls or type `board` in Terminal. Swipe sideways for **To do**, **In progress**, **Blocked**, **Done** and **Cancelled**. Use the status buttons above the cards to jump to a column or drop a card on a status, even if the column is offscreen. Drag above or below a card to reorder. Tap **…** on a card or use VoiceOver actions for the same moves. Tap the list icon to switch back.
+
+The board keeps your project, date, pins and search filters. Project and date boards include matching completed and cancelled tasks so you can bring them back. A status-specific view like Blocked only shows matching cards. When a move takes a task outside the filter, open **Portals → All open** or **All tasks** to find it. Moving to Done also runs your normal repeat rule. Use **Undo** for an accidental move.
+
+## Task Zen Plus
+
+The free iPhone app includes Calm and Terminal, lists, projects, the four Essentials scenes, portal animations, music, ordinary batch entry, reminders, focus, manual sorting, iCloud Drive and Apple Reminders sync.
+
+**Task Zen Plus** unlocks seven more background packs, adding and generating subtasks, and boards. Choose **… → Settings → Task Zen Plus**. US pricing is **$4.99 per month** or **$49.99 per year**, billed for the full period. The two plans unlock the same features. The initial subscription catalog is set up for the US storefront. Confirm the price and period in Apple's purchase sheet. [TestFlight purchases use Apple's sandbox](TestFlight.md#test-plus).
+
+Use **Restore Purchases** with the same Apple Account to recover access. A live subscription renews until cancelled through **Manage Subscription** or **Settings → Apple Account → Subscriptions**. Deleting the app does not cancel it. If access ends, tasks, relationships and manual order are retained. Existing subtasks still sync and can be edited and completed. Your premium scene assignments are saved and an available background appears until access returns. The standalone CLI continues to work independently.
+
+[Privacy policy](Privacy.md) · [Terms of use](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/)
+
+## Start a focus session
 
 Tap **Focus** and choose a task, or use **Open focus** to track time without a task. Tap the duration to pick a preset from one minute to two hours. Use **−** and **+** for one-minute adjustments. To change the default, go to **… → Settings → Focus**.
 
@@ -114,7 +158,22 @@ In **… → Settings**, adjust contrast, compact rows, reflections, chimes, hap
   <img src="../../docs/images/task-zen/Dune.jpg" width="31%" alt="A soft sunset behind amber dunes">
 </p>
 
-Each scene has an original instrumental loop. Play or pause with the music note. Switch projects while listening to hear the tracks fade into each other. Try [Stillwater](../TaskZen/Media/Tarn.m4a), [Cedar light](../TaskZen/Media/Grove.m4a), [Moon tide](../TaskZen/Media/Tide.m4a) or [Amber dunes](../TaskZen/Media/Dune.m4a). The [completion chime](../TaskZen/Media/Bloom.wav) works independently of the music.
+Open **… → Scene & sound**. Choose **This list** for the current view, **Project** for the project you have open or **Default** for any view without a more specific choice. Choose a pack and tap a tile to apply it. A list inside a project has its own setting, separate from the same list across all projects. **Use inherited background** removes an override. Imported projects get an Essentials scene until you change or clear it.
+
+| Pack | Scenes |
+| --- | --- |
+| Essentials · Free | Stillwater, Cedar light, Moon tide, Amber dunes |
+| Landscapes · Plus | Polar sky, Rice terraces |
+| Animals · Plus | White egret, Snow fox |
+| Art · Plus | Vermilion sun, Water lilies |
+| Prints · Plus | Indigo waves, Rose linen, Contours |
+| Graphic design · Plus | Orbit, Atelier, Solstice |
+| Gradients · Plus | Afterglow, Lagoon, Apricot sky, Raincloud, Glacier |
+| Colors · Plus | Black, Denim, Plum, Cedar, Terracotta, Petrol |
+
+**Portal animation** is available in the scene picker and Settings. Try Prism warp for a colorful lens, Vortex for a turn, Tidal ripple for waves, Soft fade for a gentle transition or Off for instant changes. iOS Reduce Motion overrides this choice. The completion ripple has its own switch in Settings. Use **Higher contrast** to make tasks stand out over busy artwork.
+
+The scenes share four original instrumental loops. Play or pause with the music note. Switch projects while listening to hear the tracks fade into each other. Try [Stillwater](../TaskZen/Media/Tarn.m4a), [Cedar light](../TaskZen/Media/Grove.m4a), [Moon tide](../TaskZen/Media/Tide.m4a) or [Amber dunes](../TaskZen/Media/Dune.m4a). The [completion chime](../TaskZen/Media/Bloom.wav) works independently of the music.
 
 ## Share projects through iCloud Drive
 
@@ -125,34 +184,34 @@ The exchange format is the CLI’s `projects/*.md`. Choose a private folder you 
 1. Create a folder called **Task Zen** at the top of **iCloud Drive** in Files.
 2. In Calm choose **… → Sync & backup → Choose a folder in Files**. Select **Task Zen**. For an existing workspace, choose the folder containing `projects`, one level above the Markdown files.
 3. Review the counts and any conflicts, then tap **Connect and sync**. Connecting a new empty folder creates its `projects` directory. In Files or Finder, choose **Keep Downloaded** for the workspace.
-4. When **projects** is available on your Mac, run `./ios/TaskZenTools/todo-zen info` to check the folder. The desktop commands below use that same workspace.
+4. When **projects** is available on your Mac, run `todo-zen info` to check the folder. The desktop commands below use that same workspace.
 
 ### Starting on a Mac
 
-Install [Todo CLI](../../INSTALLATION.md) first. The optional `todo-zen` launcher picks an isolated profile. Your normal `todo` command continues to use its existing location.
+Install the [Task Zen beta of Todo CLI](../../INSTALLATION.md#task-zen-for-iphone-and-icloud-drive) first. The optional `todo-zen` launcher picks an isolated profile. Your normal `todo` command continues to use its existing location.
 
 Choose **one** way to create a new folder. Skip this part if you already have a shared folder.
 
 | Goal | Command |
 | --- | --- |
-| Start with no tasks | `./ios/TaskZenTools/todo-zen --init` |
-| Copy your existing Markdown once | `./ios/TaskZenTools/todo-zen --copy-from "$HOME/.todo"` |
+| Start with no tasks | `todo-zen --init` |
+| Copy your existing Markdown once | `todo-zen --copy-from "$HOME/.todo"` |
 
 A copy leaves the originals in place and refuses to overwrite an existing destination. It includes project Markdown only. Wait for the destination to finish uploading and follow steps 2 and 3 in Files. Use `todo-zen` for future work on that copy.
 
 ```sh
-./ios/TaskZenTools/todo-zen info
-./ios/TaskZenTools/todo-zen list
-./ios/TaskZenTools/todo-zen tui
+todo-zen info
+todo-zen list
+todo-zen tui
 ```
 
-For a different location, set `TASK_ZEN_DIR` to the **absolute path** of the folder containing `projects`. The default is `$HOME/Library/Mobile Documents/com~apple~CloudDocs/Task Zen`. For a shorter command, put the full path to `ios/TaskZenTools` on your PATH.
+For a different location, set `TASK_ZEN_DIR` to the **absolute path** of the folder containing `projects`. The default is `$HOME/Library/Mobile Documents/com~apple~CloudDocs/Task Zen`. The beta installer adds `todo-zen` alongside `todo`.
 
 The launcher keeps profile settings and backups in `~/Library/Application Support/Task Zen/CLI`. The CLI can also write its history, saved searches and other side files beside `projects` in the shared folder. iOS reads only the project files. iOS preferences, search shortcuts, timer state, local Undo history and device links stay in the app.
 
 ### How updates reach the other device
 
-The phone checks the folder when Task Zen becomes active, after edits, and periodically while it stays open. Pull down on the task list or use **Sync now** for an immediate check. Wait for iCloud to download changes before switching devices. Press `r` in the desktop dashboard to reload files changed elsewhere.
+The phone checks the folder when Task Zen becomes active, after edits, and periodically while it stays open. Pull down on the task list or use **Sync now** for an immediate check. Wait for iCloud to download changes before switching devices. The shared desktop dashboard checks for changes every 15 seconds while idle. Press `r` to reload immediately. Choose Manual with `s` to see the same order and use Shift+↑ or Shift+↓ to move the selection.
 
 Independent fields can merge. For example, the CLI can rename a task while the phone changes its priority. When both edit the same field, open **Sync & backup → Compare fields** to see the competing values and choose the version to keep. If a task number was reused, Task Zen asks which version to keep. For unrelated tasks with the same ID, **Keep both** is available when there are no relationships or Reminders links to split. A missing project file pauses sync. A missing task on Drive is reviewed before it is removed locally. Deleting a task locally and confirming that action normally removes it from its Markdown file at the next sync.
 
@@ -170,12 +229,13 @@ Pair each project with one list, on **one phone** per shared workspace. That pho
 | Shared field | How it travels |
 | --- | --- |
 | Title and notes | The description becomes the Reminders note. If there has been no shared description, additional notes can supply the text. Clearing a shared description keeps those separate notes out of Reminders. |
-| Due day | Existing Reminders times and time zones are preserved when changing a day. The app edits calendar days. |
+| Due day and time | A date and local time travel both ways. A day-only edit keeps an existing Reminders time zone and seconds. |
+| Alarm | A single relative alarm with a supported offset can sync. Keep absolute, multiple, location-based and other custom alarms in Reminders. Change those there before replacing the alert in Task Zen. |
 | Priority | P1–P4 map to EventKit priorities 1, 3, 5 and 9. An unset Reminders priority reads as medium. |
 | Completion | Finish or reopen on either side. Other Task Zen statuses stay in Markdown. |
 | New tasks and deletion | Unique identical rows can pair on first connection. Different rows can create new tasks on both sides. Missing linked items require a decision to restore or delete. Use **Compare fields** to review conflicts. |
 
-Markdown also keeps tags, contexts, pinning, subtasks, dependencies, effort, dates, time and other CLI fields. Reminders has its own alarms, URLs and repeat rules. Task Zen leaves them in Reminders. Use a single repeat rule for each task. Task Zen creates the next occurrence for its own rules when you finish a task, including when it receives the completion from Reminders or a connected Markdown folder. Importing older completed tasks does not generate a backlog. CLI templates remain managed by the CLI.
+Markdown also keeps tags, contexts, pinning, subtasks, dependencies, effort, dates, time and other CLI fields. Manual order and parent links travel through Markdown. Reminders URLs and native repeat rules stay in Reminders. Use a single repeat rule for each task. Task Zen creates the next occurrence for its own rules when you finish a task, including when it receives the completion from Reminders or a connected Markdown folder. Importing older completed tasks does not generate a backlog. CLI templates remain managed by the CLI.
 
 New cancelled and archived tasks stay out of Reminders. To move a linked task or its parent to another project, disconnect the original list first. Pausing keeps its links. Disconnecting leaves the original reminder in place. If the new list has no match, review the request to create a new reminder there or cancel the transfer. A missing match on a new list can’t delete your task.
 
@@ -190,6 +250,10 @@ If access is lost or a list becomes read-only, reconnect from **Sync & backup** 
 | `1` … `9` | All open, Today, Overdue, Pinned, Next 7 days, No date, In progress, Blocked, Completed |
 | `g` / `G`, Home / End, Page ↑ / ↓ | Jump to the top, bottom or seven rows away |
 | `a` / `n` or ⌘N | Quick add / full editor |
+| Shift+A | Add multiple tasks |
+| `b` | Switch board and list |
+| Shift+↑ / Shift+↓ | Reorder a card or a task in Manual sort |
+| Shift+← / Shift+→ | Move a card to the previous or next status |
 | Return or `e`, `i` | Edit / read details |
 | Space or `x`, `p` | Complete or reopen / toggle pin |
 | `d` or Delete | Ask to delete |
@@ -206,6 +270,9 @@ The command prompt accepts task commands, including short aliases, without runni
 ```text
 add Read proofs #studio @print +Kai due Friday ~high est:25m [pin]
 quick Keep @home in this title
+batch Buy milk tomorrow at 4 pm then call Sam
+steps Plan dinner: invite Kai, buy bread, set the table
+board
 todo add "Order paper #studio" --due tomorrow --priority high -t print --dry-run
 quick Take five --project "Writing room" -c home
 ls -p studio --pinned --sort priority
@@ -230,7 +297,7 @@ calm
 | Review first | Append `--dry-run` to open the filled editor. Choose Save to add it or Cancel to leave it out. |
 | Change one task | `edit 12` opens the editor. A title, `--text`, `--priority`, `--due` or `-p` applies immediately. Use `--from-project` to check the source. A project move includes subtasks. |
 | Include quotes or flags | Quotes group a name or phrase. Try `quick -- --priority is an option` for a title that starts with a flag. |
-| Find a slice of a list | Use `list` or `ls` with `--today`, `--overdue`, `--pinned`, `--all`, `--status`, `--priority`, `-p` and `-t`. Use `--sort` with `agenda`, `priority`, `id` or `title` to change the ordering. |
+| Find a slice of a list | Use `list` or `ls` with `--today`, `--overdue`, `--pinned`, `--all`, `--status`, `--priority`, `-p` and `-t`. Use `--sort` with `agenda`, `priority`, `id`, `title` or `manual` to change the ordering. |
 | Run a saved search | Type `search @Short reads` for a saved search called Short reads. A name without a matching saved search works as a tag or context. |
 
 The prompt handles everyday task and list commands. Run backups, imports, exports and CLI configuration on the Mac.
@@ -243,12 +310,12 @@ Search understands plain words, quotes, parentheses, `AND`, `OR`, `NOT`, dates, 
 
 **Sync & backup → Save snapshot** creates a local restore point. **Restore** makes a safety copy of the current data, disconnects sync, stops focus and brings back the saved workspace. If a local file becomes unreadable, opening the app offers the previous saved version when available. Restoring locally does not rewind shared files or Reminders. Reconnect and review the differences.
 
-Use `./ios/TaskZenTools/todo-zen backup create --name before-change` on your Mac for a separate project backup. A local phone snapshot disappears with the app. Wait for sync and check the project files before deleting an installation.
+Use `todo-zen backup create --name before-change` on your Mac for a separate project backup. A local phone snapshot disappears with the app. Wait for sync and check the project files before deleting an installation.
 
 ## Update or uninstall
 
 For a beta update, open TestFlight and tap **Update** next to Task Zen. For an update from source, download a fresh copy or pull the latest branch with `git pull --ff-only` and run the same Xcode scheme again using the same team and bundle ID. Keep local signing changes separate from incoming project changes. Rebuild the Mac preview with `./ios/TaskZenTools/mac-preview.sh`.
 
-To remove Task Zen, finish pending sync, verify your backups and disconnect the folder and lists. Use **Remove App → Delete App** on iPhone. The shared folder and Apple Reminders items remain. To remove the simulator build and its local data, delete it from that simulator’s Home Screen. To remove just the Mac preview, move `dist/TaskZen/Task Zen Preview.app` to Trash. Remove any PATH entry you added. The optional CLI launcher runs directly from the checkout. Keep its local backups until you have verified another copy.
+To remove Task Zen, finish pending sync, verify your backups and disconnect the folder and lists. Use **Remove App → Delete App** on iPhone. The shared folder and Apple Reminders items remain. To remove the simulator build and its local data, delete it from that simulator’s Home Screen. To remove just the Mac preview, move `dist/TaskZen/Task Zen Preview.app` to Trash. To remove both installed commands, use `./install.sh uninstall` in the checkout or follow the [uninstall guide](../../INSTALLATION.md#uninstall). Keep its local backups until you have verified another copy.
 
-[Developer checks and format details](Testing.md) · [Artwork](Artwork.md) · [Music source](../TaskZenTools/compose.py) · [CLI reference](../../docs/commands.md)
+[Privacy](Privacy.md) · [Developer checks and format details](Testing.md) · [Artwork](Artwork.md) · [Music source](../TaskZenTools/compose.py) · [CLI reference](../../docs/commands.md)
