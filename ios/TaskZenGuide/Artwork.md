@@ -1,6 +1,6 @@
 # Task Zen artwork
 
-Original assets generated with the built-in Image Gen tool. The app bundles the four backgrounds and their wider compositions as JPEGs and uses a 1024-pixel PNG in its icon catalog. No app code fetches media from a server. The prompts below document the production inputs.
+Original assets generated with the built-in Image Gen tool. The app bundles the four original scenes, their wider compositions and six square scenes as JPEGs and uses a 1024-pixel PNG in its icon catalog. No app code fetches media from a server. The prompts below document the production inputs.
 
 ## [Icon](../TaskZen/Assets.xcassets/AppIcon.appiconset/Zen.png)
 
@@ -45,3 +45,31 @@ Adapt this original Task Zen photograph for a wide iPhone Duo inner display. Cre
 Edited from Dune with the same built-in tool.
 
 Adapt this original Task Zen photograph for a wide iPhone Duo inner display. Create a new complete, square 1:1 photograph, 1400 by 1400, extending the actual landscape to the right. Keep the same scene, light, palette, realism and atmosphere. No text, controls, people, mockups or icons. The right HALF of the entire image is going to sit behind an opaque interface and can be visually quiet, though it must be part of the same seamless photo. Compose the entire point of interest in the LEFT third of the frame. Place the sun and sweeping crest of the tallest dune at x=23%, y=46% on the left. The dune's leading edge makes an elegant S shape on the left. The right side is softer glowing hills of sand, a peaceful desert expanse. Keep the top 28 percent quiet, with the brightest part of the horizon at around 38 to 40 percent from the top. Water, texture or foreground in the lower 40 percent should be dark. The finished photo evokes expansive stillness and depth. All four edges are the photograph, with no bars or frames.
+
+## Additional packs
+
+The six square originals below keep the subject near the middle for the outer display. The wider layout opens up the frame around it.
+
+### [Egret](../TaskZen/Media/Egret.jpg)
+
+Fine art wildlife photograph. A single elegant white great egret with thin black legs and its graceful neck bent into an S, quietly wading through glassy blue-green water in the morning, surrounded by mint blue mist at sunrise. A veil of warm pearl light skims the bird. Distant barely visible reeds. Deep dark petrol and peacock blue water, tiny concentric ripples and a broken vertical reflection below. Keep the entire bird small, within 23% of frame height and near center. Atmospheric, natural, quietly striking, like a museum nature photograph. One square 1:1 full bleed high-resolution wallpaper for Task Zen, composed for both a tall iPhone center crop and a wide panorama crop. All key detail and the focal subject at x=50% and y=38% within the central third. Spacious muted top, beautifully calm darker lower half for white text to be added later. No actual text, interface, letters, border, signature, logo, mockup, people or collage.
+
+### [Fox](../TaskZen/Media/Fox.jpg)
+
+Fine art wildlife photograph. A small russet fox with an ivory bib in a snowy mountain clearing, curled on a ledge of snow, ears perked, eyes gently closed. The fox is seen in profile with a bushy tail enfolding it, peacefully asleep. Behind it, misty lavender mountains and soft tiny flakes in wintry air. Below, out-of-focus dark pine blue shade. Copper and plum with a delicate warm rim light, fine natural fur detail. The fox fills just 26% of width, isolated near center, no other animals. One square 1:1 full bleed high-resolution wallpaper for Task Zen, composed for both a tall iPhone center crop and a wide panorama crop. All key detail and the focal subject at x=50% and y=38% within the central third. Spacious muted top, beautifully calm darker lower half for white text to be added later. No actual text, interface, letters, border, signature, logo, mockup, people or collage.
+
+### [Aurora](../TaskZen/Media/Aurora.jpg)
+
+Extraordinary film photograph of the Milky Way and a pair of wind-blown, flowing curtains of turquoise-green and blush pink aurora borealis dancing over a glacial lagoon in Iceland. Sharp luminous icebergs scattered at the 43% horizon. Black mirror water beneath with very dim reflections fading into midnight blue. Night exposure, restrained believable astrophotography, luminous but sophisticated, spacious silence. One square 1:1 full bleed high-resolution wallpaper for Task Zen, composed for both a tall iPhone center crop and a wide panorama crop. All key detail and the focal subject at x=50% and y=38% within the central third. Spacious muted top, beautifully calm darker lower half for white text to be added later. No actual text, interface, letters, border, signature, logo, mockup, people or collage.
+
+### [Terraces](../TaskZen/Media/Terraces.jpg)
+
+Fine art travel photograph at dawn of layered misty rice terraces in northern Vietnam after monsoon rain. Curving luminous bronze flooded rice paddies contour emerald hillsides. A single distant majestic round tree at the vanishing point near the center. The early sunrise backlights wisps of mist, a cool blue eucalyptus forest and lilac mountains fade into infinity. Deep verdant sweeping layers of curved paddy silhouettes in the lower half. Elegant medium format clarity and gentle grain. One square 1:1 full bleed high-resolution wallpaper for Task Zen, composed for both a tall iPhone center crop and a wide panorama crop. All key detail and the focal subject at x=50% and y=38% within the central third. Spacious muted top, beautifully calm darker lower half for white text to be added later. No actual text, interface, letters, border, signature, logo, mockup, people or collage.
+
+### [Crane](../TaskZen/Media/Crane.jpg)
+
+An original, refined Japanese woodblock print. A vermilion disk sun behind the tiny white silhouette of a flying crane, over endless overlapping rolling cobalt and midnight blue mountain ranges and very fine ochre clouds. A few sculptural pine boughs enter just at outer edges. The lower half is quiet dark indigo printed in layered transparent wood grain. Unadorned print on textured indigo paper, luminous coral to warm sand at the 38% horizon. No stamps or characters. Restrained handmade ink texture, solemn elegance. One square 1:1 full bleed high-resolution wallpaper for Task Zen, composed for both a tall iPhone center crop and a wide panorama crop. All key detail and the focal subject at x=50% and y=38% within the central third. Spacious muted top, beautifully calm darker lower half for white text to be added later. No actual text, interface, letters, border, signature, logo, mockup, people or collage.
+
+### [Waterlily](../TaskZen/Media/Waterlily.jpg)
+
+An original sumptuous impressionist oil painting of the still ponds of a moonlit botanical garden. Two small luminous pale pink water lilies among broad dark floating jade leaves, painterly overlapping broken strokes flecked with copper and lapis. The lilies catch peach light in the middle distance. The bottom half is deep inky navy water with loose gestural shimmering reflections and faintly visible canvas texture. A delicate pale periwinkle glow along upper third. Balanced, intimate, meditative, lush brushwork without visual clutter. One square 1:1 full bleed high-resolution wallpaper for Task Zen, composed for both a tall iPhone center crop and a wide panorama crop. All key detail and the focal subject at x=50% and y=38% within the central third. Spacious muted top, beautifully calm darker lower half for white text to be added later. No actual text, interface, letters, border, signature, logo, mockup, people or collage.

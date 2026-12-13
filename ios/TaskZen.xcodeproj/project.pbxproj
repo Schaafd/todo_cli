@@ -56,6 +56,12 @@
 		EEB87F370A31C13B18A418EC /* CalmList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DC32699322C70C8C6EBA11A /* CalmList.swift */; };
 		F2E8C703CDD0F879B206E4CA /* SanctuaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BABFE3C158C98BAEE474E3E /* SanctuaryView.swift */; };
 		F510C3CE95B72D89BA6AF9EC /* Tide.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 85D485702151CD1F602C669D /* Tide.m4a */; };
+		213FECD669C303912E7CB917 /* Aurora.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 3CBB1A1AAFDCFB2791929B96 /* Aurora.jpg */; };
+		94C086F2B55165450AFEE85A /* Crane.jpg in Resources */ = {isa = PBXBuildFile; fileRef = D7F3066E95CDB86BE33BDFC5 /* Crane.jpg */; };
+		B8EBB942EB3D889296C987B8 /* Egret.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 5BF5899ACB8E20839D7C84CE /* Egret.jpg */; };
+		543659962C0E3FE260F78837 /* Fox.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 240A12BCA9D4E042B13A1485 /* Fox.jpg */; };
+		06BFF403522F36F1C0237616 /* Terraces.jpg in Resources */ = {isa = PBXBuildFile; fileRef = E16F6FF77887DBC7FE4678AB /* Terraces.jpg */; };
+		A3B66D3F5672C57BCA1C82BF /* Waterlily.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 98CE790D8050C8744EA78135 /* Waterlily.jpg */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -127,6 +133,12 @@
 		E8F4DAE43DF953EBE4BDBAF9 /* Vault.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Vault.swift; sourceTree = "<group>"; };
 		EB940FB58A4355E6B1CA818D /* Tarn.jpg */ = {isa = PBXFileReference; includeInIndex = 1; path = Tarn.jpg; sourceTree = "<group>"; };
 		F5CD519471174A69FAA46915 /* SimulatorFixture.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SimulatorFixture.swift; sourceTree = "<group>"; };
+		3CBB1A1AAFDCFB2791929B96 /* Aurora.jpg */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.jpeg; path = Aurora.jpg; sourceTree = "<group>"; };
+		D7F3066E95CDB86BE33BDFC5 /* Crane.jpg */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.jpeg; path = Crane.jpg; sourceTree = "<group>"; };
+		5BF5899ACB8E20839D7C84CE /* Egret.jpg */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.jpeg; path = Egret.jpg; sourceTree = "<group>"; };
+		240A12BCA9D4E042B13A1485 /* Fox.jpg */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.jpeg; path = Fox.jpg; sourceTree = "<group>"; };
+		E16F6FF77887DBC7FE4678AB /* Terraces.jpg */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.jpeg; path = Terraces.jpg; sourceTree = "<group>"; };
+		98CE790D8050C8744EA78135 /* Waterlily.jpg */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.jpeg; path = Waterlily.jpg; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -267,6 +279,12 @@
 				5493BFD26E57596239007DC6 /* Grove.jpg */,
 				60974A6EF39468E25024EFC7 /* Grove.m4a */,
 				560654BEA3AFACCEC0FF3B3B /* GroveWide.jpg */,
+				3CBB1A1AAFDCFB2791929B96 /* Aurora.jpg */,
+				D7F3066E95CDB86BE33BDFC5 /* Crane.jpg */,
+				5BF5899ACB8E20839D7C84CE /* Egret.jpg */,
+				240A12BCA9D4E042B13A1485 /* Fox.jpg */,
+				E16F6FF77887DBC7FE4678AB /* Terraces.jpg */,
+				98CE790D8050C8744EA78135 /* Waterlily.jpg */,
 				EB940FB58A4355E6B1CA818D /* Tarn.jpg */,
 				16BD0678203690D7BDEA57CF /* Tarn.m4a */,
 				4EA6FFA0A3B77D4446BDACCF /* TarnWide.jpg */,
@@ -420,6 +438,12 @@
 				9A2059A3439A8FA9EB758F9A /* Grove.jpg in Resources */,
 				5CAB1A3840BEF934FC3647C5 /* Grove.m4a in Resources */,
 				A71BB3456F530B76B3B3611D /* GroveWide.jpg in Resources */,
+				213FECD669C303912E7CB917 /* Aurora.jpg in Resources */,
+				94C086F2B55165450AFEE85A /* Crane.jpg in Resources */,
+				B8EBB942EB3D889296C987B8 /* Egret.jpg in Resources */,
+				543659962C0E3FE260F78837 /* Fox.jpg in Resources */,
+				06BFF403522F36F1C0237616 /* Terraces.jpg in Resources */,
+				A3B66D3F5672C57BCA1C82BF /* Waterlily.jpg in Resources */,
 				E11D5C533C8C8FAC6AB8D33B /* Tarn.jpg in Resources */,
 				9E469D4EBEAF0F5241D81867 /* Tarn.m4a in Resources */,
 				239F50BEB573F8C189E6D251 /* TarnWide.jpg in Resources */,
