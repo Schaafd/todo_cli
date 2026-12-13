@@ -55,14 +55,16 @@ static float3 water(float x) {
         float drift = (n2.x*n.y + n2.y*n.x) * sin(t * 7.5f) + n2.x*n2.y * cos(t * 9.0f);
         float x = delta / spacing + 0.053f * drift * strength;
         float3 wave = water(x);
-        shift = n * (drop ? 11.0f : 35.0f) * strength * wave.x;
+        // Bound refraction by the wavelength so a narrow display doesn't
+        // fold the foreground lettering back on itself at a trough.
+        shift = n * (drop ? 11.0f : min(20.0f, 0.235f * spacing)) * strength * wave.x;
         if (drop) return layer.sample(clamp(position + shift, float2(0.5f), edge));
         float sheen = strength * (0.81f + 0.18f * side);
         highlight = sheen * (wave.y * 0.88f + abs(wave.x) * 0.23f);
         shadow = wave.z * strength * 0.37f;
         tint = mix(float3(0.10f, 0.62f, 1.0f), float3(0.53f, 1.0f, 0.90f), saturate(0.5f + side * 0.5f - x * 0.10f));
         alpha = smoothstep(-0.54f, 0.26f, x) + abs(wave.x) * strength * 0.23f;
-        split = 1.8f * wave.x * strength;
+        split = 1.25f * wave.x * strength;
     } else {
         bool vortex = style > 0.5f;
         float d = delta / (spacing * 0.85f);
@@ -78,7 +80,7 @@ static float3 water(float x) {
         }
         // Soft limit at 76 points plus at most 6 points of dispersion.
         shift *= 76.0f * rsqrt(76.0f * 76.0f + dot(shift, shift));
-        split = (vortex ? 4.0f : 6.0f) * ring;
+        split = (vortex ? 3.0f : 4.5f) * ring;
         float hue = atan2(n.y, n.x) + (vortex ? -6.0f : 3.8f) * t - d * (vortex ? 2.1f : 1.2f);
         tint = 0.56f + 0.44f * cos(hue + float3(0.0f, 2.1f, 4.2f));
         highlight = ring * (0.39f + 0.62f * exp(-d*d*172.0f));

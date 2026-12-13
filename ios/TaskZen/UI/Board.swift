@@ -107,9 +107,11 @@ struct BoardView: View {
                 }.frame(minHeight: 44).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityHint("Choose a list or project").accessibilityIdentifier("current-list")
             Spacer(minLength: 0)
-            BoardButton()
+            BoardButton().zenGlass(Circle())
             Menu {
+                ProfileShortcut(account: desk.account)
                 Button("Scene & sound", systemImage: "photo") { desk.show(.sound) }
+                Button("Soundscapes", systemImage: "waveform") { desk.show(.listening) }
                 Button("Settings", systemImage: "gearshape") { desk.show(.settings) }
                 Button("Sync & backup", systemImage: "icloud") { desk.show(.sync) }
                 Button("Activity", systemImage: "chart.bar") { desk.show(.insights) }
@@ -121,9 +123,9 @@ struct BoardView: View {
             } label: {
                 Image(systemName: library.review != nil || library.syncProblem != nil ? "exclamationmark.icloud" : "ellipsis")
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .frame(width: 44, height: 44).contentShape(Rectangle())
+                    .frame(width: 44, height: 44).contentShape(Rectangle()).zenGlass(Circle())
             }.accessibilityLabel("More options").accessibilityIdentifier("more")
-        }.padding(.leading, 20).padding(.trailing, 10)
+        }.zenGlassGroup().padding(.leading, 20).padding(.trailing, 10)
             .padding(.top, compact ? 0 : 13).padding(.bottom, compact ? 0 : 22)
     }
 }

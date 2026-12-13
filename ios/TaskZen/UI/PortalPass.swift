@@ -109,7 +109,7 @@ struct PortalRefraction: ViewModifier, Animatable {
                 let shader = ShaderLibrary.zenPortal(
                     .float2(size), .float2(CGPoint(x: origin.x * size.width, y: origin.y * size.height)),
                     .float(Float(amount)), .float(variant), .float(outgoing ? 1.0 : 0.0))
-                let padding: CGFloat = completion ? 14 : (style == .ripple ? 44 : 84)
+                let padding: CGFloat = completion ? 12 : (style == .ripple ? 22 : 82)
                 content.layerEffect(shader, maxSampleOffset: CGSize(width: padding, height: padding))
             } else {
                 let lift = sin(amount * .pi)

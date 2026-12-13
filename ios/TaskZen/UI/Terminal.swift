@@ -240,7 +240,9 @@ struct Terminal: View {
             function("v", "Lists") { desk.portal = true }
             if !short { function("r", "Sync") { desk.show(.sync) } }
         }
-        .padding(.vertical, 3).background(.white.opacity(0.05))
+        .padding(.vertical, 3)
+        .zenGlass(RoundedRectangle(cornerRadius: 19), tint: .jade.opacity(0.055), interactive: false)
+        .padding(.horizontal, 10).padding(.bottom, 5)
     }
 
     private func function(_ key: String, _ name: String, body: @escaping () -> Void) -> some View {

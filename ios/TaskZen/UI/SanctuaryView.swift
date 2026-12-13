@@ -21,7 +21,7 @@ struct Wordmark: View {
             if library.review != nil || library.syncProblem != nil {
                 Button { desk.show(.sync) } label: {
                     Image(systemName: "exclamationmark.icloud").foregroundStyle(Color.sun)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 44, height: 44).zenGlass(Circle())
                 }.accessibilityLabel("Review sync")
             }
             SurfaceButton(symbol: sound.playing ? "waveform" : "music.note", title: sound.engaged ? "Pause soundscape" : "Play soundscape",
@@ -48,10 +48,10 @@ struct Wordmark: View {
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold))
                     .frame(width: 44, height: 44)
-                    .background(.white.opacity(0.055), in: Circle())
-                    .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.7))
+                    .zenGlass(Circle())
             }.accessibilityLabel("More options").accessibilityIdentifier("more")
         }
+        .zenGlassGroup()
         .padding(.horizontal, narrow ? 14 : 22).padding(.vertical, 6)
     }
 }
@@ -108,7 +108,6 @@ struct CalmHero: View {
 struct Dock: View {
     @EnvironmentObject private var desk: Desk
     @EnvironmentObject private var library: Library
-    @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.dynamicTypeSize) private var type
     var compact = false
 
@@ -127,17 +126,12 @@ struct Dock: View {
             }
             .padding(.horizontal, compact ? 2 : 6)
             .padding(.vertical, 3)
-            .background {
-                if opaque { Capsule().fill(Color.ink) }
-                else { Capsule().fill(.ultraThinMaterial) }
-            }
-            .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 0.8))
+            .zenGlass(Capsule(), interactive: false)
             Button { desk.show(.quick) } label: {
                 Image(systemName: "plus").font(.system(size: 25, weight: .medium)).foregroundStyle(Color.ink)
                     .frame(width: compact ? 51 : 59, height: compact ? 51 : 59)
-                    .background(desk.scene.highlight, in: Circle())
-                    .overlay(Circle().strokeBorder(.white.opacity(0.5), lineWidth: 0.8))
-                    .shadow(color: desk.scene.highlight.opacity(0.22), radius: 14, y: 4)
+                    .zenGlass(Circle(), tint: desk.scene.highlight, prominent: true)
+                    .shadow(color: desk.scene.highlight.opacity(0.16), radius: 12, y: 4)
             }
             .buttonStyle(.plain).accessibilityLabel("Add task").accessibilityIdentifier("quick")
             .contextMenu {
@@ -145,6 +139,7 @@ struct Dock: View {
                 Button("Full editor") { desk.openEditor() }
             }
         }
+        .zenGlassGroup(spacing: 6)
         .frame(maxWidth: 465)
         .padding(.horizontal, compact ? 12 : 20).padding(.top, 9).padding(.bottom, 10)
     }

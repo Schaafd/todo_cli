@@ -22,7 +22,7 @@ struct Portals: View {
                 SurfaceButton(symbol: "plus", title: "New project") { desk.show(.project) }
                 SurfaceButton(symbol: "xmark", title: "Close portals") { desk.portal = false }
                     .keyboardShortcut(.cancelAction)
-            }.padding(.top, 10)
+            }.zenGlassGroup().padding(.top, 10)
             Picker("Portals", selection: $tab) {
                 Text("Lists").tag(0)
                 Text("Projects").tag(1)

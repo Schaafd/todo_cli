@@ -70,8 +70,7 @@ struct SurfaceButton: View {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .medium)).foregroundStyle(tint)
                 .frame(width: 44, height: 44)
-                .background(.white.opacity(filled ? 0.18 : 0.055), in: Circle())
-                .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.7))
+                .zenGlass(Circle(), tint: filled ? tint.opacity(0.17) : nil)
                 .contentShape(Circle())
         }.buttonStyle(.plain).accessibilityLabel(title)
     }

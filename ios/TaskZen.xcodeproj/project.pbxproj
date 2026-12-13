@@ -98,6 +98,7 @@
 		819B3D4FAFB46EB25E2BF05A /* Waltz.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 696BCB6D7CC75C58B07B91B8 /* Waltz.m4a */; };
 		B59CA82E62111066FB6584F8 /* Playback.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE4341EFA8D61FD84007B1AF /* Playback.swift */; };
 		F2123E23AEE642444814E887 /* SoundscapeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CABF93A109F7860894F532A6 /* SoundscapeView.swift */; };
+		0CE86F237A6D4CFD7B3E0037 /* Glass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 081E2FDFA4360CE3D499F3FE /* Glass.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -212,6 +213,7 @@
 		696BCB6D7CC75C58B07B91B8 /* Waltz.m4a */ = {isa = PBXFileReference; includeInIndex = 1; path = Waltz.m4a; sourceTree = "<group>"; };
 		AE4341EFA8D61FD84007B1AF /* Playback.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Playback.swift; sourceTree = "<group>"; };
 		CABF93A109F7860894F532A6 /* SoundscapeView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SoundscapeView.swift; sourceTree = "<group>"; };
+		081E2FDFA4360CE3D499F3FE /* Glass.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Glass.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -324,6 +326,7 @@
 		9A61A68BC49D6C79D54C0917 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				081E2FDFA4360CE3D499F3FE /* Glass.swift */,
 				CABF93A109F7860894F532A6 /* SoundscapeView.swift */,
 				83EEEF252B8960ABB5CBA389 /* AccountView.swift */,
 				BD1CB0A5D101A205A0F739AB /* ReminderControls.swift */,
@@ -627,6 +630,7 @@
 				9237AFCE3A83D684452A6366 /* Soundscape.swift in Sources */,
 				B59CA82E62111066FB6584F8 /* Playback.swift in Sources */,
 				F2123E23AEE642444814E887 /* SoundscapeView.swift in Sources */,
+				0CE86F237A6D4CFD7B3E0037 /* Glass.swift in Sources */,
 				0B3BE12158D08EC68F9F967E /* Sound.swift in Sources */,
 				AC9A8C0B5BCEE204AF4CAEC5 /* TaskZenApp.swift in Sources */,
 				2F1417D2DD10178E8E86281A /* ReminderControls.swift in Sources */,

@@ -85,7 +85,7 @@ struct Workspace: View {
         }) { panel in
             PanelHost(panel: panel)
                 .presentationDragIndicator(.visible)
-                .presentationBackground(.regularMaterial)
+                .zenSheet()
                 .preferredColorScheme(.dark)
                 .tint(desk.terminal ? Color.jade : desk.scene.highlight)
                 .modifier(ErrorPresenter(library: library))
@@ -158,18 +158,17 @@ struct Workspace: View {
 
     private func toast(_ message: Notice) -> some View {
         HStack(spacing: 12) {
-            Text(message.text).lineLimit(2)
+            Text(message.text).fixedSize(horizontal: false, vertical: true)
             if message.offersUndo {
                 Button("Undo") { library.undo() }
                     .fontWeight(.semibold).frame(minHeight: 44).accessibilityIdentifier("undo")
             }
             Button { library.notice = nil } label: {
-                Image(systemName: "xmark").font(.footnote).frame(minWidth: 34, minHeight: 44)
+                Image(systemName: "xmark").font(.footnote).frame(minWidth: 44, minHeight: 44)
             }.accessibilityLabel("Dismiss message")
         }
         .font(.subheadline).padding(.leading, 20).padding(.trailing, 7)
-        .background(Color.console, in: RoundedRectangle(cornerRadius: 24))
-        .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.20)))
+        .zenGlass(RoundedRectangle(cornerRadius: 24), tint: .console.opacity(0.6), interactive: false)
         .shadow(color: .black.opacity(0.3), radius: 14).padding(.horizontal, 12)
         .id(message.id)
         .onAppear { UIAccessibility.post(notification: .announcement, argument: message.text) }
