@@ -90,6 +90,11 @@ struct ShortcutsView: View {
                 Text("Tap the list title to open Portals. Pick a list, or choose Projects to travel to a different landscape. Swipe the landscape to change lists.")
                 Text("In Terminal, tap the prompt to run a command. Connect a keyboard for single-key navigation.")
             }
+            Section("Sound and shortcuts") {
+                Text("Tap the music note to play or pause. Hold it and choose Soundscapes to blend music and nature. Try the sound command in Terminal.")
+                Text("Open Settings → Siri & Search to try voice commands or let Spotlight find open tasks. You can use Siri even when indexing is off.")
+                Text("For a personal Home list, choose Settings → Account and sign in with Apple. Sync and purchases work without a profile.")
+            }
             Section("Keyboard") {
                 shortcut("↑ ↓   j k", "Select a task")
                 shortcut("← →   h l", "Change lists")
@@ -130,7 +135,8 @@ struct ShortcutsView: View {
             Section("Commands") {
                 ForEach(["add Take a walk #health due today", "batch Buy bread then call Kai", "steps Weekend: pack, book a train", "quick Keep @work literal", "list -p studio --pinned",
                          "add Read --due Friday --dry-run", "show 12", "edit 12 --at 16:00 --remind 30m", "edit 12 Proof cover", "edit 12 --priority high --due none", "done 12", "reopen 12", "pin 12", "delete 12",
-                         "search is:open (due:today OR is:overdue)", "today", "week", "completed", "board", "undo", "sync", "calm"], id: \.self) {
+                         "search is:open (due:today OR is:overdue)", "today", "week", "completed", "board", "undo",
+                         "sync", "focus", "scene", "sound", "siri", "spotlight", "account", "plus", "calm"], id: \.self) {
                     Text($0).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                 }
             }
@@ -158,6 +164,13 @@ private struct PrivacyView: View {
             Section("Sign in with Apple") {
                 Text("Apple verifies your sign-in. Task Zen requests no name or email. This device’s Keychain holds an Apple identifier and your optional profile with a display name and favorite list.")
                 Text("Sign out to forget the identifier and keep a one-way match for your profile. Delete the profile in Settings → Account to remove both. The workspace stays on this device for anyone who can open Task Zen.")
+            }
+            Section("Siri and Spotlight") {
+                Text("Siri and Shortcuts can use the tasks you select. A shortcut can pass its results to other actions.")
+                Text("Spotlight is optional. It indexes open titles, project names and matching identifiers on this device. Turn it off in Siri & Search to remove those results.")
+            }
+            Section("Soundscapes") {
+                Text("Music and nature recordings play offline. With background playback enabled, the Lock Screen can show the recording title and artist. Task titles stay private.")
             }
             Section("Files") {
                 Text("Only the folder you choose gets your project Markdown. It includes task metadata, project notes and opaque reminder match keys. Choose a private folder.")

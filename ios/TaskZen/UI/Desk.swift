@@ -5,7 +5,8 @@ struct Panel: Identifiable {
         case editor(Item?, Item?)
         case details(Int)
         case batch(CaptureKind, String)
-        case plus(PlusFeature)
+        case plus(PlusFeature?)
+        case siri, account
         case settings, sync, search, quick, command, focus, help, insights, sound, listening, project
     }
     let id = UUID()

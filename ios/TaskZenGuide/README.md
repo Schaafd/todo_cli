@@ -385,6 +385,7 @@ calm
 
 | Goal | Syntax |
 | --- | --- |
+| Open a screen | `siri` and `spotlight` open Siri & Search. Use `account`, `plus`, `sound`, `scene`, `settings`, `sync` or `focus` to jump directly to that screen. |
 | Set fields | `add` reads inline fields. `quick` keeps inline marks literal. Both accept `-p` or `--project`, `--priority`, `--due`, `--at`, `--remind`, repeatable `-t` tags and `-c` contexts. An inline project wins over the default. |
 | Schedule | Try `add Pick up film --due tomorrow --at 16:00 --remind 30m`. A new time defaults to an on-time alert. Choose `on-time`, `5m`, `15m`, `30m`, `1h`, `2h`, `1d`, `2d` or `1w`. Use `--remind none` to keep the time without an alert, `--at none` to keep only the day, or `--due none` to clear the schedule. |
 | Review first | Append `--dry-run` to open the filled editor. Choose Save to add it or Cancel to leave it out. |
@@ -411,4 +412,4 @@ For a beta update, open TestFlight and tap **Update** next to Task Zen. For an u
 
 To remove Task Zen, finish pending sync, verify your backups and disconnect the folder and lists. Use **Remove App → Delete App** on iPhone. The shared folder and Apple Reminders items remain. To remove the simulator build and its local data, delete it from that simulator’s Home Screen. To remove just the Mac preview, move `dist/TaskZen/Task Zen Preview.app` to Trash. To remove both installed commands, use `./install.sh uninstall` in the checkout or follow the [uninstall guide](../../INSTALLATION.md#uninstall). Keep its local backups until you have verified another copy.
 
-[Privacy](Privacy.md) · [Developer checks and format details](Testing.md) · [Artwork](Artwork.md) · [Music source](../TaskZenTools/compose.py) · [CLI reference](../../docs/commands.md)
+[Privacy](Privacy.md) · [Developer checks and format details](Testing.md) · [Artwork](Artwork.md) · [Sound sources and licenses](Sound.md) · [Original scores](../TaskZenTools/compose.py) · [CLI reference](../../docs/commands.md)

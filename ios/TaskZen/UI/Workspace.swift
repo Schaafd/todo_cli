@@ -242,6 +242,8 @@ private struct PanelHost: View {
     @ViewBuilder private var secondary: some View {
         switch panel.kind {
         case .plus(let feature): Membership(store: library.plus, feature: feature)
+        case .siri: SearchSettings(index: library.searchIndex)
+        case .account: AccountView(account: desk.account)
         case .details(let id): DetailView(id: id)
         case .settings: SettingsView()
         case .sync: SyncView()

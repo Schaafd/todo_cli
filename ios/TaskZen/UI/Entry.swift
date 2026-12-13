@@ -234,6 +234,9 @@ struct CommandPrompt: View {
                 case "projects": desk.showProjects = true; desk.portal = true
                 case "focus": desk.replacePanel(with: .focus); return
                 case "sound", "music": desk.replacePanel(with: .listening); return
+                case "siri", "spotlight": desk.replacePanel(with: .siri); return
+                case "account": desk.replacePanel(with: .account); return
+                case "plus": desk.replacePanel(with: .plus(nil)); return
                 case "scene": desk.replacePanel(with: .sound); return
                 case "settings": desk.replacePanel(with: .settings); return
                 case "info": desk.replacePanel(with: .insights); return

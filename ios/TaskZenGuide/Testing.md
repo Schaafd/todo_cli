@@ -121,6 +121,8 @@ The [archive check](../TestFlight/release.py) inspects the app ID, platform, bui
 
 ## Physical device checklist
 
+Also complete [the 1.2 checks](TestFlight.md#try-the-new-controls) for the two-layer mix and Lock Screen playback, Apple profile, Siri, Spotlight and the seven-day offer.
+
 Use two test devices and disposable projects. Keep personal tasks out of screenshots, console logs and test reports.
 
 1. Run the [Apple device setup](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices). Check the app icon, launch, safe areas and rotation. With an unsaved editor open, switch between Closed, Partially Open and Open in [Device Hub](https://developer.apple.com/documentation/xcode/interacting-with-your-app-in-device-hub). Check focus order with VoiceOver and a hardware keyboard.

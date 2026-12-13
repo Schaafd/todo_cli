@@ -32,7 +32,7 @@ struct ProfileShortcut: View {
     }
 }
 
-private struct AccountView: View {
+struct AccountView: View {
     @ObservedObject var account: AppleAccount
     @EnvironmentObject private var desk: Desk
     @State private var deleting = false

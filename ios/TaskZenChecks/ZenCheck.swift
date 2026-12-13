@@ -232,6 +232,10 @@ enum ZenCheck {
         vault.book.items[1]?.setCustom("zenOrder", .int(Int.max))
         check(vault.book.items[1]?.manualRank == Item.orderSpace)
         check(try ConsoleCommand.parse("board") == .global("board"))
+        for command in ["siri", "spotlight", "account", "plus", "scene", "sound", "music"] {
+            check(try ConsoleCommand.parse(":" + command.uppercased()) == .global(command))
+            mustFail { _ = try ConsoleCommand.parse(command + " unexpected") }
+        }
     }
 
     static func scenes() throws {
