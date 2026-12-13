@@ -13,11 +13,19 @@ BUNDLE = "com.schaafd.TaskZen"
 REPOSITORY = "Schaafd/todo_cli"
 BRANCH = "refs/heads/codex/task-zen"
 MEDIA = [
-    "Bloom.wav", "default.metallib", "Aurora.jpg", "Crane.jpg", "Egret.jpg",
+    "Bloom.wav", "Bowl.wav", "Drop.wav", "default.metallib", "Aurora.jpg", "Crane.jpg", "Egret.jpg",
     "Fox.jpg", "Terraces.jpg", "Waterlily.jpg",
+    "Brook.m4a", "Cello.m4a", "Coast.m4a", "Cricket.m4a", "Dawn.m4a", "Goldberg.m4a",
+    "Hearth.m4a", "Nocturne.m4a", "Prelude.m4a", "Rain.m4a", "Satie.m4a", "Waltz.m4a",
 ] + [
     scene + ending for scene in ("Tarn", "Tide", "Grove", "Dune") for ending in (".jpg", "Wide.jpg", ".m4a")
 ]
+INTENTS = ("AddZenTask", "ShowZenList", "OpenZenProject", "OpenZenTask", "CompleteZenTask", "SearchZenTasks", "FocusZen")
+
+
+def archive_entitlements(app):
+    subprocess.run(["/usr/bin/codesign", "--verify", "--strict", str(app)], check=True)
+    return plistlib.loads(subprocess.check_output(["/usr/bin/codesign", "-d", "--entitlements", "-", str(app)]))
 
 
 def check_archive(archive, build):
@@ -31,6 +39,7 @@ def check_archive(archive, build):
         "CFBundleExecutable": "TaskZen",
         "CFBundleVersion": build,
         "DTPlatformName": "iphoneos",
+        "UIBackgroundModes": ["audio"],
     }
     for field, value in expected.items():
         if info.get(field) != value:
@@ -45,6 +54,15 @@ def check_archive(archive, build):
     for name in ["Assets.car", *MEDIA]:
         if not (app / name).is_file() or not (app / name).stat().st_size:
             raise SystemExit(f"Missing resource {name}.")
+    metadata = app / "Metadata.appintents/extract.actionsdata"
+    if not metadata.is_file():
+        raise SystemExit("Missing App Intents metadata in the iPhone archive.")
+    actions = metadata.read_bytes()
+    for intent in INTENTS:
+        if intent.encode() not in actions:
+            raise SystemExit(f"App Intents metadata is missing {intent}.")
+    if archive_entitlements(app) != {"com.apple.developer.applesignin": ["Default"]}:
+        raise SystemExit("Check the archived Sign in with Apple entitlement before distribution.")
     forbidden = {".p8", ".p12", ".key", ".mobileprovision", ".xctest", ".storekit", ".metal", ".md", ".swift"}
     if any(path.suffix.lower() in forbidden for path in app.rglob("*")):
         raise SystemExit("Unexpected test, signing or source files inside the app.")

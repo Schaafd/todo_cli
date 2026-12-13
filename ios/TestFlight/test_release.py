@@ -26,6 +26,7 @@ class ReleaseTests(unittest.TestCase):
             "CFBundleDisplayName": "Task Zen",
             "CFBundleExecutable": "TaskZen",
             "DTPlatformName": "iphoneos",
+            "UIBackgroundModes": ["audio"],
             "ITSAppUsesNonExemptEncryption": False,
             "NSRemindersFullAccessUsageDescription": "Sync the selected list.",
         }
@@ -35,6 +36,12 @@ class ReleaseTests(unittest.TestCase):
         for name in ["TaskZen", "Assets.car", *release.MEDIA]:
             (self.app / name).write_bytes(b"fixture")
         (self.app / "TaskZen").chmod(0o700)
+        self.metadata = self.app / "Metadata.appintents/extract.actionsdata"
+        self.metadata.parent.mkdir()
+        self.metadata.write_bytes(" ".join(release.INTENTS).encode())
+        entitlements = patch("release.archive_entitlements", return_value={"com.apple.developer.applesignin": ["Default"]})
+        self.entitlements = entitlements.start()
+        self.addCleanup(entitlements.stop)
         self.summary = self.temp / "summary.md"
         self.env = {
             "GITHUB_REF": "refs/heads/codex/task-zen",
@@ -80,12 +87,27 @@ class ReleaseTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     release.run(upload=False)
                 (self.app / name).unlink()
-        for name in ["Tarn.m4a", "default.metallib", "Waterlily.jpg"]:
+        for name in ["Tarn.m4a", "Rain.m4a", "Satie.m4a", "Drop.wav", "default.metallib", "Waterlily.jpg"]:
             with self.subTest(name=name):
                 (self.app / name).unlink()
                 with self.assertRaises(SystemExit):
                     release.run(upload=False)
                 (self.app / name).write_bytes(b"fixture")
+
+    def test_required_apple_capabilities_before_export(self):
+        with patch("release.distribute") as export:
+            for value in [{}, {"com.apple.developer.applesignin": []},
+                          {"com.apple.developer.applesignin": ["Default"], "get-task-allow": True}]:
+                self.entitlements.return_value = value
+                with self.assertRaisesRegex(SystemExit, "Sign in with Apple"):
+                    release.run(upload=True)
+            self.metadata.write_bytes(b"AddZenTask")
+            with self.assertRaisesRegex(SystemExit, "ShowZenList"):
+                release.run(upload=True)
+            self.metadata.unlink()
+            with self.assertRaisesRegex(SystemExit, "App Intents"):
+                release.run(upload=True)
+            export.assert_not_called()
 
     def test_blocks_untrusted_sources_and_bad_credentials(self):
         for field in [
