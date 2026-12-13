@@ -1,5 +1,6 @@
 import UserNotifications
 import UIKit
+import SwiftUI
 import Combine
 
 /// Manages push notification registration, scheduling, and handling for the app.

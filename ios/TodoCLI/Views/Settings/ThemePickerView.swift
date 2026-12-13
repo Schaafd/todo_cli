@@ -155,7 +155,7 @@ struct ThemePickerView: View {
                     HStack(spacing: 6) {
                         Text("Today")
                             .font(.caption)
-                            .foregroundStyle(.statusDueToday)
+                            .foregroundStyle(Color.statusDueToday)
                         TagChip(text: "sample")
                     }
                 }

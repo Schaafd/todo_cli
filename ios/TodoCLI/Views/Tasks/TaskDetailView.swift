@@ -119,7 +119,7 @@ struct TaskDetailView: View {
                     Text("Status")
                     Spacer()
                     Text(task.completed ? "Completed" : "Active")
-                        .foregroundStyle(task.completed ? .statusCompleted : .statusActive)
+                        .foregroundStyle(task.completed ? Color.statusCompleted : Color.statusActive)
                         .font(.subheadline.weight(.medium))
                 }
 
@@ -151,7 +151,7 @@ struct TaskDetailView: View {
                         task.completed ? "Mark as Active" : "Mark as Complete",
                         systemImage: task.completed ? "arrow.uturn.backward.circle" : "checkmark.circle"
                     )
-                    .foregroundStyle(task.completed ? .statusActive : .statusCompleted)
+                    .foregroundStyle(task.completed ? Color.statusActive : Color.statusCompleted)
                 }
 
                 Button(role: .destructive) {

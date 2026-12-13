@@ -17,28 +17,25 @@ public class CachedTask: NSManagedObject {
 }
 
 extension CachedTask {
-    var tags: [String] {
-        get {
-            guard let json = tagsJSON,
-                  let data = json.data(using: .utf8),
-                  let array = try? JSONDecoder().decode([String].self, from: data) else {
-                return []
-            }
-            return array
-        }
-        set {
-            if let data = try? JSONEncoder().encode(newValue),
-               let json = String(data: data, encoding: .utf8) {
-                tagsJSON = json
-            } else {
-                tagsJSON = nil
-            }
-        }
+    // The programmatic Core Data schema also holds unsent changes. Keep
+    // it compatible with existing stores by extending its JSON field and
+    // continuing to accept the original unkeyed list of tags.
+    private struct Details: Codable {
+        let tags: [String]
+        let dueDay: String?
+        let dueTime: String?
+        let reminderMinutes: Int?
+        let manualOrder: Int?
+        let parentID: Int?
     }
 
-    /// Converts this CachedTask into a TodoTask model object.
     func toTodoTask() -> TodoTask {
-        return TodoTask(
+        let data = Data((tagsJSON ?? "").utf8)
+        let decoder = JSONDecoder()
+        let details = try? decoder.decode(Details.self, from: data)
+        let tags = details?.tags ?? (try? decoder.decode([String].self, from: data)) ?? []
+        let day = details?.dueDay.flatMap { TaskCalendar.date(day: $0, time: details?.dueTime) }
+        var task = TodoTask(
             id: taskId,
             text: text,
             description: taskDescription,
@@ -46,10 +43,19 @@ extension CachedTask {
             status: status ?? "pending",
             completed: completed,
             priority: TaskPriority(rawValue: priority ?? "medium") ?? .medium,
-            dueDate: dueDate,
+            dueDate: day ?? dueDate,
             tags: tags,
             createdAt: createdAt
         )
+        if let details {
+            task.dueTime = details.dueTime
+            task.reminderMinutes = details.reminderMinutes
+            task.manualOrder = details.manualOrder
+            task.parentID = details.parentID
+        } else if task.dueTime == "00:00" {
+            task.dueTime = nil
+        }
+        return task
     }
 
     /// Updates this CachedTask from a TodoTask model object.
@@ -63,7 +69,12 @@ extension CachedTask {
         priority = task.priority.rawValue
         dueDate = task.dueDate
         createdAt = task.createdAt
-        tags = task.tags
+        let details = Details(tags: task.tags, dueDay: task.dueDate.map(TaskCalendar.day),
+                              dueTime: task.dueTime, reminderMinutes: task.reminderMinutes,
+                              manualOrder: task.manualOrder, parentID: task.parentID)
+        if let data = try? JSONEncoder().encode(details) {
+            tagsJSON = String(decoding: data, as: UTF8.self)
+        }
         lastSyncedAt = Date()
     }
 

@@ -14,7 +14,7 @@ struct QuickAddBar: View {
                 Image(systemName: "plus.circle.fill")
                     .font(.title3)
                     .foregroundStyle(
-                        text.isEmpty ? .tertiary : themeManager.accentColor
+                        text.isEmpty ? Color(uiColor: .tertiaryLabel) : themeManager.accentColor
                     )
                     .scaleEffect(isAnimating ? 1.15 : 1.0)
 

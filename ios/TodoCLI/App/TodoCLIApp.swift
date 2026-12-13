@@ -43,7 +43,7 @@ struct TodoCLIApp: App {
                 case .active:
                     if biometricAuth.isAppLockEnabled && biometricAuth.isLocked && biometricAuth.requireAuthOnLaunch {
                         Task {
-                            await biometricAuth.authenticate()
+                            _ = await biometricAuth.authenticate()
                         }
                     }
                 case .background:
@@ -115,7 +115,7 @@ struct LockScreenView: View {
                     guard !isAuthenticating else { return }
                     isAuthenticating = true
                     Task {
-                        await biometricAuth.authenticate()
+                        _ = await biometricAuth.authenticate()
                         isAuthenticating = false
                     }
                 } label: {

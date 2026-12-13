@@ -142,7 +142,7 @@ enum TaskPriority: String, Codable, CaseIterable, Comparable {
 
 /// Send a local day and a separate wall time. Encoding a Date directly
 /// would send seconds from 2001 to an API expecting seconds from 1970.
-private enum TaskCalendar {
+enum TaskCalendar {
     static var calendar: Calendar {
         var result = Calendar(identifier: .gregorian)
         result.timeZone = .current

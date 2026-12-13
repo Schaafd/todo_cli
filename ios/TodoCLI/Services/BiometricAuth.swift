@@ -129,6 +129,7 @@ class BiometricAuthManager: ObservableObject {
             return "Touch ID"
         case .opticID:
             return "Optic ID"
+        case .none: return "Biometrics"
         @unknown default:
             return "Biometrics"
         }
@@ -143,6 +144,7 @@ class BiometricAuthManager: ObservableObject {
             return "touchid"
         case .opticID:
             return "opticid"
+        case .none: return "lock.shield"
         @unknown default:
             return "lock.shield"
         }

@@ -53,18 +53,10 @@ class CertificatePinningDelegate: NSObject, URLSessionDelegate {
         }
 
         // Check each certificate in the chain against pinned hashes
-        let certificateCount = SecTrustGetCertificateCount(serverTrust)
-        var foundMatch = false
-
-        for index in 0..<certificateCount {
-            guard let certificate = SecTrustGetCertificateAtIndex(serverTrust, index) else {
-                continue
-            }
-
-            if let hash = publicKeyHash(for: certificate), pinnedHashes.contains(hash) {
-                foundMatch = true
-                break
-            }
+        let chain = SecTrustCopyCertificateChain(serverTrust) as? [SecCertificate] ?? []
+        let foundMatch = chain.contains { certificate in
+            guard let hash = publicKeyHash(for: certificate) else { return false }
+            return pinnedHashes.contains(hash)
         }
 
         if foundMatch {
