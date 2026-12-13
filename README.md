@@ -50,6 +50,8 @@ todo-zen --plain list
 
 Times follow the local clock. The dashboard shows an asterisk next to a time with an alert. Use `e` to change the due day, time or reminder. The shared dashboard refreshes every 15 seconds while idle. Press `r` for an immediate reload. Task Zen schedules alerts after it receives the change. [How timed tasks and Reminders work](ios/TaskZenGuide/README.md#share-projects-through-icloud-drive)
 
+Prefer a browser on the same Mac? Run `todo-zen web start` and open [the local dashboard](http://127.0.0.1:8000). Edit a task to set its day, time and alert. **Board** shows the five Task Zen columns and their manual order. Return to **Tasks** to reload changes. Keep the server on the default loopback address and press Ctrl+C to stop it. Task Zen on iPhone handles Apple Reminders and notification delivery.
+
 ## Your workspace
 
 ![Keyboard dashboard with numbered views, selected task, project, due date, inspector, task counts and shortcut strip.](docs/images/dashboard.png)

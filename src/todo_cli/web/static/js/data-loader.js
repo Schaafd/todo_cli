@@ -109,6 +109,11 @@ class DataLoader {
             context: this.normalizeContext(task.context),
             project: task.project || null,
             due_date: this.normalizeDate(task.due_date),
+            due_day: typeof task.due_date === 'string' ? task.due_date.slice(0, 10) : null,
+            due_time: task.due_time || null,
+            reminder_minutes: task.reminder_minutes ?? null,
+            manual_order: task.manual_order ?? null,
+            parent_id: task.parent_id ?? null,
             created_at: this.normalizeDate(task.created_at),
             updated_at: this.normalizeDate(task.updated_at),
             is_blocked: Boolean(task.is_blocked),
@@ -125,12 +130,12 @@ class DataLoader {
     }
     
     normalizeStatus(status) {
-        const validStatuses = ['pending', 'completed', 'blocked'];
+        const validStatuses = ['pending', 'in_progress', 'completed', 'blocked', 'cancelled'];
         return validStatuses.includes(status) ? status : 'pending';
     }
     
     normalizePriority(priority) {
-        const validPriorities = ['low', 'medium', 'high', 'urgent'];
+        const validPriorities = ['low', 'medium', 'high', 'critical', 'urgent'];
         return validPriorities.includes(priority) ? priority : null;
     }
     

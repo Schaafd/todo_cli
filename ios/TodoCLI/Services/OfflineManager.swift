@@ -259,7 +259,8 @@ class OfflineManager: ObservableObject {
                 priority: task.priority.rawValue,
                 dueDate: task.dueDate,
                 projectId: task.project,
-                tags: task.tags.isEmpty ? nil : task.tags
+                tags: task.tags.isEmpty ? nil : task.tags,
+                includeTime: task.dueTime != nil
             )
             _ = try await apiClient.createTask(request)
 
@@ -270,7 +271,8 @@ class OfflineManager: ObservableObject {
                 priority: task.priority.rawValue,
                 dueDate: task.dueDate,
                 tags: task.tags.isEmpty ? nil : task.tags,
-                completed: task.completed
+                completed: task.completed,
+                includeTime: task.dueTime != nil
             )
             _ = try await apiClient.updateTask(id: task.id, request)
 

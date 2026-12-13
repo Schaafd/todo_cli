@@ -340,7 +340,7 @@ body, html {
 .task-priority.low { background-color: #6c757d; }
 .task-priority.medium { background-color: var(--warning); color: black; }
 .task-priority.high { background-color: #fd7e14; }
-.task-priority.urgent { background-color: var(--danger); }
+.task-priority.critical, .task-priority.urgent { background-color: var(--danger); }
 
 /* Board View */
 .board {

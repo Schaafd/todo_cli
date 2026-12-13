@@ -29,6 +29,8 @@ from .models import (
     ProjectUpdate,
 )
 from ..domain import TodoStatus, Priority
+from ..application.task_schedule import SCHEDULE_FIELDS, schedule_response
+from ..domain.schedule import schedule_label
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -53,6 +55,7 @@ app.mount("/static", StaticFiles(directory="src/todo_cli/webapp/static"), name="
 
 # Templates
 templates = Jinja2Templates(directory="src/todo_cli/webapp/templates")
+templates.env.filters["task_schedule"] = schedule_label
 
 # Add custom Jinja2 functions
 def url_for(name: str, **path_params):
@@ -93,6 +96,7 @@ def get_template_context(request: Request, current_user=None):
     """Get common template context"""
     context = {
         "request": request,
+        "today": datetime.now().date(),
         "current_user": current_user,
     }
     
@@ -297,7 +301,8 @@ async def tasks_today(request: Request, current_user=Depends(get_current_user)):
     """Today's tasks page"""
     context = get_template_context(request, current_user)
     context.update({
-        "tasks": [],  # Filtered to today
+        "tasks": [task for task in get_storage_bridge().get_user_tasks(current_user.id)
+                  if task.is_open() and task.due_date and task.due_date.date() == context["today"]],
         "page_title": "Today's Tasks",
     })
     
@@ -309,7 +314,9 @@ async def tasks_upcoming(request: Request, current_user=Depends(get_current_user
     """Upcoming tasks page"""
     context = get_template_context(request, current_user)
     context.update({
-        "tasks": [],  # Filtered to next 7 days
+        "tasks": [task for task in get_storage_bridge().get_user_tasks(current_user.id)
+                  if task.is_open() and task.due_date and
+                  context["today"] < task.due_date.date() <= context["today"] + timedelta(days=7)],
         "page_title": "Upcoming Tasks",
     })
     
@@ -565,6 +572,7 @@ async def api_get_tasks(
                 "completed": t.completed,
                 "priority": t.priority.value,
                 "due_date": t.due_date.isoformat() if t.due_date else None,
+                **schedule_response(t),
                 "tags": t.tags,
                 "created_at": t.created.isoformat() if hasattr(t, 'created') and t.created else None,
             }
@@ -591,6 +599,7 @@ async def api_get_task(task_id: int, current_user=Depends(get_current_user)):
             "completed": task.completed,
             "priority": task.priority.value,
             "due_date": task.due_date.isoformat() if task.due_date else None,
+            **schedule_response(task),
             "tags": task.tags,
             "description": task.description if hasattr(task, 'description') else None,
             "created_at": task.created.isoformat() if hasattr(task, 'created') and task.created else None,
@@ -617,8 +626,8 @@ async def api_create_task(
             task.title,
             description=task.description,
             priority=Priority(task.priority) if task.priority else Priority.MEDIUM,
-            due_date=task.due_date,
             tags=task.tags or [],
+            **task.model_dump(include=set(SCHEDULE_FIELDS), exclude_unset=True),
         )
         
         return {
@@ -629,10 +638,14 @@ async def api_create_task(
                 "text": new_task.text,
                 "project": new_task.project,
                 "priority": new_task.priority.value,
+                "due_date": new_task.due_date.isoformat() if new_task.due_date else None,
+                **schedule_response(new_task),
             }
         }
     except PermissionError as e:
         raise HTTPException(status_code=403, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to create task: {str(e)}")
 
@@ -654,8 +667,7 @@ async def api_update_task(
         updates["description"] = task.description
     if task.priority is not None:
         updates["priority"] = Priority(task.priority)
-    if task.due_date is not None:
-        updates["due_date"] = task.due_date
+    updates.update(task.model_dump(include=set(SCHEDULE_FIELDS), exclude_unset=True))
     if task.tags is not None:
         updates["tags"] = task.tags
     if task.completed is not None:
@@ -671,6 +683,8 @@ async def api_update_task(
         return {"success": True}
     except PermissionError as e:
         raise HTTPException(status_code=403, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
 
 
 @app.post("/api/tasks/{task_id}/toggle")

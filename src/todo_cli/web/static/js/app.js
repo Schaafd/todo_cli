@@ -159,6 +159,18 @@ class TodoApp {
         // Task edit form
         const taskEditForm = document.getElementById('task-edit-form');
         if (taskEditForm) {
+            const date = document.getElementById('task-due');
+            const time = document.getElementById('task-time');
+            const reminder = document.getElementById('task-alert');
+            date.addEventListener('change', () => {
+                if (!date.value) time.value = '';
+                time.disabled = !date.value;
+                reminder.disabled = !time.value;
+            });
+            time.addEventListener('input', () => {
+                if (time.value && reminder.disabled) reminder.value = '0';
+                reminder.disabled = !time.value;
+            });
             taskEditForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 await this.handleTaskEdit();
@@ -251,8 +263,9 @@ class TodoApp {
             case 'backup':
                 await this.loadBackupData();
                 break;
-            default:
-                // List view - already loaded
+            case 'list':
+                // Drive or a terminal edit can change the file while another view is open.
+                await this.loadTasks();
                 break;
         }
     }
@@ -322,18 +335,21 @@ class TodoApp {
                 console.log('Editing task:', task.id, 'Title length:', task.title?.length, 'Title:', task.title);
             }
             
-            // Populate form - ensure we're setting the full title
+            await this.populateContextOptions('task-context');
+            // Keep the date on its original calendar day in every time zone.
             ui.setFormData('task-edit-form', {
                 'task-id': task.id,
                 'task-title': task.title || '',
                 'task-description': task.description || '',
                 'task-priority': task.priority || '',
                 'task-tags': Array.isArray(task.tags) ? task.tags.join(', ') : '',
-                'task-context': task.context || ''
+                'task-context': task.context || '',
+                'task-due': task.due_date ? task.due_date.slice(0, 10) : '',
+                'task-time': task.due_time || '',
+                'task-alert': String(task.reminder_minutes ?? 'none')
             });
-
-            // Populate context options
-            await this.populateContextOptions('task-context');
+            document.getElementById('task-time').disabled = !task.due_date;
+            document.getElementById('task-alert').disabled = !task.due_time;
             
             ui.showModal('task-edit-modal');
             
@@ -363,7 +379,11 @@ class TodoApp {
                 description: formData['task-description'] || null,
                 priority: formData['task-priority'] || null,
                 tags: formData['task-tags'] ? formData['task-tags'].split(',').map(t => t.trim()) : [],
-                context: formData['task-context'] || null
+                context: formData['task-context'] || null,
+                due_date: formData['task-due'] || null,
+                due_time: formData['task-time'] || null,
+                reminder_minutes: formData['task-time'] && formData['task-alert'] !== 'none'
+                    ? Number(formData['task-alert']) : null
             };
 
             await api.updateTask(taskId, taskData);
@@ -501,7 +521,7 @@ class TodoApp {
             
             // Use enhanced data loader if available
             if (typeof dataLoader !== 'undefined') {
-                this.tasks = await dataLoader.loadTasks(filters);
+                this.tasks = await dataLoader.loadTasks(filters, {forceRefresh: true});
             } else {
                 this.tasks = await api.getTasks(filters);
             }
@@ -509,6 +529,7 @@ class TodoApp {
             // Filter out any null/invalid tasks
             this.tasks = this.tasks.filter(task => task && task.id);
             this.renderTasks();
+            if (document.getElementById('board-view')?.classList.contains('active')) this.renderBoard(this.tasks);
             
         } catch (error) {
             console.error('Failed to load tasks:', error);
@@ -596,104 +617,31 @@ class TodoApp {
     }
 
     renderBoard(tasks) {
-        // Get all board columns with defensive checks
-        const pendingColumn = document.getElementById('pending-tasks');
-        const blockedColumn = document.getElementById('blocked-tasks');
-        const completedColumn = document.getElementById('completed-tasks');
-
-        // Clear all columns safely
-        const columns = { pendingColumn, blockedColumn, completedColumn };
-        Object.values(columns).forEach(column => {
-            if (column) column.innerHTML = '';
+        const columns = new Map();
+        document.querySelectorAll('#board-view [data-status]').forEach(column => {
+            const body = column.querySelector('.board-tasks');
+            if (!body) return;
+            body.replaceChildren();
+            columns.set(column.dataset.status, body);
         });
-
-        // Validate tasks input
-        if (!Array.isArray(tasks)) {
-            console.warn('Invalid tasks array for board rendering:', tasks);
-            this.renderBoardEmptyState();
-            return;
+        const rows = Array.isArray(tasks) ? tasks.filter(task => task?.id && task.title) : [];
+        // Task Zen writes a rank only when a row moves. Use the same default spacing and ID tie-break.
+        if (rows.some(row => Number.isSafeInteger(row.manual_order))) {
+            const rank = row => row.manual_order ?? Math.min(Number(row.id), 4000000000) * 1048576;
+            rows.sort((a, b) => rank(a) - rank(b) || Number(a.id) - Number(b.id));
         }
-
-        const validTasks = tasks.filter(task => task && task.id && task.title);
-        
-        if (validTasks.length === 0) {
-            this.renderBoardEmptyState();
-            return;
+        for (const task of rows) {
+            const target = columns.get(task.status) || columns.get('pending');
+            const card = ui.renderBoardTask(task);
+            if (target && card) target.appendChild(card);
         }
-
-        // Track tasks per column for empty state handling
-        const columnCounts = { pending: 0, blocked: 0, completed: 0 };
-
-        // Distribute tasks to columns with error handling
-        validTasks.forEach(task => {
-            try {
-                const taskElement = ui.renderBoardTask(task);
-                if (!taskElement) return; // Skip invalid renders
-                
-                const status = task.status || 'pending';
-                
-                if (status === 'completed' && completedColumn) {
-                    completedColumn.appendChild(taskElement);
-                    columnCounts.completed++;
-                } else if (status === 'blocked' && blockedColumn) {
-                    blockedColumn.appendChild(taskElement);
-                    columnCounts.blocked++;
-                } else if (pendingColumn) {
-                    pendingColumn.appendChild(taskElement);
-                    columnCounts.pending++;
-                }
-            } catch (error) {
-                console.warn('Failed to render board task:', task.id, error);
+        for (const column of columns.values()) {
+            if (!column.childElementCount) {
+                const message = document.createElement('p');
+                message.className = 'empty-message';
+                message.textContent = 'No tasks';
+                column.appendChild(message);
             }
-        });
-
-        // Add empty state messages to empty columns
-        this.addEmptyColumnStates(columns, columnCounts);
-    }
-
-    renderBoardEmptyState() {
-        const columns = {
-            pendingColumn: document.getElementById('pending-tasks'),
-            blockedColumn: document.getElementById('blocked-tasks'),
-            completedColumn: document.getElementById('completed-tasks')
-        };
-        
-        Object.values(columns).forEach(column => {
-            if (column) {
-                column.innerHTML = `
-                    <div class="board-empty-state">
-                        <p>No tasks found. Create your first task!</p>
-                        <button class="btn btn-sm btn-primary" onclick="ui.showModal('quick-capture-modal')">
-                            + Add Task
-                        </button>
-                    </div>
-                `;
-            }
-        });
-    }
-
-    addEmptyColumnStates(columns, columnCounts) {
-        const { pendingColumn, blockedColumn, completedColumn } = columns;
-        
-        if (pendingColumn && columnCounts.pending === 0) {
-            const emptyDiv = document.createElement('div');
-            emptyDiv.className = 'column-empty-state';
-            emptyDiv.innerHTML = '<p class="empty-message">Drop tasks here or create new ones</p>';
-            pendingColumn.appendChild(emptyDiv);
-        }
-        
-        if (blockedColumn && columnCounts.blocked === 0) {
-            const emptyDiv = document.createElement('div');
-            emptyDiv.className = 'column-empty-state';
-            emptyDiv.innerHTML = '<p class="empty-message">Blocked tasks will appear here</p>';
-            blockedColumn.appendChild(emptyDiv);
-        }
-        
-        if (completedColumn && columnCounts.completed === 0) {
-            const emptyDiv = document.createElement('div');
-            emptyDiv.className = 'column-empty-state';
-            emptyDiv.innerHTML = '<p class="empty-message">Completed tasks will appear here</p>';
-            completedColumn.appendChild(emptyDiv);
         }
     }
 

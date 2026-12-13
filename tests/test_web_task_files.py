@@ -52,6 +52,33 @@ def test_web_task_ids_follow_cli_and_completion_is_consistent(shared_profile):
     assert [r["text"] for r in json.loads(run("list", "--json"))] == ["Print"]
 
 
+def test_shared_schedule_survives_legacy_web_edits_and_clear(shared_profile):
+    run, client, storage = shared_profile
+    run("add", "Plan tomorrow at 4 pm 30 minutes before")
+    project, tasks, first = storage.find_task(1)
+    first.custom_fields.update(zenOrder=-42, zenReminder="opaque-link")
+    storage.save_project(project, tasks)
+    info = client.get("/api/tasks/1").json()
+    assert info["due_time"] == "16:00" and info["reminder_minutes"] == 30 and info["manual_order"] == -42
+    assert "opaque-link" not in json.dumps(info)
+    assert client.put("/api/tasks/1", json={"title": "Plan trip", "status": "blocked"}).status_code == 200
+    updated = client.put("/api/tasks/1", json={"due_date": "2027-01-04"}).json()
+    assert updated["due_time"] == "16:00" and updated["reminder_minutes"] == 30
+    for bad in [{"due_time": "16:99"}, {"reminder_minutes": True}, {"reminder_minutes": 17},
+                {"due_date": None, "due_time": "10:15"}]:
+        assert client.put("/api/tasks/1", json=bad).status_code == 422
+    assert client.get("/api/tasks/1").json() == updated
+    assert client.put("/api/tasks/1", json={"reminder_minutes": None}).json()["reminder_minutes"] is None
+    assert client.put("/api/tasks/1", json={"due_date": None}).json()["due_date"] is None
+    stored = json.loads(run("show", "1", "--json"))
+    assert stored["custom_fields"] == {"zenOrder": -42, "zenReminder": "opaque-link"}
+    assert stored["status"] == "blocked"
+    assert "due_time" not in client.put("/api/tasks/1", json={"due_date": "2027-01-05"}).json()
+    created = client.post("/api/tasks", json={"title": "Tea", "due_time": "4 pm", "reminder_minutes": 1440})
+    assert created.status_code == 200 and created.json()["due_time"] == "16:00"
+    assert "16:00 · remind 1d" in run("--plain", "list", "--all")
+
+
 def test_web_refuses_bad_input_and_ambiguous_id(shared_profile):
     run, client, storage = shared_profile
     for extra in ({"due_date": "oops"}, {"title": "Two\nlines"}, {"priority": "tiny"}):

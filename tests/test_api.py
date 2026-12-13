@@ -273,6 +273,52 @@ class TestTaskAPI:
         updated_task = bridge.get_task(test_user.id, task.id)
         assert updated_task.text == "Updated text"
     
+    def test_schedule_round_trip_for_original_ios_client(self, auth_client, test_user):
+        from src.todo_cli.webapp.storage_bridge import get_storage_bridge
+
+        bridge = get_storage_bridge()
+        bridge.create_project_for_user(test_user.id, "work")
+        result = auth_client.post("/api/tasks", json={
+            "title": "Send proofs", "project_id": "work", "due_date": "2027-01-05",
+            "due_time": "16:10", "reminder_minutes": 30,
+        })
+        assert result.status_code == 200, result.text
+        created = result.json()["task"]
+        task_id = created["id"]
+        path = f"/api/tasks/{task_id}"
+        assert created["due_time"] == "16:10" and created["reminder_minutes"] == 30
+        assert auth_client.put(path, json={"due_date": "2027-01-06", "title": "Deliver proofs"}).status_code == 200
+        refreshed = auth_client.get("/api/tasks").json()["tasks"][0]
+        assert refreshed["due_date"].startswith("2027-01-06") and refreshed["reminder_minutes"] == 30
+        assert auth_client.put(path, json={"reminder_minutes": 13}).status_code == 422
+        assert auth_client.get(path).json()["task"]["due_time"] == "16:10"
+        assert auth_client.put(path, json={"due_date": None}).status_code == 200
+        current = bridge.get_task(test_user.id, task_id)
+        assert current.text == "Deliver proofs" and current.due_date is None
+        assert "zenDueTime" not in current.custom_fields and "zenAlertMinutes" not in current.custom_fields
+        assert auth_client.put(path, json={"reminder_minutes": 30}).status_code == 422
+
+    def test_calendar_views_show_shared_titles_and_alerts(self, auth_client, test_user):
+        from datetime import date, timedelta
+        from src.todo_cli.webapp.storage_bridge import get_storage_bridge
+
+        bridge = get_storage_bridge()
+        bridge.create_project_for_user(test_user.id, "studio")
+        for i, name in enumerate(("Review today", "Review tomorrow")):
+            result = auth_client.post("/api/tasks", json={
+                "title": name, "project_id": "studio", "due_time": "16:10", "reminder_minutes": 30,
+                "due_date": (date.today() + timedelta(days=i)).isoformat(),
+            })
+            assert result.status_code == 200, result.text
+        today = auth_client.get("/tasks/today")
+        upcoming = auth_client.get("/tasks/upcoming")
+        for page in (today, upcoming, auth_client.get("/tasks"), auth_client.get("/dashboard"),
+                     auth_client.get("/projects/studio")):
+            assert page.status_code == 200
+            assert "16:10 · remind 30m" in page.text
+        assert "Review today" in today.text and "Review tomorrow" not in today.text
+        assert "Review tomorrow" in upcoming.text and "Review today" not in upcoming.text
+
     def test_toggle_task(self, auth_client, test_user, test_config):
         """Test toggling task completion"""
         # Create project and task

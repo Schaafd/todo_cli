@@ -94,14 +94,17 @@
                     <div class="task-checkbox {% if task.completed %}checked{% endif %}" 
                          onclick="toggleTask('{{ task.id }}')"></div>
                     <div class="task-content">
-                        <div class="task-title">{{ task.title }}</div>
+                        <div class="task-title">{{ task.text }}</div>
                         {% if task.description %}
                         <div class="task-description">{{ task.description[:100] }}{% if task.description|length > 100 %}...{% endif %}</div>
                         {% endif %}
                         <div class="task-meta">
+                            {% if task|task_schedule %}
+                            <span class="task-due-date">{{ task|task_schedule }}</span>
+                            {% endif %}
                             {% if task.priority %}
-                            <span class="task-priority {{ task.priority }}">
-                                {{ task.priority|upper }}
+                            <span class="task-priority {{ task.priority.value }}">
+                                {{ task.priority.value|upper }}
                             </span>
                             {% endif %}
                             {% if task.project %}
@@ -169,7 +172,7 @@
             {% if recent_projects %}
             <div style="display: flex; flex-direction: column; gap: var(--space-2);">
                 {% for project in recent_projects %}
-                <a href="{{ url_for('project_detail', project_id=project.id) }}" 
+                <a href="{{ url_for('project_detail', project_id=project.name) }}"
                    style="display: flex; justify-content: space-between; align-items: center; padding: var(--space-2); border-radius: var(--radius-md); transition: background-color var(--transition-fast);"
                    onmouseover="this.style.backgroundColor='var(--color-surface-light)'"
                    onmouseout="this.style.backgroundColor='transparent'">
@@ -216,7 +219,7 @@
                 <div class="task-checkbox {% if task.completed %}checked{% endif %}" 
                      onclick="toggleTask('{{ task.id }}')"></div>
                 <div class="task-content">
-                    <div class="task-title">{{ task.title }}</div>
+                    <div class="task-title">{{ task.text }}</div>
                     <div class="task-meta">
                         {% if task.due_date %}
                         <span class="task-due-date">
@@ -226,12 +229,12 @@
                                 <line x1="8" y1="2" x2="8" y2="6"></line>
                                 <line x1="3" y1="10" x2="21" y2="10"></line>
                             </svg>
-                            {{ task.due_date.strftime('%b %d') }}
+                            {{ task.due_date.strftime('%b %d') }}{{ task|task_schedule }}
                         </span>
                         {% endif %}
                         {% if task.priority %}
-                        <span class="task-priority {{ task.priority }}">
-                            {{ task.priority|upper }}
+                        <span class="task-priority {{ task.priority.value }}">
+                            {{ task.priority.value|upper }}
                         </span>
                         {% endif %}
                         {% if task.project %}

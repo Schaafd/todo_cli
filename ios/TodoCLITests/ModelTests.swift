@@ -41,6 +41,39 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(task.tags, ["shopping", "urgent"])
     }
 
+    func testTaskZenScheduleUsesTheLocalCalendarAndSurvivesOffline() throws {
+        let input = Data("""
+        {"id":7,"text":"Review","due_date":"2027-01-05T00:00:00+00:00",
+         "due_time":"16:10","reminder_minutes":30,"manual_order":-42,"parent_id":5}
+        """.utf8)
+        let task = try decoder.decode(TodoTask.self, from: input)
+        let due = try XCTUnwrap(task.dueDate)
+        let components = Calendar(identifier: .gregorian).dateComponents([.day, .hour, .minute], from: due)
+        XCTAssertEqual(components.day, 5)
+        XCTAssertEqual(components.hour, 16)
+        XCTAssertEqual(components.minute, 10)
+        XCTAssertEqual(task.reminderMinutes, 30)
+        XCTAssertEqual(task.manualOrder, -42)
+        XCTAssertEqual(task.parentID, 5)
+        let encoded = try JSONEncoder().encode(task)
+        XCTAssertEqual(try decoder.decode(TodoTask.self, from: encoded), task)
+        let create = TaskCreateRequest(title: task.text, dueDate: due)
+        let payload = try JSONSerialization.jsonObject(with: JSONEncoder().encode(create)) as? [String: Any]
+        XCTAssertEqual(payload?["due_date"] as? String, "2027-01-05")
+        XCTAssertEqual(payload?["due_time"] as? String, "16:10")
+    }
+
+    func testClearingADayDiffersFromRenamingATask() throws {
+        func fields(_ request: TaskUpdateRequest) throws -> [String: Any] {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: Any])
+        }
+        XCTAssertNil(try fields(TaskUpdateRequest(title: "New title"))["due_date"])
+        XCTAssertTrue(try fields(TaskUpdateRequest(clearDueDate: true))["due_date"] is NSNull)
+        let dayOnly = try fields(TaskUpdateRequest(dueDate: Date(), includeTime: false))
+        XCTAssertTrue(dayOnly["due_time"] is NSNull)
+        XCTAssertTrue(dayOnly["due_date"] is String)
+    }
+
     func testTodoTaskDecodesMinimalFields() throws {
         let json = """
         {

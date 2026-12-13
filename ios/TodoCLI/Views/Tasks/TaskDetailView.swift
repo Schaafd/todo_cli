@@ -12,6 +12,7 @@ struct TaskDetailView: View {
     @State private var priority: TaskPriority
     @State private var dueDate: Date?
     @State private var hasDueDate: Bool
+    @State private var hasDueTime: Bool
     @State private var tags: [String]
     @State private var newTag: String = ""
     @State private var isSaving = false
@@ -24,6 +25,7 @@ struct TaskDetailView: View {
         _priority = State(initialValue: task.priority)
         _dueDate = State(initialValue: task.dueDate)
         _hasDueDate = State(initialValue: task.dueDate != nil)
+        _hasDueTime = State(initialValue: task.dueTime != nil)
         _tags = State(initialValue: task.tags)
     }
 
@@ -62,13 +64,14 @@ struct TaskDetailView: View {
                 Toggle("Has due date", isOn: $hasDueDate.animation())
 
                 if hasDueDate {
+                    Toggle("Due time", isOn: $hasDueTime)
                     DatePicker(
                         "Due date",
                         selection: Binding(
                             get: { dueDate ?? Date() },
                             set: { dueDate = $0 }
                         ),
-                        displayedComponents: [.date, .hourAndMinute]
+                        displayedComponents: hasDueTime ? [.date, .hourAndMinute] : [.date]
                     )
                     .datePickerStyle(.graphical)
                     .tint(themeManager.accentColor)
@@ -197,12 +200,15 @@ struct TaskDetailView: View {
 
     private func saveChanges() async {
         isSaving = true
+        let changed = dueDate != task.dueDate || hasDueTime != (task.dueTime != nil) || task.dueDate == nil
         let request = TaskUpdateRequest(
             title: title,
             description: description.isEmpty ? nil : description,
             priority: priority.rawValue,
-            dueDate: hasDueDate ? dueDate : nil,
-            tags: tags
+            dueDate: hasDueDate && changed ? (dueDate ?? Date()) : nil,
+            tags: tags,
+            includeTime: hasDueTime,
+            clearDueDate: !hasDueDate && task.dueDate != nil
         )
         do {
             _ = try await apiClient.updateTask(id: task.id, request)

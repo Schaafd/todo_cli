@@ -5,7 +5,7 @@
  */
 
 // Version the cache based on deployment/build
-const CACHE_VERSION = '1.1.0';
+const CACHE_VERSION = '1.2.1';
 const CACHE_NAME = `todo-cli-static-v${CACHE_VERSION}`;
 const API_CACHE_NAME = `todo-cli-api-v${CACHE_VERSION}`;
 const OFFLINE_CACHE_NAME = `todo-cli-offline-v${CACHE_VERSION}`;

@@ -4,7 +4,7 @@ Pydantic models for API validation
 
 from datetime import datetime
 from typing import Optional, List
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictInt, field_validator
 
 
 # ============================================================================
@@ -47,6 +47,8 @@ class TaskBase(BaseModel):
     description: Optional[str] = None
     priority: Optional[str] = Field(None, pattern="^(low|medium|high|critical)$")
     due_date: Optional[datetime] = None
+    due_time: Optional[str] = None
+    reminder_minutes: Optional[StrictInt] = None
     project_id: Optional[str] = None
     tags: Optional[List[str]] = []
     
@@ -70,6 +72,8 @@ class TaskUpdate(BaseModel):
     description: Optional[str] = None
     priority: Optional[str] = Field(None, pattern="^(low|medium|high|critical)$")
     due_date: Optional[datetime] = None
+    due_time: Optional[str] = None
+    reminder_minutes: Optional[StrictInt] = None
     project_id: Optional[str] = None
     tags: Optional[List[str]] = None
     completed: Optional[bool] = None

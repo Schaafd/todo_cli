@@ -74,7 +74,7 @@ struct TaskRowView: View {
                         HStack(spacing: 3) {
                             Image(systemName: "calendar")
                                 .font(.caption2)
-                            Text(dueDate.relativeDescription)
+                            Text(task.dueTime == nil ? dueDate.relativeDescription : dueDate.relativeDescription + " · " + dueDate.timeFormatted)
                                 .font(.caption)
                         }
                         .foregroundStyle(dueDateColor(dueDate))
@@ -149,6 +149,7 @@ struct TaskRowView: View {
         }
         if let dueDate = task.dueDate {
             parts.append("due \(dueDate.relativeDescription)")
+            if task.dueTime != nil { parts.append(dueDate.timeFormatted) }
             if task.isOverdue {
                 parts.append("overdue")
             }
@@ -164,7 +165,7 @@ struct TaskRowView: View {
 
     private func dueDateColor(_ date: Date) -> Color {
         if task.completed { return .secondary }
-        if date < Date() { return .statusOverdue }
+        if task.isOverdue { return .statusOverdue }
         if date.isToday { return .statusDueToday }
         return .secondary
     }

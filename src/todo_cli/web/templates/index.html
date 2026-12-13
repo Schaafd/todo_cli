@@ -57,7 +57,9 @@
                             <option value="">All Status</option>
                             <option value="pending">Pending</option>
                             <option value="completed">Completed</option>
+                            <option value="in_progress">In progress</option>
                             <option value="blocked">Blocked</option>
+                            <option value="cancelled">Cancelled</option>
                         </select>
                     </div>
                 </div>
@@ -76,6 +78,10 @@
                         <h3>To Do</h3>
                         <div class="board-tasks" id="pending-tasks"></div>
                     </div>
+                    <div class="board-column" data-status="in_progress">
+                        <h3>In progress</h3>
+                        <div class="board-tasks" id="in_progress-tasks"></div>
+                    </div>
                     <div class="board-column" data-status="blocked">
                         <h3>Blocked</h3>
                         <div class="board-tasks" id="blocked-tasks"></div>
@@ -83,6 +89,10 @@
                     <div class="board-column" data-status="completed">
                         <h3>Completed</h3>
                         <div class="board-tasks" id="completed-tasks"></div>
+                    </div>
+                    <div class="board-column" data-status="cancelled">
+                        <h3>Cancelled</h3>
+                        <div class="board-tasks" id="cancelled-tasks"></div>
                     </div>
                 </div>
             </div>
@@ -155,29 +165,52 @@
                     <input type="hidden" id="task-id">
                     <div class="form-group">
                         <label for="task-title">Title</label>
-                        <input type="text" id="task-title" required class="form-input">
+                        <input type="text" id="task-title" name="task-title" required class="form-input">
                     </div>
                     <div class="form-group">
                         <label for="task-description">Description</label>
-                        <textarea id="task-description" class="form-textarea"></textarea>
+                        <textarea id="task-description" name="task-description" class="form-textarea"></textarea>
                     </div>
                     <div class="form-group">
                         <label for="task-priority">Priority</label>
-                        <select id="task-priority" class="form-select">
+                        <select id="task-priority" name="task-priority" class="form-select">
                             <option value="">No Priority</option>
                             <option value="low">Low</option>
                             <option value="medium">Medium</option>
                             <option value="high">High</option>
-                            <option value="urgent">Urgent</option>
+                            <option value="critical">Critical</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="task-due">Due day</label>
+                        <input type="date" id="task-due" name="task-due" class="form-input">
+                    </div>
+                    <div class="form-group">
+                        <label for="task-time">Local time</label>
+                        <input type="time" id="task-time" name="task-time" class="form-input">
+                    </div>
+                    <div class="form-group">
+                        <label for="task-alert">Remind me in Task Zen</label>
+                        <select id="task-alert" name="task-alert" class="form-select">
+                            <option value="none">Off</option>
+                            <option value="0">On time</option>
+                            <option value="5">5 minutes before</option>
+                            <option value="15">15 minutes before</option>
+                            <option value="30">30 minutes before</option>
+                            <option value="60">1 hour before</option>
+                            <option value="120">2 hours before</option>
+                            <option value="1440">Day before</option>
+                            <option value="2880">2 days before</option>
+                            <option value="10080">Week before</option>
                         </select>
                     </div>
                     <div class="form-group">
                         <label for="task-tags">Tags</label>
-                        <input type="text" id="task-tags" placeholder="work, urgent, project-x" class="form-input">
+                        <input type="text" id="task-tags" name="task-tags" placeholder="work, urgent, project-x" class="form-input">
                     </div>
                     <div class="form-group">
                         <label for="task-context">Context</label>
-                        <select id="task-context" class="form-select">
+                        <select id="task-context" name="task-context" class="form-select">
                             <option value="">No Context</option>
                         </select>
                     </div>

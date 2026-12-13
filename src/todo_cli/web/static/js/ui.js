@@ -178,18 +178,7 @@ class UIUtils {
         const tags = Array.isArray(task.tags) ? task.tags : [];
         const tagsHtml = tags.map(tag => `<span class="task-tag">${this.escapeHtml(String(tag))}</span>`).join('');
 
-        // Safely format due date
-        let dueDateHtml = '';
-        if (task.due_date) {
-            try {
-                const dueDate = new Date(task.due_date);
-                if (!isNaN(dueDate.getTime())) {
-                    dueDateHtml = `<span class="task-due-date">Due: ${dueDate.toLocaleDateString()}</span>`;
-                }
-            } catch (error) {
-                console.warn('Invalid due date for task:', task.id, task.due_date);
-            }
-        }
+        const dueDateHtml = this.deadline(task);
 
         taskElement.innerHTML = `
             <div class="task-header">
@@ -215,6 +204,25 @@ class UIUtils {
         return taskElement;
     }
 
+    deadline(task) {
+        if (!task.due_date) return '';
+        // A calendar label must not move to the previous day west of UTC.
+        const day = task.due_day || String(task.due_date).slice(0, 10);
+        const date = new Date(`${day}T${task.due_time || '12:00'}`);
+        if (Number.isNaN(date.getTime())) return '';
+        let label = date.toLocaleDateString();
+        if (task.due_time) {
+            label += ' · ' + date.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+            const lead = task.reminder_minutes;
+            if (lead === 0) label += ' · Alert on time';
+            else if (Number.isInteger(lead) && lead > 0) {
+                const offset = lead % 1440 === 0 ? `${lead / 1440}d` : lead % 60 === 0 ? `${lead / 60}h` : `${lead}m`;
+                label += ` · Alert ${offset} before`;
+            }
+        }
+        return `<span class="task-due-date">Due ${this.escapeHtml(label)}</span>`;
+    }
+
     renderBoardTask(task) {
         // Validate task data
         if (!task || !task.id || !task.title) {
@@ -237,6 +245,7 @@ class UIUtils {
             </div>
             ${task.description ? `<p class="board-task-description">${this.escapeHtml(task.description)}</p>` : ''}
             <div class="board-task-meta">
+                ${this.deadline(task)}
                 ${task.context ? `<span class="task-context">@${this.escapeHtml(task.context)}</span>` : ''}
                 <div class="task-tags">${tagsHtml}</div>
             </div>

@@ -15,6 +15,7 @@ import json
 import threading
 
 from ..storage import Storage, write_text_atomic
+from ..application.task_schedule import SCHEDULE_FIELDS, update_schedule
 from ..validation import validate_project_name, validate_task_text
 from ..domain import Todo, Project, TodoStatus, Priority
 from ..config import ConfigModel, get_config
@@ -460,7 +461,7 @@ class StorageBridge:
             # Get next ID
             next_id = self.storage.get_next_todo_id(project_name)
             
-            # Create todo
+            schedule = {key: kwargs.pop(key) for key in SCHEDULE_FIELDS if key in kwargs}
             todo = Todo(
                 id=next_id,
                 text=validate_task_text(text),
@@ -468,7 +469,7 @@ class StorageBridge:
                 **kwargs
             )
             
-            # Add to project
+            update_schedule(todo, schedule)
             todos.append(todo)
             
             # Save
@@ -519,8 +520,9 @@ class StorageBridge:
                             todo.complete()
                         else:
                             todo.reopen()
+                    update_schedule(todo, updates)
                     for key, value in updates.items():
-                        if key not in {"id", "project", "created", "completed"} and hasattr(todo, key):
+                        if key not in SCHEDULE_FIELDS | {"id", "project", "created", "completed"} and hasattr(todo, key):
                             setattr(todo, key, value)
                     todo.modified = datetime.now(UTC)
                     todos[i] = todo

@@ -15,15 +15,16 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 import uvicorn
 
 # Import Todo CLI components
 from todo_cli.config import Config, get_config, load_config
+from todo_cli.application.task_schedule import schedule_response, update_schedule
 from todo_cli.storage import Storage
 from todo_cli.domain.todo import Priority, Todo, TodoStatus
 from todo_cli.core.errors import StorageError, ValidationError
-from todo_cli.utils.datetime import ensure_aware, now_utc
+from todo_cli.utils.datetime import now_utc
 from todo_cli.validation import (
     validate_name_tokens,
     validate_project_name,
@@ -42,6 +43,8 @@ class TaskCreateRequest(BaseModel):
     tags: Optional[List[str]] = None
     context: Optional[str] = None
     due_date: Optional[str] = None
+    due_time: Optional[str] = None
+    reminder_minutes: Optional[StrictInt] = None
     project: Optional[str] = None
 
 
@@ -53,6 +56,8 @@ class TaskUpdateRequest(BaseModel):
     tags: Optional[List[str]] = None
     context: Optional[str] = None
     due_date: Optional[str] = None
+    due_time: Optional[str] = None
+    reminder_minutes: Optional[StrictInt] = None
     status: Optional[str] = Field(None, pattern="^(pending|completed|blocked|in_progress|cancelled)$")
 
 
@@ -71,6 +76,10 @@ class TaskResponse(BaseModel):
     project: Optional[str]
     is_blocked: bool
     dependencies: List[str]
+    due_time: Optional[str] = None
+    reminder_minutes: Optional[int] = None
+    manual_order: Optional[int] = None
+    parent_id: Optional[int] = None
 
 
 class ContextResponse(BaseModel):
@@ -297,7 +306,8 @@ def todo_to_response(todo: Todo) -> TaskResponse:
         due_date=todo.due_date.isoformat() if todo.due_date else None,
         project=todo.project or "inbox",
         is_blocked=todo.status == TodoStatus.BLOCKED,
-        dependencies=[str(task_id) for task_id in todo.depends_on]
+        dependencies=[str(task_id) for task_id in todo.depends_on],
+        **schedule_response(todo),
     )
 
 
@@ -349,7 +359,7 @@ async def health_check(storage=Depends(get_todo_storage)):
 
 
 # Task endpoints
-@app.get("/api/tasks", response_model=List[TaskResponse])
+@app.get("/api/tasks", response_model=List[TaskResponse], response_model_exclude_unset=True)
 async def get_tasks(
     context: Optional[str] = None,
     project: Optional[str] = None,
@@ -399,11 +409,10 @@ def _task_fields(task: Todo, data: TaskCreateRequest | TaskUpdateRequest) -> Non
         task.tags = validate_name_tokens(data.tags, field_name="tag")
     if data.context is not None:
         task.context = validate_name_tokens([data.context], field_name="context") if data.context else []
-    if "due_date" in data.model_fields_set:
-        try:
-            task.due_date = ensure_aware(datetime.fromisoformat(data.due_date)) if data.due_date else None
-        except ValueError as exc:
-            raise ValidationError("Use an ISO date or timestamp.") from exc
+    try:
+        update_schedule(task, data.model_dump(exclude_unset=True))
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
     if isinstance(data, TaskUpdateRequest) and data.status is not None:
         transitions = {
             TodoStatus.COMPLETED: task.complete,
@@ -416,7 +425,7 @@ def _task_fields(task: Todo, data: TaskCreateRequest | TaskUpdateRequest) -> Non
     task.modified = now_utc()
 
 
-@app.post("/api/tasks", response_model=TaskResponse)
+@app.post("/api/tasks", response_model=TaskResponse, response_model_exclude_unset=True)
 async def create_task(task_data: TaskCreateRequest, storage=Depends(get_todo_storage)):
     """Create a task using the same profile defaults and ID allocator as the CLI."""
     try:
@@ -441,13 +450,13 @@ def _find_web_task(storage: Storage, task_id: str):
     return match
 
 
-@app.get("/api/tasks/{task_id}", response_model=TaskResponse)
+@app.get("/api/tasks/{task_id}", response_model=TaskResponse, response_model_exclude_unset=True)
 async def get_task(task_id: str, storage=Depends(get_todo_storage)):
     """Retrieve one unambiguous task."""
     return todo_to_response(_find_web_task(storage, task_id)[2])
 
 
-@app.put("/api/tasks/{task_id}", response_model=TaskResponse)
+@app.put("/api/tasks/{task_id}", response_model=TaskResponse, response_model_exclude_unset=True)
 async def update_task(task_id: str, task_data: TaskUpdateRequest, storage=Depends(get_todo_storage)):
     try:
         with storage.transaction():

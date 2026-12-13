@@ -12,7 +12,7 @@ Use [Task Zen](TaskZenGuide/README.md) for iPhone and iPhone Duo. Open `TaskZen.
 
 ## Original Todo CLI client
 
-The instructions below apply to `TodoCLI.xcodeproj`.
+The instructions below apply to `TodoCLI.xcodeproj`. This original client uses the authenticated web server. It can read Task Zen times through a server configured for the same Markdown workspace. It sends the local calendar day and time separately, retains existing alert choices when editing and distinguishes clearing a date from leaving it alone. Existing project permissions still apply. Only Task Zen pairs an Apple Reminders list with a project.
 
 A native SwiftUI iOS app for Todo CLI, featuring a flat material design with a heavy focus on quick access, quick add, and personalization.
 

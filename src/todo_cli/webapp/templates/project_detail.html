@@ -129,7 +129,7 @@
                                 <line x1="8" y1="2" x2="8" y2="6"></line>
                                 <line x1="3" y1="10" x2="21" y2="10"></line>
                             </svg>
-                            {{ task.due_date.strftime('%b %d, %Y') }}
+                            {{ task.due_date.strftime('%b %d, %Y') }}{{ task|task_schedule }}
                         </span>
                         {% endif %}
                         
@@ -502,8 +502,8 @@
         const data = {
             title: formData.get('title'),
             description: formData.get('description'),
-            priority: formData.get('priority'),
-            due_date: formData.get('due_date'),
+            priority: formData.get('priority') || null,
+            due_date: formData.get('due_date') || null,
             project_id: formData.get('project_id'),
             tags: formData.get('tags').split(',').map(t => t.trim()).filter(t => t)
         };

@@ -10,6 +10,7 @@ struct TaskCreateView: View {
     @State private var priority: TaskPriority = .medium
     @State private var project: String = ""
     @State private var hasDueDate = false
+    @State private var hasDueTime = false
     @State private var dueDate = Date()
     @State private var tagInput = ""
     @State private var tags: [String] = []
@@ -69,10 +70,11 @@ struct TaskCreateView: View {
                     }
 
                     if hasDueDate {
+                        Toggle("Due time", isOn: $hasDueTime)
                         DatePicker(
                             "Due",
                             selection: $dueDate,
-                            displayedComponents: [.date, .hourAndMinute]
+                            displayedComponents: hasDueTime ? [.date, .hourAndMinute] : [.date]
                         )
                         .tint(themeManager.accentColor)
 
@@ -198,7 +200,8 @@ struct TaskCreateView: View {
             priority: priority.rawValue,
             dueDate: hasDueDate ? dueDate : nil,
             projectId: project.isEmpty ? nil : project,
-            tags: tags.isEmpty ? nil : tags
+            tags: tags.isEmpty ? nil : tags,
+            includeTime: hasDueTime
         )
 
         do {

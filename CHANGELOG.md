@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Capture due times and alerts in natural language, edit them in the dashboard or use `--at` and `--remind`. Read, edit and undo without losing Task Zen fields.
 - Choose `--sort manual` or press `s` in the dashboard for Task Zen ordering. Use Shift+↑ or Shift+↓ and undo across projects.
 - Exchange schedules with the iPhone app and Apple Reminders. Keep the original profile separate when installing, updating and uninstalling.
+- Edit a shared schedule in the local web dashboard and see all five board states in manual order. Preserve wall-clock times, alert choices and existing task links through legacy server edits. Fix the original TodoCLI client’s offline dates and date clearing.
 
 ## [0.3.0] - Unreleased
 

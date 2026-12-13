@@ -234,7 +234,7 @@ class TaskService: ObservableObject {
                 var updatedTask = task
                 if let title = title { updatedTask.text = title }
                 if let priority = priority { updatedTask.priority = priority }
-                if let dueDate = dueDate { updatedTask.dueDate = dueDate }
+                if let dueDate { updatedTask.setTimedDeadline(dueDate) }
                 if let tags = tags { updatedTask.tags = tags }
                 offlineManager.queueChange(.update(task: updatedTask))
                 if let index = tasks.firstIndex(where: { $0.id == task.id }) {
