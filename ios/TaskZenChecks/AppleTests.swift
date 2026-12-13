@@ -88,6 +88,25 @@ final class AppleTests: XCTestCase {
     }
 
     @MainActor
+    func testSpotlightContinuationsRespectOptOutAndClosedItems() async throws {
+        let library = Library(preview: Vault())
+        let desk = Desk(library)
+        let task = try ZenActions.add("Order jasmine tea #studio", project: nil, in: desk)
+        let ignored = try await ZenActions.search("jasmine", in: desk, fromSpotlight: true)
+        XCTAssertTrue(ignored.isEmpty)
+        XCTAssertThrowsError(try ZenActions.open(task.shortcutID, in: desk, fromSpotlight: true))
+        library.preference(\.spotlight, true)
+        let matches = try await ZenActions.search("jasmine", in: desk, fromSpotlight: true)
+        XCTAssertEqual(matches.map(\.id), [task.id])
+        XCTAssertEqual(desk.query, "jasmine")
+        try ZenActions.open(task.shortcutID, in: desk, fromSpotlight: true)
+        XCTAssertNotNil(desk.panel)
+        desk.panel = nil
+        XCTAssertTrue(library.edit("Completed", { try $0.toggle(task.id) }))
+        XCTAssertThrowsError(try ZenActions.open(task.shortcutID, in: desk, fromSpotlight: true))
+    }
+
+    @MainActor
     func testPrivateSearchOptInEditUndoAndDeletionDuringUpdate() async throws {
         let library = Library(preview: Vault())
         let index = library.searchIndex

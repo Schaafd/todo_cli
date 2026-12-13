@@ -27,7 +27,8 @@ enum ZenActions {
         if let project, library.book.pages[project] == nil {
             throw ZenError("That project is no longer available. Choose another project.")
         }
-        let item = try Capture.parse(text, id: library.book.next, project: project ?? "inbox")
+        var item = try Capture.parse(text, id: library.book.next, project: project ?? "inbox")
+        item.applyDefaults(for: .open, now: .now)
         guard project == nil || item.project == project else {
             throw ZenError("Use one project in the shortcut and the task text.")
         }
@@ -58,13 +59,29 @@ enum ZenActions {
         return try library.book.item(task.id)
     }
 
-    static func open(_ identifier: String, in desk: Desk) throws {
-        guard let item = desk.library.book.itemForShortcut(identifier) else {
+    static func open(_ identifier: String, in desk: Desk, fromSpotlight: Bool = false) throws {
+        guard let item = desk.library.book.itemForShortcut(identifier),
+              !fromSpotlight || (desk.library.settings.spotlight == true && item.open) else {
             throw ZenError("This result is out of date. Find the task again in Task Zen.")
         }
         try navigate(desk)
         desk.revealItem(item.id)
         desk.show(.details(item.id))
+    }
+
+    @discardableResult
+    static func search(_ text: String, in desk: Desk, fromSpotlight: Bool = false) async throws -> [Item] {
+        if fromSpotlight && desk.library.settings.spotlight != true { return [] }
+        try navigate(desk)
+        desk.refreshDate()
+        let request = desk.searchRequest(text, global: true)
+        let result = try await AgendaSearch().results(for: request, in: desk.library.book)
+        if let problem = result.agenda.problem { throw ZenError(problem) }
+        try Task.checkCancellation()
+        if fromSpotlight && desk.library.settings.spotlight != true { return [] }
+        try navigate(desk)
+        guard desk.applySearch(result, text: text, global: true) else { throw ZenError("Tasks changed. Search again.") }
+        return result.agenda.rows
     }
 }
 
@@ -250,15 +267,8 @@ struct SearchZenTasks: AppIntent {
     static var parameterSummary: some ParameterSummary { Summary("Find tasks matching \(\.$query)") }
 
     @MainActor func perform() async throws -> some IntentResult & ReturnsValue<[ZenTaskEntity]> {
-        let desk = try ZenActions.workspace()
-        try ZenActions.navigate(desk)
-        desk.refreshDate()
-        let request = desk.searchRequest(query, global: true)
-        let result = try await AgendaSearch().results(for: request, in: desk.library.book)
-        if let problem = result.agenda.problem { throw ZenError(problem) }
-        try ZenActions.navigate(desk)
-        guard desk.applySearch(result, text: query, global: true) else { throw ZenError("Tasks changed. Search again.") }
-        return .result(value: result.agenda.rows.map(ZenTaskEntity.init))
+        let rows = try await ZenActions.search(query, in: ZenActions.workspace())
+        return .result(value: rows.map(ZenTaskEntity.init))
     }
 }
 

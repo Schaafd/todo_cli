@@ -139,8 +139,17 @@ struct Workspace: View {
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             guard library.settings.spotlight == true,
                   let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
-            do { try ZenActions.open(identifier, in: desk) }
+            do { try ZenActions.open(identifier, in: desk, fromSpotlight: true) }
             catch { library.error = error.localizedDescription }
+        }
+        .onContinueUserActivity(CSQueryContinuationActionType) { activity in
+            guard library.settings.spotlight == true,
+                  let query = activity.userInfo?[CSSearchQueryString] as? String else { return }
+            Task {
+                do { try await ZenActions.search(query, in: desk, fromSpotlight: true) }
+                catch is CancellationError { return }
+                catch { library.error = error.localizedDescription }
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
             if !library.vault.routes.isEmpty { library.scheduleSync() }
