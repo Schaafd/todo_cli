@@ -99,13 +99,20 @@ final class FlowTests: XCTestCase {
         let files = FileManager.default
         let docs = try files.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         let marker = docs.appendingPathComponent("zen-pose-\(request)")
+        let response = marker.appendingPathExtension("done")
         try Data().write(to: marker, options: .atomic)
-        for _ in 0..<180 {
-            if files.fileExists(atPath: marker.appendingPathExtension("done").path) { return marker }
+        // A busy hosted simulator can take over 50 seconds to switch displays
+        // and confirm the angle. Continue as soon as the host verifies it.
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(120))
+        while !files.fileExists(atPath: response.path) {
+            guard clock.now < deadline else {
+                XCTFail("No response from the Duo simulator for \(request) after 120 seconds")
+                throw CocoaError(.fileReadUnknown)
+            }
             try await Task.sleep(for: .milliseconds(250))
         }
-        XCTFail("No response from the Duo simulator for \(request)")
-        throw CocoaError(.fileReadUnknown)
+        return marker
     }
 
     private func moveDuo(_ degrees: Int) async throws {
