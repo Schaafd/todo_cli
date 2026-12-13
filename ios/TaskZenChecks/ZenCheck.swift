@@ -777,6 +777,10 @@ extension ZenCheck {
             check(value.title == title && value.clock == time && value.due == day && value.alertLead == lead,
                   "\(line) produced \(value.title), \(value.clock ?? "-"), \(value.due ?? "-"), \(value.alertLead?.title ?? "-")")
         }
+        let late = WallClock.date("23:30", on: Day.key(now))!
+        check(WallClock.suggestedTime(on: Day.key(late), now: late) == "23:59")
+        check(WallClock.suggestedTime(on: Day.shift(1, from: late), now: late) == "09:00")
+        check(WallClock.suggestedTime(on: Day.key(now), now: now) == "13:00")
         let plain = try draft("Pay all my bills tomorrow")
         check(plain.clock == nil && plain.alertLead == nil)
         check(try draft("Ship \\tomorrow \\4pm").title == "Ship tomorrow 4pm")
@@ -804,6 +808,15 @@ extension ZenCheck {
         let batchReminder = BatchCapture.split("Call Ana tomorrow at 4 pm and remind me 30 minutes before then book a train", kind: .tasks)
         let reminderRows = try BatchCapture.prepare(batchReminder, kind: .tasks, project: "home", lens: .open, literal: false, now: now)
         check(reminderRows.count == 2 && reminderRows.first?.title == "Call Ana" && reminderRows.first?.alertLead == .thirty)
+        for connector in [" and ", ", ", ", and "] {
+            let phrase = "Call Ana tomorrow at 4 pm\(connector)remind me 30 minutes before, then book a train"
+            let fragments = BatchCapture.splitChildren(phrase)
+            let subtasks = try BatchCapture.children(fragments, project: "studio", literal: false, now: now)
+            check(subtasks.count == 2 && subtasks[0].title == "Call Ana" && subtasks[0].alertLead == .thirty &&
+                  subtasks[1].title == "book a train", String(describing: fragments))
+            let plan = BatchCapture.split("Plan trip: " + phrase, kind: .steps)
+            check(plan == ["Plan trip"] + fragments, String(describing: plan))
+        }
         let staged = BatchCapture.splitChildren("Choose a menu, buy food, then invite Sam")
         check(staged == ["Choose a menu", "buy food", "invite Sam"], String(describing: staged))
         let existing = try BatchCapture.children(["Print proofs tomorrow at 4 pm", "Buy envelopes"], project: "press", literal: false, now: now)

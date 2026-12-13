@@ -17,6 +17,7 @@ struct QuickEntry: View {
     @State private var literal = false
     @State private var submitted = false
     @State private var paywall: PlusFeature?
+    @State private var reminder: CommandFields.Alert?
     @FocusState private var focused: Bool
     private let parentProject: String?
     private let stage: (([Item]) -> Void)?
@@ -38,9 +39,17 @@ struct QuickEntry: View {
         return stage == nil ? "Add \(lines.count)" : "Stage \(lines.count)"
     }
 
+    private func draft() throws -> Item {
+        var task = try desk.draft(input, literal: literal)
+        if task.clock != nil, let reminder {
+            task = try CommandFields(reminder: reminder).applying(to: task, editing: false)
+        }
+        return task
+    }
+
     private func preview() -> Result<[Item], Error> {
         Result {
-            if kind == .one { return [try desk.draft(input, literal: literal)] }
+            if kind == .one { return [try draft()] }
             guard reviewing else { return [] }
             if let parentProject {
                 return try BatchCapture.children(lines.map(\.text), project: parentProject, literal: literal)
@@ -75,6 +84,15 @@ struct QuickEntry: View {
         .navigationTitle(reviewing ? reviewLabel : kind == .one ? "Add task" : kind == .steps ? "Add subtasks" : "Add tasks")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { focused = !reviewing && !locked }
+        .onChange(of: literal) { _, _ in reminder = nil }
+        .onChange(of: input) { before, after in
+            // Keep an explicit choice while editing a title. A newly typed
+            // reminder phrase takes precedence over the old picker value.
+            guard reminder != nil else { return }
+            let previous = try? desk.draft(before, literal: literal)
+            let updated = try? desk.draft(after, literal: literal)
+            if updated?.clock == nil || previous?.alertLead != updated?.alertLead { reminder = nil }
+        }
         .sheet(item: $paywall) { PlusSheet(feature: $0) }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -133,11 +151,10 @@ struct QuickEntry: View {
                 HStack {
                     token("Today", "due today")
                     token("Tomorrow", "due tomorrow")
-                    token("4 pm", "at 4 pm")
-                    token("30 min before", "30 minutes before")
-                    token("Pin", "[pin]")
-                    token("High", "~high")
-                    token("15 min", "est:15m")
+                    if task?.clock == nil { token("4 pm", "at 4 pm") }
+                    if task?.pinned != true { token("Pin", "[pin]") }
+                    if task == nil || task?.priority == .medium { token("High", "~high") }
+                    if task?.estimate == nil { token("15 min", "est:15m") }
                     ForEach(library.book.projectNames.filter { !$0.contains(" ") }.prefix(10), id: \.self) {
                         token("#" + $0, "#" + $0)
                     }
@@ -148,7 +165,10 @@ struct QuickEntry: View {
             Text(literal ? "Keep the words exactly as typed." : "Try “Pay all my bills tomorrow at 4 pm”")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else {
-            if let task { summary(task) }
+            if let task {
+                summary(task)
+                if task.clock != nil { reminderOptions(task) }
+            }
             if !literal && input.utf8.count < 8_192 {
                 let count = BatchCapture.split(input, kind: .tasks).count
                 if count > 1 {
@@ -159,6 +179,25 @@ struct QuickEntry: View {
                 }
             }
         }
+    }
+
+    private func reminderOptions(_ task: Item) -> some View {
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+        return VStack(alignment: .leading, spacing: 2) {
+            layout {
+                Label("Remind me", systemImage: task.alertLead == nil ? "bell.slash" : "bell")
+                    .accessibilityHidden(true)
+                if !type.isAccessibilitySize { Spacer(minLength: 0) }
+                ReminderPicker(lead: Binding(get: { task.alertLead }, set: { value in
+                    reminder = value.map(CommandFields.Alert.set) ?? .clear
+                }))
+                .pickerStyle(.menu)
+                .frame(minHeight: 44)
+            }
+            if let fire = task.alertInstant { AlertPreview(fire: fire, alerts: library.alerts) }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var multiple: some View {
@@ -240,7 +279,7 @@ struct QuickEntry: View {
             if kind == .one {
                 Button("Full editor") {
                     if input.trimmed.isEmpty { desk.replacePanel(with: .editor(nil, nil)) }
-                    else if let task = try? desk.draft(input, literal: literal) { desk.replacePanel(with: .editor(nil, task)) }
+                    else if let task = try? draft() { desk.replacePanel(with: .editor(nil, task)) }
                     else { library.error = "Check the preview, or switch off recognition to use the literal title." }
                 }.frame(minHeight: 44)
                 if !type.isAccessibilitySize { Spacer() }
@@ -266,7 +305,7 @@ struct QuickEntry: View {
     private func details(_ item: Item) -> String {
         var parts = [library.book.label(item.project)]
         if let due = item.deadline() { parts.append(due) }
-        if let lead = item.alertLead { parts.append("Reminder · " + lead.title) }
+        if kind != .one, let lead = item.alertLead { parts.append("Reminder · " + lead.title) }
         if item.pinned { parts.append("Pinned") }
         if item.priority != .medium { parts.append(item.priority.label) }
         if let minutes = item.estimate { parts.append("\(minutes) min") }

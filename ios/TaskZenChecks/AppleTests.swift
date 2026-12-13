@@ -253,11 +253,16 @@ final class AppleTests: XCTestCase {
         let session = try SKTestSession(contentsOf: file)
         session.resetToDefaultState()
         session.disableDialogs = true
+        guard session.disableDialogs else {
+            XCTFail("StoreKit Test rejected the local catalog. Check the simulator runtime (FB22237318).")
+            return
+        }
         session.clearTransactions()
         defer { session.clearTransactions(); session.resetToDefaultState() }
         let store = PlusStore()
         await store.refresh()
         XCTAssertFalse(store.unlocked)
+        XCTAssertTrue(store.checked)
         await store.loadProducts()
         XCTAssertEqual(store.products.count, 2, store.message ?? "Check StoreKit configuration")
         for plan in PlusPlan.allCases {
@@ -266,6 +271,7 @@ final class AppleTests: XCTestCase {
             XCTAssertEqual(product.price, Decimal(string: plan == .monthly ? "4.99" : "49.99")!)
             await store.purchase(plan)
             XCTAssertEqual(store.current, plan, store.message ?? "Purchase did not unlock Plus")
+            XCTAssertTrue(session.allTransactions().contains { $0.productIdentifier == plan.id })
             let restored = PlusStore()
             await restored.restore()
             XCTAssertEqual(restored.current, plan, restored.message ?? "Purchase did not restore")

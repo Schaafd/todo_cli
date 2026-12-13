@@ -1,12 +1,24 @@
 import SwiftUI
 
+struct ReminderPicker: View {
+    @Binding var lead: AlertLead?
+    var body: some View {
+        Picker(selection: $lead) {
+            Text("Off").tag(nil as AlertLead?)
+            ForEach(AlertLead.allCases) { option in
+                Text(option.title).tag(Optional(option))
+            }
+        } label: { Label("Remind me", systemImage: "bell") }
+        .accessibilityIdentifier("reminder-offset")
+    }
+}
+
 struct ReminderControls: View {
     @Binding var item: Item
     @EnvironmentObject private var library: Library
 
     private var defaultTime: String {
-        let next = Day.calendar.date(byAdding: .hour, value: 1, to: Date()) ?? Date()
-        return item.due == Day.key() ? WallClock.key(next) : "09:00"
+        WallClock.suggestedTime(on: item.due)
     }
 
     var body: some View {
@@ -21,13 +33,7 @@ struct ReminderControls: View {
                     set: { item.clock = WallClock.key($0) }
                 ), displayedComponents: .hourAndMinute)
                 .accessibilityIdentifier("due-time")
-                Picker(selection: $item.alertLead) {
-                    Text("Off").tag(nil as AlertLead?)
-                    ForEach(AlertLead.allCases) { option in
-                        Text(option.title).tag(Optional(option))
-                    }
-                } label: { Label("Remind me", systemImage: "bell") }
-                .accessibilityIdentifier("reminder-offset")
+                ReminderPicker(lead: $item.alertLead)
                 if let fire = item.alertInstant, item.open {
                     AlertPreview(fire: fire, alerts: library.alerts)
                 }
@@ -36,7 +42,7 @@ struct ReminderControls: View {
     }
 }
 
-private struct AlertPreview: View {
+struct AlertPreview: View {
     let fire: Date
     @ObservedObject var alerts: TaskAlerts
     var body: some View {
@@ -48,7 +54,7 @@ private struct AlertPreview: View {
                 NotificationSettingsLink()
             } else {
                 Text("Reminder · \(fire.formatted(date: .abbreviated, time: .shortened))")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.dim)
             }
         }.font(.footnote).fixedSize(horizontal: false, vertical: true)
     }

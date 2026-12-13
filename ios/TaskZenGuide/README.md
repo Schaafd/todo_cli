@@ -112,7 +112,7 @@ Use the sliders beside the progress ring to sort, filter or select multiple task
 
 A time by itself uses its next occurrence. A day by itself has no automatic alarm. Morning, afternoon and evening on a date mean 9 AM, 2 PM and 6 PM. Review the preview when a word like “Friday” belongs in a title. Turn off **Recognize fields** to keep the words literally.
 
-To change an alert, open the task, pick a due date, turn on **Due time** and choose **Remind me**. Options include Off, On time, 5, 15 or 30 minutes, 1 or 2 hours, 1 or 2 days and 1 week before. A time in the past won't produce a late alert. Remove the time to clear its alert.
+When a time appears in **Single**, use **Remind me** below the preview to adjust the alert. For a saved task, open it, pick a due date, turn on **Due time** and choose **Remind me**. Options include Off, On time, 5, 15 or 30 minutes, 1 or 2 hours, 1 or 2 days and 1 week before. A time in the past won't produce a late alert. Remove the time to clear its alert.
 
 Allow notifications when prompted or go to **… → Settings → Reminders**. Task Zen schedules the next 60 local alerts at most and replenishes the queue as you use the app. If more are waiting, open the app regularly. Tap an alert to reach its task. A matching alarm on a connected list is delivered by Apple Reminders after sync. Check notification permissions for both apps. Keep Task Zen open long enough to receive changes from another device.
 

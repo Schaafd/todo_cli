@@ -13,6 +13,12 @@ enum WallClock {
         return key(hour: parts.hour ?? 0, minute: parts.minute ?? 0)!
     }
 
+    static func suggestedTime(on day: String?, now: Date = .now) -> String {
+        guard day == Day.key(now) else { return "09:00" }
+        let next = now.addingTimeInterval(3600)
+        return Day.key(next) == day ? key(next) : "23:59"
+    }
+
     static func parts(_ key: String) -> (hour: Int, minute: Int)? {
         let bytes = Array(key.utf8)
         guard bytes.count == 5, bytes[2] == 58, [0, 1, 3, 4].allSatisfy({ (48...57).contains(bytes[$0]) }) else { return nil }

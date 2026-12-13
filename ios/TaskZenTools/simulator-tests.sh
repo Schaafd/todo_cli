@@ -120,7 +120,7 @@ capture() {
 case "$1" in
     boot)
         sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
-        id="$(xcrun simctl list devices available -j | python3 TaskZenTools/phone.py "$sdk" "$phone")"
+        id="$(xcrun simctl list devices available -j | python3 TaskZenTools/phone.py "$sdk" "$phone" --storekit-tests)"
         echo "Booting $phone ($id)"
         echo "SIM_ID=$id" >>"$GITHUB_ENV"
         xcrun simctl help ui || true

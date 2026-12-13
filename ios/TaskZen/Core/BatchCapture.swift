@@ -10,6 +10,11 @@ enum CaptureKind: String, CaseIterable, Identifiable {
 enum BatchCapture {
     static let limit = 100
 
+    // Use the same boundary for a new parent and for steps attached to an
+    // existing task. Don't turn a relative reminder into another task.
+    private static let relativeAlert = #"(?:remind|alert)(?:\h+me)?\h+(?:on\h+time|(?:(?:\d+|a|an|one|the)\h*)?(?:minutes?|mins?|m|hours?|hrs?|h|days?|weeks?)\h+(?:before|early|ahead))"#
+    private static let separator = #"(?:,\h*(?:and\h+)?|\h+and\h+)(?!\h*(?:and\h+)?\#(relativeAlert))"#
+
     static func split(_ input: String, kind: CaptureKind) -> [String] {
         guard kind != .one else { return [input] }
         let verbs = "add|ask|book|bring|buy|call|cancel|check|clean|collect|confirm|create|do|draft|drop|email|file|find|finish|fix|get|go|invite|make|meet|order|pack|pay|pick|plan|post|prepare|print|read|remind|renew|reply|review|run|schedule|send|share|ship|start|submit|take|test|text|update|visit|walk|wash|write"
@@ -20,14 +25,13 @@ enum BatchCapture {
         }
         // An ordinary sentence like “buy bread and butter” stays together.
         // “and remind me 30 minutes before” belongs to the previous task.
-        let relativeAlert = #"(?:remind|alert)(?:\s+me)?\s+(?:on\s+time|(?:(?:\d+|a|an|one|the)\s*)?(?:minutes?|mins?|hours?|days?|weeks?)\s+(?:before|early|ahead))"#
-        let clause = #"(?i)(?:,?\s+(?:and\s+)?then\s+|[;•\r]\s*|\.\s+(?=(?:next,?\s+)?(?:\#(verbs))\b)|(?:,\s*(?:and\s+)?|\s+and\s+)(?!\#(relativeAlert))(?=(?:\#(verbs))\b))"#
+        let clause = #"(?i)(?:,?\h+(?:and\h+)?then\h+|[;•\r]\s*|\.\h+(?=(?:next,?\h+)?(?:\#(verbs))\b)|\#(separator)(?=(?:\#(verbs))\b))"#
         text = text.replacingOccurrences(of: clause, with: "\n", options: .regularExpression)
         var parts = text.components(separatedBy: "\n")
         if kind == .steps, let heading = parts.first {
             let actions = parts.dropFirst().joined(separator: "\n")
             let fragments = (actions.isEmpty ? heading : actions)
-                .replacingOccurrences(of: #"(?i),\s+(?:and\s+)?|\s+and\s+"#, with: "\n", options: .regularExpression)
+                .replacingOccurrences(of: "(?i)" + separator, with: "\n", options: .regularExpression)
                 .components(separatedBy: "\n")
             parts = actions.isEmpty ? fragments : [heading] + fragments
         }
@@ -40,8 +44,10 @@ enum BatchCapture {
     /// A task that already exists supplies the parent. Apply the same step
     /// delimiters to every clause without using a synthetic parent task.
     static func splitChildren(_ text: String) -> [String] {
-        split(text.replacingOccurrences(of: #"(?i),\s+(?:and\s+)?|\s+and\s+"#,
-                                        with: "\n", options: .regularExpression), kind: .tasks)
+        split(text, kind: .tasks).flatMap { line in
+            line.replacingOccurrences(of: "(?i)" + separator, with: "\n", options: .regularExpression)
+                .split(separator: "\n").compactMap { String($0).trimmed.nonempty }
+        }
     }
 
     static func children(_ lines: [String], project: String, literal: Bool, now: Date = .now) throws -> [Item] {

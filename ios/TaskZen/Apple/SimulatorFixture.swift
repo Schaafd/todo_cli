@@ -14,6 +14,9 @@ enum SimulatorFixture {
             if args.contains("--zen-reset") { try? disk.persist(Vault()) }
             return Library(disk: disk)
         }
+        // The host of a unit test must not start a live StoreKit listener
+        // before SKTestSession has installed its local catalog.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return sample() }
         guard args.contains("--zen-sample") else { return nil }
         return sample()
     }
