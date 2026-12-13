@@ -19,7 +19,17 @@ struct Preferences: Equatable, Codable {
     var quotes = true
     var contrast = false
     var compact = false
-    var volume = 0.42
+    var volume = 0.66
+    var soundscape: Soundscape?
+    var chimeStyle: Chime?
+    var chimeInSilentMode: Bool?
+    var mix: Soundscape {
+        get { (soundscape ?? Soundscape(musicLevel: volume)).valid }
+        set {
+            soundscape = newValue.valid
+            volume = newValue.valid.musicLevel // Keep older releases able to read the workspace.
+        }
+    }
     var focusMinutes = 25
     var order = Order.agenda
     var lastLens = Lens.open

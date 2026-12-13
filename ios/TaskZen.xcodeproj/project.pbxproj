@@ -81,6 +81,21 @@
 		AB4AF13A9F8679A5C0682256 /* Board.swift in Sources */ = {isa = PBXBuildFile; fileRef = A046B038D8B80E5208AB98CC /* Board.swift */; };
 		D24F007C67B7418E5715C524 /* AppleAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = C967B2418A59E002F791F152 /* AppleAccount.swift */; };
 		DF90E638FE1682AA96945F95 /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83EEEF252B8960ABB5CBA389 /* AccountView.swift */; };
+		9237AFCE3A83D684452A6366 /* Soundscape.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2DBBC37579429D21E0C75B2 /* Soundscape.swift */; };
+		599F79807B2B144E7E7511AC /* Bowl.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7FD5F3DEBA7E9661495F1B11 /* Bowl.wav */; };
+		5AB134EA18145AFC12EB08ED /* Drop.wav in Resources */ = {isa = PBXBuildFile; fileRef = 37954DBCBA3CBABC08FF95E0 /* Drop.wav */; };
+		1B0600EEC36757FA53AAEA53 /* Brook.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 28293B3AD297CA53A6F4DEAC /* Brook.m4a */; };
+		FD154F9D818BE9793C490F82 /* Cello.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 0707EF9B3B978E6A7E3C6ABD /* Cello.m4a */; };
+		FD886BDF47FB1C3048A6B4F8 /* Coast.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 6A95DEE5773EE7DCB68981DE /* Coast.m4a */; };
+		D550E59402F42FC80A048E57 /* Cricket.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F03532EF848E81CC44B22A75 /* Cricket.m4a */; };
+		6CBB747CBE27F5B6D1B4E6C8 /* Dawn.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 2A1FB52E9FE0F02EDC0D804F /* Dawn.m4a */; };
+		0FA13D94080B873F9901EB73 /* Goldberg.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 979A92BAD6730E4A96AE30B5 /* Goldberg.m4a */; };
+		07ABD9E069D1060075F75A27 /* Hearth.m4a in Resources */ = {isa = PBXBuildFile; fileRef = DC9F972FA023F0CB9CC03B35 /* Hearth.m4a */; };
+		47627A38132AA282E0AABD0A /* Nocturne.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 98BC839506272AC2B2231E6F /* Nocturne.m4a */; };
+		6592C3F9C6EC65315392FDBF /* Prelude.m4a in Resources */ = {isa = PBXBuildFile; fileRef = C90515CD7D7C840846D6CDE3 /* Prelude.m4a */; };
+		345232979A1CB7F4665E91B9 /* Rain.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 55A997FBB89E71867883DFDF /* Rain.m4a */; };
+		3C9F46F7723B64F78111A872 /* Satie.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 55033E8CCE05A732BF402221 /* Satie.m4a */; };
+		819B3D4FAFB46EB25E2BF05A /* Waltz.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 696BCB6D7CC75C58B07B91B8 /* Waltz.m4a */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -178,6 +193,21 @@
 		C967B2418A59E002F791F152 /* AppleAccount.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppleAccount.swift; sourceTree = "<group>"; };
 		83EEEF252B8960ABB5CBA389 /* AccountView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
 		71443C32B656449759ABF1DA /* TaskZen.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = TaskZen.entitlements; sourceTree = "<group>"; };
+		D2DBBC37579429D21E0C75B2 /* Soundscape.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Soundscape.swift; sourceTree = "<group>"; };
+		7FD5F3DEBA7E9661495F1B11 /* Bowl.wav */ = {isa = PBXFileReference; includeInIndex = 1; path = Bowl.wav; sourceTree = "<group>"; };
+		37954DBCBA3CBABC08FF95E0 /* Drop.wav */ = {isa = PBXFileReference; includeInIndex = 1; path = Drop.wav; sourceTree = "<group>"; };
+		28293B3AD297CA53A6F4DEAC /* Brook.m4a */ = {isa = PBXFileReference; includeInIndex = 1; path = Brook.m4a; sourceTree = "<group>"; };
+		0707EF9B3B978E6A7E3C6ABD /* Cello.m4a */ = {isa = PBXFileReference; includeInIndex = 1; path = Cello.m4a; sourceTree = "<group>"; };
+		6A95DEE5773EE7DCB68981DE /* Coast.m4a */ = {isa = PBXFileReference; includeInIndex = 1; path = Coast.m4a; sourceTree = "<group>"; };
+		F03532EF848E81CC44B22A75 /* Cricket.m4a */ = {isa = PBXFileReference; includeInIndex = 1; path = Cricket.m4a; sourceTree = "<group>"; };
+		2A1FB52E9FE0F02EDC0D804F /* Dawn.m4a */ = {isa = PBXFileReference; includeInIndex = 1; path = Dawn.m4a; sourceTree = "<group>"; };
+		979A92BAD6730E4A96AE30B5 /* Goldberg.m4a */ = {isa = PBXFileReference; includeInIndex = 1; path = Goldberg.m4a; sourceTree = "<group>"; };
+		DC9F972FA023F0CB9CC03B35 /* Hearth.m4a */ = {isa = PBXFileReference; includeInIndex = 1; path = Hearth.m4a; sourceTree = "<group>"; };
+		98BC839506272AC2B2231E6F /* Nocturne.m4a */ = {isa = PBXFileReference; includeInIndex = 1; path = Nocturne.m4a; sourceTree = "<group>"; };
+		C90515CD7D7C840846D6CDE3 /* Prelude.m4a */ = {isa = PBXFileReference; includeInIndex = 1; path = Prelude.m4a; sourceTree = "<group>"; };
+		55A997FBB89E71867883DFDF /* Rain.m4a */ = {isa = PBXFileReference; includeInIndex = 1; path = Rain.m4a; sourceTree = "<group>"; };
+		55033E8CCE05A732BF402221 /* Satie.m4a */ = {isa = PBXFileReference; includeInIndex = 1; path = Satie.m4a; sourceTree = "<group>"; };
+		696BCB6D7CC75C58B07B91B8 /* Waltz.m4a */ = {isa = PBXFileReference; includeInIndex = 1; path = Waltz.m4a; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -264,6 +294,7 @@
 		8713D27B4DB21B2849B3DE52 /* Core */ = {
 			isa = PBXGroup;
 			children = (
+				D2DBBC37579429D21E0C75B2 /* Soundscape.swift */,
 				28E0B368928E695091DE5E43 /* Agenda.swift */,
 				074EC5A320E6C7064409C349 /* Book.swift */,
 				25B73C075C488254424B6A2E /* Scheduling.swift */,
@@ -330,6 +361,20 @@
 		CB21EFFACAF5B54D831EB06C /* Media */ = {
 			isa = PBXGroup;
 			children = (
+				696BCB6D7CC75C58B07B91B8 /* Waltz.m4a */,
+				55033E8CCE05A732BF402221 /* Satie.m4a */,
+				55A997FBB89E71867883DFDF /* Rain.m4a */,
+				C90515CD7D7C840846D6CDE3 /* Prelude.m4a */,
+				98BC839506272AC2B2231E6F /* Nocturne.m4a */,
+				DC9F972FA023F0CB9CC03B35 /* Hearth.m4a */,
+				979A92BAD6730E4A96AE30B5 /* Goldberg.m4a */,
+				2A1FB52E9FE0F02EDC0D804F /* Dawn.m4a */,
+				F03532EF848E81CC44B22A75 /* Cricket.m4a */,
+				6A95DEE5773EE7DCB68981DE /* Coast.m4a */,
+				0707EF9B3B978E6A7E3C6ABD /* Cello.m4a */,
+				28293B3AD297CA53A6F4DEAC /* Brook.m4a */,
+				37954DBCBA3CBABC08FF95E0 /* Drop.wav */,
+				7FD5F3DEBA7E9661495F1B11 /* Bowl.wav */,
 				BEA39B6B7B6487AF87E93DB3 /* Bloom.wav */,
 				57ED695DDA7B1516C286BF4E /* Dune.jpg */,
 				314AD6B4C6AC43E27741E7B0 /* Dune.m4a */,
@@ -496,6 +541,20 @@
 				93180CB8FE131A92E780AFB6 /* Dune.m4a in Resources */,
 				D1433083F44D58C93FCFFE65 /* DuneWide.jpg in Resources */,
 				9A2059A3439A8FA9EB758F9A /* Grove.jpg in Resources */,
+				599F79807B2B144E7E7511AC /* Bowl.wav in Resources */,
+				5AB134EA18145AFC12EB08ED /* Drop.wav in Resources */,
+				1B0600EEC36757FA53AAEA53 /* Brook.m4a in Resources */,
+				FD154F9D818BE9793C490F82 /* Cello.m4a in Resources */,
+				FD886BDF47FB1C3048A6B4F8 /* Coast.m4a in Resources */,
+				D550E59402F42FC80A048E57 /* Cricket.m4a in Resources */,
+				6CBB747CBE27F5B6D1B4E6C8 /* Dawn.m4a in Resources */,
+				0FA13D94080B873F9901EB73 /* Goldberg.m4a in Resources */,
+				07ABD9E069D1060075F75A27 /* Hearth.m4a in Resources */,
+				47627A38132AA282E0AABD0A /* Nocturne.m4a in Resources */,
+				6592C3F9C6EC65315392FDBF /* Prelude.m4a in Resources */,
+				345232979A1CB7F4665E91B9 /* Rain.m4a in Resources */,
+				3C9F46F7723B64F78111A872 /* Satie.m4a in Resources */,
+				819B3D4FAFB46EB25E2BF05A /* Waltz.m4a in Resources */,
 				5CAB1A3840BEF934FC3647C5 /* Grove.m4a in Resources */,
 				A71BB3456F530B76B3B3611D /* GroveWide.jpg in Resources */,
 				213FECD669C303912E7CB917 /* Aurora.jpg in Resources */,
@@ -559,6 +618,7 @@
 				679A96577CDE062FE1E7D103 /* SimulatorFixture.swift in Sources */,
 				D24F007C67B7418E5715C524 /* AppleAccount.swift in Sources */,
 				DF90E638FE1682AA96945F95 /* AccountView.swift in Sources */,
+				9237AFCE3A83D684452A6366 /* Soundscape.swift in Sources */,
 				0B3BE12158D08EC68F9F967E /* Sound.swift in Sources */,
 				AC9A8C0B5BCEE204AF4CAEC5 /* TaskZenApp.swift in Sources */,
 				2F1417D2DD10178E8E86281A /* ReminderControls.swift in Sources */,

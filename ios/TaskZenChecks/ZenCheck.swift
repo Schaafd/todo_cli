@@ -15,6 +15,31 @@ enum ZenCheck {
         catch { count += 1 }
     }
 
+    static func soundscapes() throws {
+        var settings = Preferences()
+        for scene in Sanctuary.allCases {
+            check(settings.mix.score.asset(in: scene) == scene.music.rawValue)
+            check(settings.mix.title(in: scene) == scene.score)
+        }
+        for song in Score.allCases where song != .scene {
+            check(song.asset(in: .tarn) == song.asset(in: .grove))
+        }
+        var mix = Soundscape(score: .off, nature: .rain, musicLevel: 1.2, natureLevel: 0)
+        check(!mix.audible && mix.title(in: .grove) == Nature.rain.title)
+        mix.natureLevel = 0.5
+        mix.background = true
+        settings.mix = mix
+        settings.chimeStyle = .bowl
+        settings.chimeInSilentMode = true
+        let restored = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(settings))
+        check(restored.volume == 1 && restored.mix == mix.valid && restored.mix.audible)
+        check(restored.chimeStyle == .bowl && restored.chimeInSilentMode == true)
+        mix.nature = .off
+        check(mix.valid.score == .scene)
+        mix.musicLevel = -.infinity
+        check(!mix.valid.audible)
+    }
+
     static func main() async throws {
         if CommandLine.arguments[1] == "--bridge" {
             let root = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
@@ -54,6 +79,7 @@ enum ZenCheck {
         }
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try upgradeFrom1_0(root)
+        try soundscapes()
         try roundtrip(root)
         try searchAndRecovery(root)
         try await searchCancellation()
@@ -81,6 +107,8 @@ enum ZenCheck {
         check(vault.queries["Prints"] == "print" && vault.history.first?.label == "Plan the exhibition")
         check(vault.session?.taskID == 1 && vault.session?.remaining == 1380 && vault.session?.end == nil)
         check(vault.preferences.mode == .terminal && vault.preferences.lastProject == "studio")
+        check(vault.preferences.mix == Soundscape(musicLevel: 0.42))
+        check(vault.preferences.chimeStyle == nil && vault.preferences.chimeInSilentMode == nil)
         check(vault.preferences.scene(for: "studio", lens: .open, plus: false) == .tide)
         check(vault.preferences.lists == nil && vault.preferences.board == nil && vault.preferences.portalStyle == nil)
         check(vault.drive?.bookmark == Data("example only".utf8) && vault.drive?.baseline == vault.book)
