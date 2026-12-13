@@ -1,10 +1,14 @@
-Try one task across Task Zen, iCloud Drive and Apple Reminders.
+Task Zen 1.1
 
-1. Start with an empty workspace. Create a private folder in Files → iCloud Drive and a new, empty Reminders list. Name both Task Zen Test.
-2. In Task Zen, add “Watch the sunrise #trial”. Under … → Sync & backup, choose the folder in Files. Check the preview and tap Connect and sync. Look for projects/trial.md in the folder.
-3. Choose a Reminders list, allow access and pair the trial project with Task Zen Test. Preview two-way sync and confirm the one outgoing task.
-4. Rename it in Reminders. Return to Task Zen, tap Sync now and check the file for the new title. Complete the task in Task Zen, then reopen it in Reminders. Check for one open task in all three places.
+Update in place to keep your tasks and connections. Please try these changes on iPhone or iPhone Duo.
 
-The folder syncs every project. A Reminders connection syncs the entire selected list. Use one phone for the pairing. Disconnect both in Sync & backup when done.
+• Enter “Pay all my bills tomorrow at 4 pm”. Check the due time and on-time reminder. Choose 30 minutes before or Day before, then save and reopen the task.
+• Paste several tasks into Multiple, review the split, then save. One Undo reverses the batch. Choose Manual sort. Hold a handle to drag, or tap for Move up and Move down.
+• In Scene & sound, give two lists or projects different backgrounds. Switch between them with Prism warp, Vortex, Tidal ripple, Soft fade or Off. Try larger text and Reduce Motion.
+• Task Zen Plus unlocks 23 extra backgrounds, subtask creation and five-column boards. US plans are $4.99 monthly or $49.99 yearly. In … → Settings → Task Zen Plus, try a plan and Restore Purchases. TestFlight uses Apple’s sandbox and won’t charge you. Turn a long note into subtasks and hold a card’s title to drag it to Blocked.
 
-If anything goes wrong, include the device, iOS version, build and steps in TestFlight feedback. Please leave personal task details out.
+Three-way sync is free. Open … → Sync & backup. If you already connected this test workspace, tap Sync now. Otherwise select iCloud Drive → Task Zen, then pair the trial project with the Task Zen Test list. Each connection has a preview. Confirm only the expected tasks. Connecting a folder shares all its projects. Use one phone for the pairing, which includes completed reminders.
+
+Keep Task Zen open while you edit a title in the Mac terminal, complete a task on the phone and reopen it in Reminders. Sync after each step and press r in todo-zen tui. Check for one copy of each task everywhere.
+
+In TestFlight feedback, include the device, iOS version, build and steps. Leave out private task details.
