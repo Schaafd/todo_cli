@@ -269,7 +269,14 @@ struct Item: Identifiable, Codable, Equatable, Sendable {
     func text(_ key: String) -> String { meta[key]?.string ?? "" }
     func strings(_ key: String) -> [String] { meta[key]?.array.compactMap(\.string) ?? [] }
     func links(_ key: String) -> [Int] { meta[key]?.array.compactMap(\.integer) ?? [] }
-    func day(_ key: String) -> String? { meta[key]?.string.map { String($0.prefix(10)) } }
+    func day(_ key: String) -> String? {
+        guard let stamp = meta[key]?.string else { return nil }
+        // A completion at 9 pm is still today's work even when UTC is
+        // already tomorrow. Due and start dates are floating calendar days.
+        if key == "created" || key == "modified" || key == "completed_date",
+           let instant = Day.instant(stamp) { return Day.key(instant) }
+        return String(stamp.prefix(10))
+    }
     mutating func setText(_ key: String, _ value: String) { meta[key] = value.nonempty.map(Value.text) }
     mutating func setStrings(_ key: String, _ values: [String]) {
         meta[key] = values.isEmpty ? nil : .list(values.map(Value.text))

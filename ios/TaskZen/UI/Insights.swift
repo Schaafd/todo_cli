@@ -51,7 +51,10 @@ struct Insights: View {
                 LabeledContent("Complete", value: agenda.progress, format: .percent.precision(.fractionLength(0)))
                 LabeledContent("Estimated work", value: "\(agenda.minutes) min")
                 LabeledContent("Time logged", value: "\(agenda.spent) min")
-                LabeledContent("Focus sessions on this device", value: String(library.vault.sessions))
+            }
+            Section("Focus on this device") {
+                LabeledContent("Finished sessions", value: String(library.vault.sessions))
+                LabeledContent("Open focus", value: "\(library.vault.openFocusMinutes ?? 0) min")
             }
             Section {
                 Stepper("\(budget) minutes available", value: $budget, in: 5...180, step: 5)

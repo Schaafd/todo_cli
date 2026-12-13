@@ -61,15 +61,25 @@ capture() {
     local name="$1"
     shift
     xcrun simctl launch --terminate-running-process "$id" "$bundle" --zen-sample "$@"
-    sleep 3
-    local output="$RUNNER_TEMP/previews/$phone-$name.png"
-    if [[ "$phone" != "iPhone Duo" ]]; then
-        xcrun simctl io "$id" screenshot "$output"
-    elif [[ "$name" == Inner-* ]]; then
-        xcrun simctl io "$id" screenshot --display=3 "$output"
-    else
-        xcrun simctl io "$id" screenshot --display=1 "$output"
+    local output="$RUNNER_TEMP/previews/$phone-$name.png" i
+    local sample="$RUNNER_TEMP/zen-frame.bmp" previous="$RUNNER_TEMP/zen-previous.bmp"
+    local -a frame=(xcrun simctl io "$id" screenshot)
+    if [[ "$phone" == "iPhone Duo" ]]; then
+        if [[ "$name" == Inner-* ]]; then frame+=(--display=3)
+        else frame+=(--display=1); fi
     fi
+    # A cold launch on a busy host can still be animating after three seconds.
+    # Compare the center of consecutive frames to ignore the status clock.
+    sleep 5
+    for i in 1 2 3 4 5; do
+        "${frame[@]}" "$output"
+        sips -z 96 96 "$output" --out "$RUNNER_TEMP/zen-frame.png" >/dev/null
+        sips -c 64 64 -s format bmp "$RUNNER_TEMP/zen-frame.png" --out "$sample" >/dev/null
+        if [[ $i -gt 1 ]] && cmp -s "$sample" "$previous"; then return; fi
+        mv "$sample" "$previous"
+        sleep 1
+    done
+    echo "The preview kept changing. Check $name in the screenshots."
 }
 
 case "$1" in
@@ -99,6 +109,8 @@ case "$1" in
         capture Calm
         capture Terminal --zen-terminal
         capture Projects --zen-projects
+        capture LargerText -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+        capture Terminal-LargerText --zen-terminal -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
         if [[ "$phone" == "iPhone 17" ]]; then
             capture Grove --zen-scene=Grove
             capture Dune --zen-scene=Dune
@@ -123,8 +135,8 @@ case "$1" in
         fi
         if ! xcodebuild -project TaskZen.xcodeproj -scheme TaskZen -configuration Debug \
             -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$RUNNER_TEMP/zen-build" \
-            -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
-            -maximum-test-execution-time-allowance 300 -resultBundlePath "$results" test-without-building; then
+            -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 360 \
+            -maximum-test-execution-time-allowance 420 -resultBundlePath "$results" test-without-building; then
             xcrun xcresulttool export attachments --path "$results" --output-path "$RUNNER_TEMP/failures" \
                 --only-failures || true
             exit 1

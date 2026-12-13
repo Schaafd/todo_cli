@@ -130,6 +130,7 @@ final class AppleTests: XCTestCase {
             ("Wide", CGSize(width: 951, height: 669), .regular, .large, true),
             ("Portrait", CGSize(width: 626, height: 890), .regular, .large, true),
             ("LargerText", CGSize(width: 626, height: 890), .regular, .accessibility3, false),
+            ("LargestText", CGSize(width: 358, height: 709), .compact, .accessibility5, false),
             ("Narrow", CGSize(width: 358, height: 709), .compact, .large, false)
         ]
         for mode in Mode.allCases {

@@ -75,7 +75,15 @@ For several booted devices, replace `booted` with the identifier from `xcrun sim
   <img src="../../docs/images/task-zen/Duo-Terminal.png" width="31%" alt="The compact terminal with a numbered list and keyboard shortcuts">
 </p>
 
-Captured on the folded iPhone Duo simulator. Both modes share the same selected task and project.
+On the outer display, you get one list. Open the Duo for a side-by-side view. In Calm the selected task sits over the landscape. In Terminal its details and shortcuts appear on the right. Both modes keep the same selection.
+
+<p>
+  <img src="../../docs/images/task-zen/Duo-Inner-Calm.jpg" width="98%" alt="Open Duo showing the selected task over a mountain lake on the left and the Today list on the right">
+  <img src="../../docs/images/task-zen/Duo-Inner-Projects.jpg" width="48%" alt="The open Duo’s project portals">
+  <img src="../../docs/images/task-zen/Duo-Inner-Terminal.png" width="48%" alt="The open Duo’s Terminal with task details beside the list">
+</p>
+
+Captured on the outer and inner displays of the iPhone Duo simulator using example tasks.
 
 ## First five minutes
 
@@ -86,9 +94,15 @@ Captured on the folded iPhone Duo simulator. Both modes share the same selected 
 5. Tap the music note for the current score. **… → Scene & sound** changes the landscape, music and volume. From a project you can assign a separate scene. Tap the reflection to read another. Music stops when the app goes into the background.
 6. Tap **Terminal** for the console. Tap **calm** or type `calm` at the prompt to return. The selected task, list and search carry across.
 
-Use the sliders beside the progress ring to sort, filter or select multiple tasks. Tap the progress ring for **Activity**, including a week of completions, time logged and suggestions that fit your time and energy. **Focus** can run against a specific task or on its own. Time continues when you leave the app. A finished session is recorded the next time the app checks its clock. Ending early lets you log whole minutes or discard the session.
+Use the sliders beside the progress ring to sort, filter or select multiple tasks. Tap the progress ring for **Activity**, including a week of completions, time logged and suggestions that fit your time and energy. Activity dates use your local time zone. A task’s due date stays on the calendar day you chose when you travel.
 
-In **… → Settings**, adjust contrast, compact rows, reflections, chimes, haptics and ripples. Task Zen also follows iOS text size, Reduce Transparency and Reduce Motion. Sound follows Silent Mode. On a small screen or at larger text sizes some dock buttons use icons alone. VoiceOver announces each action and task state.
+### Start a focus session
+
+Tap **Focus** and choose a task, or use **Open focus** to track time without a task. Tap the duration to pick a preset from one minute to two hours. Use **−** and **+** for one-minute adjustments. To change the default, go to **… → Settings → Focus**.
+
+Tap **Start focus**. You can put the timer away with **Done**, switch modes or leave the app. The clock keeps running. Open **Focus** to pause, resume or end the session. Ending early lets you log whole minutes or discard the time. A finished session appears in **Activity** the next time the app checks its clock. Minutes linked to a task appear in its details and sync with the CLI. **Activity → Focus on this device** shows the finished session count and keeps open focus minutes separate from task time.
+
+In **… → Settings**, adjust contrast, compact rows, reflections, chimes, haptics and ripples. Task Zen also follows iOS text size, Reduce Transparency and Reduce Motion. Sound follows Silent Mode. On a small screen or at larger text sizes some dock buttons use icons alone. VoiceOver announces each action and task state. Use the Actions rotor on a task in either mode to edit it, read details, pin it, start focus, archive it or ask to delete it.
 
 ## Landscapes and music
 

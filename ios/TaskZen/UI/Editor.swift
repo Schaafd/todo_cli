@@ -142,7 +142,7 @@ private struct ChildEditor: View {
     var body: some View {
         Form {
             Section {
-                TextField("Subtask title", text: $values.task.title, axis: .vertical)
+                TextField("Subtask title", text: $values.task.title)
                 Basics(item: $values.task)
             }
             DetailsFields(item: $values.task, estimate: $values.estimate, notes: $values.notes,
@@ -191,8 +191,9 @@ struct Editor: View {
     var body: some View {
         Form {
             Section {
-                TextField("What needs doing?", text: $draft.task.title, axis: .vertical)
-                    .font(.title3.weight(.medium)).lineLimit(1...5).focused($field, equals: .name)
+                TextField("What needs doing?", text: $draft.task.title)
+                    .font(.title3.weight(.medium)).focused($field, equals: .name)
+                    .submitLabel(.done).onSubmit { field = nil }
                     .accessibilityLabel("Task title").accessibilityIdentifier("edit-title")
                 Picker("Project", selection: $draft.task.project) {
                     ForEach(projects, id: \.self) { name in Text(library.book.label(name)).tag(name) }

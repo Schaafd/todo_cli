@@ -10,6 +10,33 @@ struct FocusView: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var breathe = false
 
+    private func durationName(_ length: Int) -> String {
+        length == 1 ? "1 minute" : "\(length) minutes"
+    }
+
+    private var durationMenu: some View {
+        Menu {
+            ForEach([1, 5, 10, 15, 25, 30, 45, 60, 90, 120], id: \.self) { length in
+                Button { minutes = length } label: {
+                    if minutes == length { Label(durationName(length), systemImage: "checkmark") }
+                    else { Text(durationName(length)) }
+                }.accessibilityIdentifier("focus-preset-\(length)")
+            }
+        } label: {
+            HStack(spacing: 7) {
+                Text(durationName(minutes)).monospacedDigit()
+                Image(systemName: "chevron.up.chevron.down").font(.footnote)
+            }.frame(minHeight: 44)
+        }
+        .accessibilityLabel("Focus duration").accessibilityValue(durationName(minutes))
+        .accessibilityHint("Choose a preset").accessibilityIdentifier("focus-duration")
+    }
+
+    private var adjustment: some View {
+        Stepper("Adjust duration", value: $minutes, in: 1...120).labelsHidden()
+            .accessibilityValue(durationName(minutes))
+    }
+
     var body: some View {
         ZStack {
             Scenery().ignoresSafeArea()
@@ -26,7 +53,7 @@ struct FocusView: View {
                             ForEach(Order.agenda.sorted(library.book.items.values.filter(\.open))) { row in
                                 Text(row.title).tag(Optional(row.id))
                             }
-                        }.tint(.white).accessibilityLabel("Choose a task to focus on")
+                        }.tint(.white)
                     }
                     TimelineView(.periodic(from: .now, by: 1)) { frame in
                         let seconds = Int(ceil(session?.left(at: frame.date) ?? Double(minutes * 60)))
@@ -41,7 +68,9 @@ struct FocusView: View {
                             VStack(spacing: 10) {
                                 Text(String(format: "%02d:%02d", seconds/60, seconds%60))
                                     .font(.system(size: 56, weight: .light, design: .rounded)).monospacedDigit()
-                                    .minimumScaleFactor(0.75)
+                                    .lineLimit(1).minimumScaleFactor(0.66)
+                                    .accessibilityLabel(Duration.seconds(seconds).formatted(.units(
+                                        allowed: [.minutes, .seconds], width: .wide)))
                                 Text(session == nil ? "READY" : session?.end == nil ? "PAUSED" : "FOCUS")
                                     .font(.caption).tracking(3)
                             }
@@ -55,7 +84,10 @@ struct FocusView: View {
                             Button("End session") { stop = true }.buttonStyle(.bordered)
                         }.controlSize(.large)
                     } else {
-                        Stepper("\(minutes) minutes", value: $minutes, in: 1...120).frame(maxWidth: 250)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 20) { durationMenu; adjustment }.fixedSize(horizontal: true, vertical: false)
+                            VStack(spacing: 8) { durationMenu; adjustment }
+                        }
                         Button("Start focus") {
                             library.change {
                                 $0.session = FocusSession(minutes: minutes, task: selection.flatMap { library.book.items[$0] })
@@ -68,7 +100,10 @@ struct FocusView: View {
                     } label: {
                         Label(sound.playing ? "Pause music" : "Play \(desk.scene.score)", systemImage: sound.playing ? "pause.fill" : "music.note")
                     }.frame(minHeight: 44)
-                    Text("Whole minutes go to the selected task. You can close this view while the clock runs.")
+                    let linked = session.map { $0.taskID != nil } ?? (selection != nil)
+                    Text(linked
+                         ? "Whole minutes go to the selected task. You can close this view while the clock runs."
+                         : "Open focus minutes appear in Activity on this device. You can close this view while the clock runs.")
                         .font(.footnote).foregroundStyle(.white.opacity(0.83)).multilineTextAlignment(.center)
                 }.padding(26).buttonBorderShape(.capsule)
             }.scrollBounceBehavior(.basedOnSize)

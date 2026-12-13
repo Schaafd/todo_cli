@@ -111,27 +111,30 @@ struct Portals: View {
 
     private var projects: some View {
         let names = library.book.projectNames.filter { filter.isEmpty || library.book.label($0).localizedStandardContains(filter) }
+        let wide = size.width >= 630 && size.height >= 456
+        let minimum: CGFloat = type.isAccessibilitySize ? 235 : (wide ? 176 : 135)
+        let diameter: CGFloat = wide ? 166 : (size.width < 360 ? 101 : 124)
         return VStack(spacing: 14) {
             if library.book.pages.count > 6 {
                 TextField("Find a project", text: $filter).textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
             }
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: type.isAccessibilitySize ? 235 : 135), spacing: 12)], spacing: 25) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: 12)], spacing: 25) {
                     ForEach(names, id: \.self) { name in
-                        ProjectTile(name: name, size: size, scene: library.settings.scene(for: name),
+                        ProjectTile(name: name, size: size, diameter: diameter, scene: library.settings.scene(for: name),
                                     count: desk.agenda.projectCounts[name, default: 0])
                     }
                     Button { desk.show(.project) } label: {
                         VStack(spacing: 6) {
                             Image(systemName: "plus").font(.system(size: 27, weight: .light))
-                                .frame(width: size.width < 360 ? 101 : 124, height: size.width < 360 ? 101 : 124)
+                                .frame(width: diameter, height: diameter)
                                 .overlay(Circle().strokeBorder(.white.opacity(0.48), style: StrokeStyle(lineWidth: 1, dash: [4, 5])))
                             Text("New project").font(.system(.title3, design: .serif))
                             Text("Choose a scene").font(.footnote).foregroundStyle(.white.opacity(0.72))
                         }
                     }.buttonStyle(.plain)
-                }.padding(.top, 16).padding(.bottom, 32)
+                }.padding(.top, wide ? 30 : 16).padding(.bottom, 32)
             }.scrollDismissesKeyboard(.immediately)
         }
     }
@@ -143,6 +146,7 @@ private struct ProjectTile: View {
     @State private var origin = UnitPoint.center
     let name: String
     let size: CGSize
+    let diameter: CGFloat
     let scene: Sanctuary
     let count: Int
 
@@ -152,7 +156,7 @@ private struct ProjectTile: View {
             desk.choose(.open, project: name, origin: origin)
         } label: {
             VStack(spacing: 6) {
-                CircularPhoto(scene: scene, size: size.width < 360 ? 93 : 116, active: selected)
+                CircularPhoto(scene: scene, size: diameter - 8, active: selected)
                     .shadow(color: scene.highlight.opacity(selected ? 0.35 : 0.1), radius: 18)
                     .onGeometryChange(for: CGPoint.self) { proxy in
                         let frame = proxy.frame(in: .named("workspace"))

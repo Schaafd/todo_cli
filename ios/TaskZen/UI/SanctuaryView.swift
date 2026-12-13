@@ -112,7 +112,12 @@ struct Dock: View {
             HStack(spacing: 0) {
                 key("circle.circle", "Portals", "portals") { desk.portal = true }
                 key("magnifyingglass", "Search", "find") { desk.show(.search) }
-                key("timer", "Focus", "focus", busy: library.vault.session != nil) { desk.show(.focus) }
+                if let session = library.vault.session {
+                    key(session.end == nil ? "pause.circle" : "timer", "Focus", "focus", busy: true) { desk.show(.focus) }
+                        .accessibilityValue(session.end == nil ? "Paused" : "Running")
+                } else {
+                    key("timer", "Focus", "focus") { desk.show(.focus) }
+                }
                 key("terminal", "Terminal", "mode") { desk.toggleMode() }
             }
             .padding(.horizontal, compact ? 2 : 6)
@@ -141,6 +146,11 @@ struct Dock: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: symbol).font(.system(size: 19, weight: .regular))
+                    .overlay(alignment: .topTrailing) {
+                        if busy {
+                            Circle().fill(Color.sun).frame(width: 5, height: 5).offset(x: 6)
+                        }
+                    }
                     .foregroundStyle(busy ? Color.sun : .white)
                 if !compact && !type.isAccessibilitySize {
                     Text(title).font(.system(size: 10, weight: .medium))
@@ -149,6 +159,7 @@ struct Dock: View {
             }.frame(maxWidth: .infinity, minHeight: compact ? 46 : 53).contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityLabel(title).accessibilityIdentifier(name)
+        .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
     }
 }
 

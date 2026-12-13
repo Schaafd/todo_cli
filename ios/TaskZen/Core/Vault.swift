@@ -97,6 +97,8 @@ struct Vault: Codable, Equatable {
     var queries: [String: String] = [:]
     var session: FocusSession?
     var sessions = 0
+    // No project owns unassigned time. Preserve it separately on this device.
+    var openFocusMinutes: Int?
 
     func checked(validatingBook: Bool = true) throws -> Vault {
         guard version == 1 else { throw ZenError("Update Task Zen to open this newer workspace.") }
@@ -150,6 +152,9 @@ struct Vault: Codable, Equatable {
                     item.spent += minutes
                     try book.save(item, now: now)
                 }
+            }
+            if clock.taskID == nil, minutes > 0 {
+                openFocusMinutes = (openFocusMinutes ?? 0) + minutes
             }
             if clock.left(at: now) == 0 { sessions += 1 }
         }

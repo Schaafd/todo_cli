@@ -19,6 +19,7 @@ final class FlowTests: XCTestCase {
     func testCreateEditCompleteUndoAndRelaunch() {
         continueAfterFailure = false
         let app = XCUIApplication()
+        defer { app.terminate() }
         app.launchArguments = ["--zen-blank", "--zen-reset"]
         app.launch()
         tap(app, "quick")
@@ -43,6 +44,7 @@ final class FlowTests: XCTestCase {
     func testVisitProjectAndExecuteCommand() {
         continueAfterFailure = false
         let app = XCUIApplication()
+        defer { app.terminate() }
         app.launchArguments = ["--zen-sample", "-AppleLanguages", "(en)"]
         app.launch()
         tap(app, "portals")
@@ -97,6 +99,7 @@ final class FlowTests: XCTestCase {
         func moveDuo(_ degrees: Int) async throws { hinge.angle = .pi * CGFloat(degrees) / 180 }
         #endif
         let app = XCUIApplication()
+        defer { app.terminate() }
         app.launchArguments = ["--zen-sample", "-AppleLanguages", "(en)"]
         app.launch()
         XCTAssertTrue(app.buttons["mode"].waitForExistence(timeout: 12))
@@ -140,9 +143,45 @@ final class FlowTests: XCTestCase {
     #endif
 
     @MainActor
+    func testFocusPresetAndPausedSessionSurviveModeSwitch() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        app.launchArguments = ["--zen-sample", "-AppleLanguages", "(en)"]
+        app.launch()
+        tap(app, "focus")
+        let duration = app.descendants(matching: .any)["focus-duration"].firstMatch
+        XCTAssertTrue(duration.waitForExistence(timeout: 8))
+        duration.tap()
+        let preset = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+                                                      "focus-preset-5", "5 minutes")).firstMatch
+        XCTAssertTrue(preset.waitForExistence(timeout: 8))
+        preset.tap()
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "5 minutes"),
+                                                 object: duration)
+        wait(for: [selected], timeout: 8)
+        if !app.buttons["start-focus"].isHittable { app.swipeUp() }
+        tap(app, "start-focus")
+        XCTAssertTrue(app.staticTexts["Send the cover proofs"].waitForExistence(timeout: 6))
+        tap(app, "Pause")
+        tap(app, "Done")
+        tap(app, "mode")
+        XCTAssertTrue(app.buttons["prompt"].waitForExistence(timeout: 8))
+        tap(app, "mode")
+        XCTAssertTrue(app.buttons["focus"].waitForExistence(timeout: 8))
+        XCTAssertEqual(app.buttons["focus"].value as? String, "Paused")
+        tap(app, "focus")
+        tap(app, "Resume")
+        tap(app, "End session")
+        tap(app, "Discard time")
+        XCTAssertTrue(app.buttons["start-focus"].waitForExistence(timeout: 8))
+    }
+
+    @MainActor
     func testLargeTextCanReachBothModes() {
         continueAfterFailure = false
         let app = XCUIApplication()
+        defer { app.terminate() }
         app.launchArguments = ["--zen-sample", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         app.launch()
         XCTAssertTrue(app.buttons["quick"].waitForExistence(timeout: 12))

@@ -136,9 +136,7 @@ struct CalmRow: View {
             .accessibilityIdentifier("task-\(item.id)")
             .accessibilityAddTraits(selected && (wide || desk.picking) ? .isSelected : [])
             .accessibilityHint(desk.picking ? "Toggle selection" : wide && !selected ? "Select this row" : "Edit task. Touch and hold for more actions.")
-            .accessibilityAction(named: "Details") { desk.show(.details(item.id)) }
-            .accessibilityAction(named: item.pinned ? "Unpin" : "Pin") { desk.pin(item) }
-            .accessibilityAction(named: "Delete") { desk.deletion = item }
+            .accessibilityActions { ItemMenu(item: item) }
             .contextMenu { ItemMenu(item: item) }
         }
         .padding(.vertical, compact ? 0 : 7)

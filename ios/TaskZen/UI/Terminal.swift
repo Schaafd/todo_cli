@@ -8,6 +8,7 @@ struct Terminal: View {
     var size: CGSize
     var wide: Bool
     var short: Bool { size.height < 505 }
+    private var largeText: Bool { type.isAccessibilitySize && size.width < 565 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -35,16 +36,19 @@ struct Terminal: View {
             Button { desk.toggleMode() } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "sun.horizon").foregroundStyle(Color.sun)
-                    Text("calm").fontWeight(.medium)
-                }.frame(minHeight: 44)
+                    if !largeText { Text("calm").fontWeight(.medium) }
+                }.frame(minWidth: 44, minHeight: 44)
             }.accessibilityIdentifier("mode").accessibilityLabel("Calm mode")
             Spacer()
             Button { desk.portal = true } label: {
-                Text("~/\(desk.project ?? "zen")").lineLimit(1).foregroundStyle(Color.sky).frame(minHeight: 44)
-            }.accessibilityLabel("Open portals")
+                Group {
+                    if largeText { Image(systemName: "circle.circle") }
+                    else { Text("~/\(desk.project ?? "zen")").lineLimit(1) }
+                }.foregroundStyle(Color.sky).frame(minWidth: 44, minHeight: 44)
+            }.accessibilityLabel("Open portals").accessibilityValue(desk.currentName)
             Spacer()
             Button { desk.show(.help) } label: {
-                Text("[?]").foregroundStyle(Color.lilac).frame(minWidth: 44, minHeight: 44)
+                Text(largeText ? "?" : "[?]").foregroundStyle(Color.lilac).frame(minWidth: 44, minHeight: 44)
             }.accessibilityLabel("Help")
             Button { desk.show(.settings) } label: {
                 Image(systemName: "gearshape").foregroundStyle(.white).frame(width: 44, height: 44)
@@ -116,12 +120,14 @@ struct Terminal: View {
         VStack(spacing: 0) {
             if !short {
                 HStack {
-                    Text("\(agenda.rows.count) rows").foregroundStyle(Color.dim)
+                    Text("\(agenda.rows.count) rows").foregroundStyle(Color.dim).lineLimit(1)
                     Spacer()
                     Button { desk.cycleSort() } label: {
-                        Label(library.settings.order.label.lowercased(), systemImage: "arrow.up.arrow.down")
-                            .frame(minHeight: 44)
+                        let sort = library.settings.order.label.lowercased()
+                        if largeText { Image(systemName: "arrow.up.arrow.down").frame(width: 44, height: 44) }
+                        else { Label(sort, systemImage: "arrow.up.arrow.down").frame(minHeight: 44) }
                     }.accessibilityLabel("Change sort")
+                    .accessibilityValue(library.settings.order.label)
                 }.font(.system(.caption, design: .monospaced))
                     .padding(.horizontal, 17)
             }
@@ -177,12 +183,13 @@ struct Terminal: View {
     private var prompt: some View {
         Button { desk.show(.command) } label: {
             HStack(spacing: 7) {
-                Text("zen").foregroundStyle(Color.jade).bold()
+                if !largeText { Text("zen").foregroundStyle(Color.jade).bold() }
                 Text("❯").foregroundStyle(Color.lilac)
-                Text("type a command").foregroundStyle(Color.dim)
+                Text(largeText ? "command" : "type a command").foregroundStyle(Color.dim)
+                    .lineLimit(1).minimumScaleFactor(0.75)
                 RoundedRectangle(cornerRadius: 1).fill(Color.jade).frame(width: 8, height: 15)
                 Spacer()
-                Image(systemName: "return").foregroundStyle(Color.dim)
+                if !largeText { Image(systemName: "return").foregroundStyle(Color.dim) }
             }
             .padding(.horizontal, 15).frame(minHeight: 49).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel("Enter a command").accessibilityIdentifier("prompt")
@@ -207,6 +214,7 @@ struct Terminal: View {
                 Text(name).font(.system(size: 11, design: .monospaced)).foregroundStyle(.white.opacity(0.85))
             }.frame(maxWidth: .infinity, minHeight: 49).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(name)
+            .accessibilityShowsLargeContentViewer { Text(name) }
     }
 }
 
@@ -252,6 +260,7 @@ private struct TerminalRow: View {
                 }.padding(.vertical, 10).padding(.trailing, 10).frame(minHeight: 45).contentShape(Rectangle())
             }
             .buttonStyle(.plain).contextMenu { ItemMenu(item: item) }
+            .accessibilityActions { ItemMenu(item: item) }
             .accessibilityLabel("Task \(item.id), \(item.title), \(item.priority.label), \(item.status.label), \(item.project)")
             .accessibilityValue(item.due.map { "Due \(Day.short($0, now: desk.date))" } ?? "No due date")
             .accessibilityAddTraits(selected ? .isSelected : [])

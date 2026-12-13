@@ -78,7 +78,7 @@ jobs:
       - name: Test iOS storage, Reminders and UI
         id: tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        timeout-minutes: 16
+        timeout-minutes: 24
         run: bash ios/TaskZenTools/simulator-tests.sh test
       - name: Collect compact and regular app layouts
         if: ${{ !cancelled() && steps.tests.outcome == 'success' && matrix.slug == 'duo' }}

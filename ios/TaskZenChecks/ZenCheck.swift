@@ -435,6 +435,18 @@ extension ZenCheck {
         vault.session = session
         try vault.endFocus(now: now.addingTimeInterval(1100), record: true)
         check(vault.sessions == 1 && vault.book.items[1]?.spent == 10)
+        check(vault.openFocusMinutes == nil)
+        vault.session = FocusSession(minutes: 5, task: nil, now: now)
+        try vault.endFocus(now: now.addingTimeInterval(125), record: true)
+        check(vault.openFocusMinutes == 2 && vault.sessions == 1)
+        vault.session = FocusSession(minutes: 5, task: nil, now: now)
+        try vault.endFocus(now: now.addingTimeInterval(220), record: false)
+        check(vault.openFocusMinutes == 2 && vault.sessions == 1)
+        vault.session = FocusSession(minutes: 1, task: nil, now: now)
+        try vault.endFocus(now: now.addingTimeInterval(61), record: true)
+        try vault.endFocus(now: now.addingTimeInterval(70), record: true)
+        check(vault.openFocusMinutes == 3 && vault.sessions == 2)
+        check(vault.book.items[1]?.spent == 10)
         try vault.undo()
         check(vault.book == book)
         try disk.persist(vault)
@@ -497,6 +509,17 @@ extension ZenCheck {
     }
 
     static func inputs() throws {
+        for stamp in ["2026-12-13T02:30:00+00:00", "2026-12-12T23:00:00-10:00", "2026-12-13T00:10:00+14:00"] {
+            let instant = Day.instant(stamp)!
+            var evening = Item("Wrap up", id: 1, now: instant)
+            evening.setStatus(.completed, now: instant)
+            evening.setText("due_date", stamp)
+            evening.setText("start_date", stamp)
+            check(evening.day("created") == Day.key(instant))
+            check(evening.day("completed_date") == Day.key(instant))
+            check(evening.due == String(stamp.prefix(10)) && evening.day("start_date") == evening.due)
+            check(try Query.compile("created:today modified:today", now: instant)(evening))
+        }
         check(Day.sameInstant("2026-12-12T15:00:00.543Z", "2026-12-12T09:00:00.543000-06:00"))
         check(!Day.sameInstant("2026-12-12T15:00:00.544Z", "2026-12-12T09:00:00.543000-06:00"))
         for day in ["2000-02-29", "2024-02-29", "2027-01-31", "2028-12-31"] { check(Day.valid(day)) }
