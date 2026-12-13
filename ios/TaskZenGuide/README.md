@@ -314,10 +314,12 @@ Use one writer at a time when offline. Files can delay delivery or report confli
 
 1. For a first test, create an empty list in Reminders and a small project in Task Zen. Both can be populated, but connecting them exchanges **the entire list and project**, including completed items. Anyone sharing the list can see what you export.
 2. Choose **… → Sync & backup → Choose a Reminders list**. Allow full Reminders access when iOS asks. Task Zen needs read and write access for two-way sync and only fetches task details for the lists you choose.
-3. Choose a project and a writable list. Tap **Preview two-way sync**. Tap **Review tasks** to check the titles and note text, resolve any conflicts, then tap **Connect and sync**.
+3. Choose both **Project** and **List**. Tap **Preview two-way sync**. Check the two names first. **Incoming** counts changes from Reminders, **Outgoing** counts changes from Task Zen, and **Identical pairs** links matching tasks without copying them. Review the titles and notes, resolve any conflicts, then tap **Connect and sync**.
 4. Change a title or check off a reminder. Return to Task Zen and confirm the change. Make another edit in Task Zen, then check Reminders. You can always use **Sync now**.
 
 Pair each project with one list, on **one phone** per shared workspace. That phone carries edits between Reminders and the Markdown folder. Other devices can use the folder alone. Keep the phone online and open Task Zen to finish pending transfers.
+
+If you paired the wrong project, look for **Reminders · [project name]** above the list. Tap **Disconnect list** in that section and leave iCloud Drive connected. This keeps existing copies on both sides. Pair the intended project and check the preview before confirming. Review any earlier copies separately.
 
 | Shared field | How it travels |
 | --- | --- |

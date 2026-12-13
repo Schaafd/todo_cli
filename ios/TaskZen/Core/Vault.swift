@@ -90,6 +90,17 @@ struct Vault: Codable, Equatable {
     // No project owns unassigned time. Preserve it separately on this device.
     var openFocusMinutes: Int?
 
+    /// A paused connection still owns its project. A fresh workspace can pair
+    /// Inbox before it has a task, including when Drive uses another spelling.
+    var unpairedProjects: [String] {
+        let paired = Set(routes.map(\.project))
+        var names = Array(book.pages.keys)
+        if !names.contains(where: { $0.caseInsensitiveCompare("inbox") == .orderedSame }) {
+            names.append("inbox")
+        }
+        return names.filter { !paired.contains($0) }.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
     func checked(validatingBook: Bool = true) throws -> Vault {
         guard version == 1 else { throw ZenError("Update Task Zen to open this newer workspace.") }
         if validatingBook { _ = try book.validated() }

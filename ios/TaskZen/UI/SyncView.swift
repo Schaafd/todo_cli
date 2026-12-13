@@ -3,11 +3,10 @@ import UniformTypeIdentifiers
 
 struct SyncView: View {
     @EnvironmentObject private var library: Library
-    @EnvironmentObject private var desk: Desk
     @State private var choosing = false
     @State private var lists: [ReminderList]?
     @State private var listID = ""
-    @State private var project = "inbox"
+    @State private var project = ""
     @State private var request = false
     @State private var confirm: Confirmation?
 
@@ -33,11 +32,6 @@ struct SyncView: View {
 
     private var available: [ReminderList] {
         (lists ?? []).filter { list in !library.vault.routes.contains { $0.id == list.id } }
-    }
-    private var availableProjects: [String] {
-        Set(library.book.projectNames + ["inbox"]).sorted().filter { key in
-            !library.vault.routes.contains { $0.project == key }
-        }
     }
 
     var body: some View {
@@ -113,6 +107,8 @@ struct SyncView: View {
     }
 
     @ViewBuilder private var reminders: some View {
+        let projects = library.vault.unpairedProjects
+        let selected = available.first { $0.id == listID }
         ForEach(library.vault.routes) { route in
             Section("Reminders · \(library.book.label(route.project))") {
                 Label(route.name, systemImage: "checklist")
@@ -137,25 +133,26 @@ struct SyncView: View {
                         if request { Spacer(); ProgressView() }
                     }
                 }.accessibilityIdentifier("choose-reminders")
-            } else if available.isEmpty || availableProjects.isEmpty {
+            } else if available.isEmpty || projects.isEmpty {
                 Text(available.isEmpty ? "Create a writable list in Reminders first." : "Create another project from Portals first.")
                 Button("Refresh lists", action: load)
             } else {
                 Picker("Project", selection: $project) {
-                    ForEach(availableProjects, id: \.self) { key in Text(library.book.label(key)).tag(key) }
-                }
+                    Text("Choose a project").tag("")
+                    ForEach(projects, id: \.self) { key in Text(library.book.label(key)).tag(key) }
+                }.accessibilityIdentifier("reminders-project")
                 Picker("List", selection: $listID) {
                     Text("Choose a list").tag("")
                     ForEach(available) { list in Text("\(list.name) · \(list.account)").tag(list.id) }
-                }
+                }.accessibilityIdentifier("reminders-list")
                 Button("Preview two-way sync") {
-                    guard let selected = available.first(where: { $0.id == listID }) else { return }
-                    Task {
+                    guard let selected, projects.contains(project) else { return }
+                    Task { [project] in
                         await library.connectList(selected, project: project)
                         listID = ""
                         lists = nil
                     }
-                }.disabled(listID.isEmpty)
+                }.disabled(selected == nil || !projects.contains(project))
             }
         } header: { Text("Apple Reminders") } footer: {
             Text("iOS requires full access. Task Zen reads task details only from the lists you choose. Each list pairs with one project. Titles, notes, dates, times, supported alerts, priority and completion sync both ways. Use one phone as the bridge to a given list.")
@@ -167,10 +164,11 @@ struct SyncView: View {
         Task {
             defer { request = false }
             do {
-                lists = try await library.reminders.requestLists()
+                // A Drive folder can contain many projects. Never volunteer the
+                // first one (usually Inbox) for a two-way exchange.
+                project = ""
                 listID = ""
-                if let selected = desk.project, availableProjects.contains(selected) { project = selected }
-                else { project = availableProjects.first ?? "inbox" }
+                lists = try await library.reminders.requestLists()
             } catch { library.error = error.localizedDescription }
         }
     }
@@ -230,8 +228,14 @@ private struct ReviewChanges: View {
     var body: some View {
         Form {
             Section {
-                Text(review.title).font(.headline)
-                Text(review.scope)
+                switch review.source {
+                case .drive:
+                    Text(review.title).font(.headline)
+                    Text("All projects ↔ Drive folder")
+                case .list(let route, _):
+                    LabeledContent("Project", value: review.local.label(route.project))
+                    LabeledContent("Reminders list", value: route.name)
+                }
                 LabeledContent("Incoming", value: String(review.received))
                 LabeledContent("Outgoing", value: String(review.sent))
                 if review.linked > 0 { LabeledContent("Identical pairs", value: String(review.linked)) }

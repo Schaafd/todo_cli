@@ -859,6 +859,20 @@ final class AppleTests: XCTestCase {
         XCTAssertEqual(library.book.children(of: 1).count, 2)
     }
 
+    @MainActor
+    func testPairingRequiresAnExplicitAvailableProjectBeforeReadingEventKit() async throws {
+        let library = Library(disk: VaultDisk(directory: try scratch()))
+        library.setActive(false)
+        let list = ReminderList(id: "unused", name: "Assignments", account: "Local")
+        for choice in ["", "removed"] {
+            await library.connectList(list, project: choice)
+            XCTAssertEqual(library.syncProblem, "Choose an available project before connecting Reminders.")
+            XCTAssertNil(library.review)
+            XCTAssertTrue(library.vault.routes.isEmpty)
+            XCTAssertTrue(library.book.pages.isEmpty)
+        }
+    }
+
     /// Only the disposable CI simulator has this marker and the pre-granted
     /// permission. Only a fresh local calendar is created, read and removed.
     @MainActor

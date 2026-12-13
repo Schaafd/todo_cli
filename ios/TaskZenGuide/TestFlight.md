@@ -21,7 +21,7 @@ If the Task Zen folder and trial list are already set up, **skip creation**. The
 
 1. On the Mac, run `todo-zen info`, then `todo-zen --plain list --project trial --all`. Check the trial tasks in **Reminders → Task Zen Test**. Wait until iCloud Drive and Reminders have delivered them to the iPhone.
 2. On the iPhone, open **Task Zen → … → Sync & backup**. If the folder is already connected, use **Sync now**. Otherwise choose **Choose a folder in Files → iCloud Drive → Task Zen**. Select the parent of `projects`. Review the incoming rows and tap **Connect and sync**. Use **Keep Downloaded** in Files.
-3. Under **Choose a Reminders list**, grant full access. Select project **trial** and list **Task Zen Test**. Tap **Preview two-way sync**. When the two sides contain the same tasks, expect links for the matching pairs. Check the titles and counts before confirming. If already paired, use **Sync now**. Use one phone for this pairing.
+3. Under **Choose a Reminders list**, grant full access. Check that **Preview two-way sync** stays disabled until you choose both **Project → Trial** and **List → Task Zen Test**. Preview and check both names. With two identical tasks on each side and one extra completed task in Trial, expect 2 identical pairs, 1 outgoing and 0 incoming. Confirm, then verify the list appears under **Reminders · Trial**. If already paired correctly, use **Sync now**. Use one phone for this pairing.
 4. On the Mac, run `todo-zen tui` and filter by `#trial`. After each test below, return to Task Zen to sync, wait for iCloud, then press `r` in the terminal. Look for a single copy in all three places.
 
 | Start here | Try this | Check the other two |

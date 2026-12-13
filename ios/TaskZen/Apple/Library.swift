@@ -69,12 +69,6 @@ struct SyncReview: Identifiable {
         case let .list(route, _): return route.name
         }
     }
-    var scope: String {
-        switch source {
-        case .drive: return "All projects ↔ Drive folder"
-        case let .list(route, _): return "\(local.label(route.project)) ↔ Reminders"
-        }
-    }
     var isDrive: Bool { if case .drive = source { return true }; return false }
 }
 
@@ -293,8 +287,11 @@ final class Library: ObservableObject {
 
     func connectList(_ list: ReminderList, project: String) async {
         await run {
-            guard !self.vault.routes.contains(where: { $0.id == list.id || $0.project == project }) else {
-                throw ZenError("That list or project is already connected.")
+            guard self.vault.unpairedProjects.contains(project) else {
+                throw ZenError("Choose an available project before connecting Reminders.")
+            }
+            guard !list.id.isEmpty, !self.vault.routes.contains(where: { $0.id == list.id }) else {
+                throw ZenError("Choose an available Reminders list.")
             }
             try await self.syncList(Route(id: list.id, name: list.name, project: project), initial: true)
         }

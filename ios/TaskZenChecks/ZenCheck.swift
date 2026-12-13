@@ -543,6 +543,28 @@ extension ZenCheck {
     }
 
     static func reminderChecks(_ cases: URL) throws {
+        // A freshly imported folder and a separate list. Connecting after
+        // completion must export one finished task with the original time.
+        var sample = Vault()
+        check(sample.unpairedProjects == ["inbox"])
+        try sample.book.addProject("Inbox")
+        for id in 1...3 { try sample.book.save(Item("Study \(id)", id: id, project: "class", now: now), now: now) }
+        try sample.book.toggle(3, now: now)
+        let course = Route(id: "course", name: "Assignments", project: "class")
+        let originals = try (1...2).map { id in
+            RemoteRow(identifier: "row-\(id)", fingerprint: nil, fields: ReminderFields(try sample.book.item(id)))
+        }
+        let first = try ReminderPlan.make(book: sample.book, route: course, rows: originals, now: now.addingTimeInterval(300))
+        check(first.linked == 2 && first.sent == 1 && first.received == 0 && first.issues.isEmpty)
+        check(first.operations.first?.id == 3 && first.operations.first?.fields?.done == true)
+        check(first.operations.first?.completionDate == now)
+        check(sample.unpairedProjects == ["class", "Inbox"])
+        sample.routes = [course]
+        sample.routes[0].paused = true
+        check(sample.unpairedProjects == ["Inbox"])
+        sample.routes.removeAll()
+        check(sample.unpairedProjects.contains("class"))
+
         var book = Book()
         var local = try Capture.parse("Tea #home due tomorrow @family ~low", id: 1, project: "home", now: now)
         local.notes = ["Oolong"]
