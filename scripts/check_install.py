@@ -30,6 +30,12 @@ def check_mac_actions(app: Path, directory: Path, env: dict[str, str]) -> None:
     del info["NSServices"]
     (contents / "Info.plist").write_bytes(plistlib.dumps(info))
     shutil.copytree(app / "Contents/Resources", contents / "Resources")
+    # The default ad hoc installer intentionally omits team-only actions.
+    # Exercise them in-process without needing a developer key on CI.
+    shutil.copytree(
+        ROOT / "src/todo_cli/macos/Metadata.appintents",
+        contents / "Resources/Metadata.appintents",
+    )
     sources = [
         shutil.copyfile(path, scratch / path.name)
         for path in [*sorted((ROOT / "src/todo_cli/macos").glob("*.swift")), ROOT / "scripts/check_mac_actions.swift"]
@@ -140,6 +146,8 @@ def verify(directory: Path) -> None:
         run(zen, "spotlight", "install")
         if not app.is_dir() or "Spotlight off" not in run(zen, "spotlight", "status"):
             raise SystemExit("Expected a private Mac companion with task indexing off.")
+        if (app / "Contents/Resources/Metadata.appintents").exists():
+            raise SystemExit("The local-only companion must not advertise team-only actions.")
         try:
             # This additional check publishes only this temporary profile's
             # synthetic titles to the local index, then removes them.

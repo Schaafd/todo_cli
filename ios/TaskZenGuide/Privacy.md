@@ -25,7 +25,7 @@ Apple controls its own services and any diagnostics and feedback shared through 
 
 ## Mac companion and MCP
 
-[Task Zen Search](../../docs/TaskZenSearch.md) reads the selected local workspace. Services sends selected text to a draft for review. Mac Shortcuts can also read open titles and projects, add a task or complete one. These actions work with indexing off. Mac indexing is separate from the iPhone setting. Disable it in the companion to remove its results. Spotlight may independently index files in your shared folder.
+[Task Zen Search](../../docs/TaskZenSearch.md) reads the selected local workspace. Services sends selected text to a draft for review. When installed with an Apple Development identity, Mac Shortcuts can also read open titles and projects, add a task or complete one. These actions work with indexing off. Mac indexing is separate from the iPhone setting. Disable it in the companion to remove its results. Spotlight may independently index files in your shared folder.
 
 The local MCP server starts on demand. Clients can read workspace data including notes, focus history, recurring templates and task history, and the full configuration permits changes. The server uses local pipes. Your chosen client may send results to its model provider. Review the client’s privacy settings and choose `--read-only` when write access is unnecessary.
 

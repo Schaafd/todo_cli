@@ -63,7 +63,7 @@ With the Task Zen beta installed and a folder selected, try either option. [Setu
 | Let a client read and preview only | `todo-zen mcp --read-only --print-config` |
 | See the complete tool list | `todo-zen mcp --list-tools` |
 
-Use `todo` in place of `todo-zen` for the ordinary local profile. The Mac companion adds [four Shortcuts actions](docs/TaskZenSearch.md#mac-shortcuts-and-siri). You can also put open tasks in Spotlight. MCP runs on demand over standard input and output. The full configuration permits task changes.
+Use `todo` in place of `todo-zen` for the ordinary local profile. You can put open tasks in Spotlight and capture selected text from other apps. A Mac with an Apple Development identity can also install [four native Siri and Shortcuts actions](docs/TaskZenSearch.md#mac-shortcuts-and-siri). MCP runs on demand over standard input and output. The full configuration permits task changes.
 
 ## Your workspace
 

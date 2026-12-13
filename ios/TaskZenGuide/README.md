@@ -27,7 +27,7 @@ In Terminal, run the remaining commands from the extracted folder or the Git che
 
 ## Try it on a Mac
 
-To work with your **real** projects, install [Task Zen Search](../../docs/TaskZenSearch.md#mac-search) or run `todo-zen tui`. **⌘N** captures a task in the Mac app. [Mac Shortcuts](../../docs/TaskZenSearch.md#mac-shortcuts-and-siri) can add, find, open or complete tasks. Turn on Spotlight there to search open tasks from **⌘Space**. [Connect a local MCP client](../../docs/TaskZenSearch.md#local-mcp-server) for the same folder.
+To work with your **real** projects, install [Task Zen Search](../../docs/TaskZenSearch.md#mac-search) or run `todo-zen tui`. **⌘N** captures a task in the Mac app. The [developer-signed Mac companion](../../docs/TaskZenSearch.md#mac-shortcuts-and-siri) also supports four native Shortcuts actions. Turn on Spotlight there to search open tasks from **⌘Space**. [Connect a local MCP client](../../docs/TaskZenSearch.md#local-mcp-server) for the same folder.
 
 ### Explore an isolated preview
 

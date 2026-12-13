@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.5.0] - Task Zen beta
 
 - [Connect a local MCP client](docs/TaskZenSearch.md#local-mcp-server) to `todo` or `todo-zen` over stdio. Use 19 read-only tools or all 41 tools for reversible batches, nested subtasks, board ordering, focus sessions, reports and recurring schedules with previews.
-- Install [Task Zen Search](docs/TaskZenSearch.md#mac-search) on macOS 14 or newer. Capture selected text and use four native Siri and Shortcuts actions to add, find, open and complete tasks. Spotlight indexing is optional.
+- Install [Task Zen Search](docs/TaskZenSearch.md#mac-search) on macOS 14 or newer. Capture selected text from other apps. With an Apple Development identity, enable four Mac Siri and Shortcuts actions to add, find, open and complete tasks. Spotlight indexing is optional.
 - Keep child IDs in a consistent order when reloading projects, so moving or undoing subtask edits works across platforms.
 
 ## Task Zen 1.1 · iPhone and iPhone Duo beta

@@ -64,6 +64,13 @@ def verify(folder: Path) -> None:
     fresh = folder / "Metadata.appintents"
     new = json.loads((fresh / "extract.actionsdata").read_bytes())
     old = json.loads((shipped / "extract.actionsdata").read_bytes())
+    # Xcode emits this set in a different order across identical builds.
+    # Keep action, phrase, and parameter order significant.
+    for document in (new, old):
+        for action in document["actions"].values():
+            for parameter in action.get("parameters", []):
+                if "resolvableInputTypes" in parameter:
+                    parameter["resolvableInputTypes"].sort(key=lambda value: json.dumps(value, sort_keys=True))
     for key in ("actions", "autoShortcuts", "autoShortcutProviderMangledName", "entities", "queries"):
         if new[key] != old[key]:
             raise SystemExit(f"The bundled catalog differs in {key}. Refresh it using the Mac build guide.")

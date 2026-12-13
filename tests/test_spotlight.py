@@ -41,6 +41,18 @@ def test_mac_shortcut_catalog_matches_the_compiled_module():
     assert set(data["entities"]) == {"MacTask"} and set(data["queries"]) == {"MacTaskQuery"}
 
 
+def test_signing_only_selects_explicit_local_development_identity():
+    first, second = "A" * 40, "B" * 40
+    first_line = f'  1) {first} "Apple Development: Fixture (TEST123456)"\n'
+    managed = f'  2) {second} "Apple Distribution: Other (TEST123456)"\n'
+    assert spotlight.development_identity("auto", first_line + managed) == first
+    both = first_line + managed.replace("Distribution", "Development")
+    assert spotlight.development_identity(second.lower(), both) == second
+    for selector, identities in (("auto", both), (second, first_line + managed), ("auto", ""), ("-", first_line)):
+        with pytest.raises(click.ClickException, match="Choose one"):
+            spotlight.development_identity(selector, identities)
+
+
 @pytest.fixture
 def config(tmp_path):
     return ConfigModel(data_dir=str(tmp_path / "test search"), backup_dir=str(tmp_path / "backups"))

@@ -39,7 +39,19 @@ If a service is missing, open the companion once, check **System Settings → Ke
 
 ### Mac Shortcuts and Siri
 
-Launch **Task Zen Search** once. In **Shortcuts**, create a shortcut and search for **Task Zen Search**. The regular local profile uses **Todo Search**. Allow macOS a moment to discover the app after an update.
+Search, Services and the keyboard commands work with the standard local install. Native **Mac Siri and Shortcuts** also require a valid Apple Development signing identity on that Mac. The iPhone TestFlight app already includes its seven actions.
+
+If you have [an Apple Development certificate](https://developer.apple.com/help/account/certificates/certificates-overview) with its private key in Keychain, quit the companion and run these commands.
+
+```sh
+todo-zen spotlight install --identity auto
+todo-zen spotlight status
+todo-zen spotlight open
+```
+
+`auto` uses a single valid Apple Development identity. If you have several, run `security find-identity -v -p codesigning` and replace `auto` with the selected development certificate’s 40-character fingerprint. Approve the system signing prompt on your Mac. The installer never creates a certificate, requests a private key file or uploads credentials. Repeat the same installation command when updating. Look for **Mac Shortcuts included** in the status line.
+
+In **Shortcuts**, create a shortcut and search for **Task Zen Search**. The regular local profile uses **Todo Search**. Allow macOS a moment to discover the app after an update.
 
 | Action | Example |
 | --- | --- |
@@ -150,4 +162,4 @@ codex mcp remove task-zen
 todo-zen spotlight uninstall
 ```
 
-Use `todo spotlight uninstall` if you installed **Todo Search** too. Uninstalling clears that app’s Spotlight results and removes its bundle. The project Markdown, CLI profiles and backups stay in place. [Remove the CLI](../INSTALLATION.md#uninstall)
+Use `todo spotlight uninstall` if you installed **Todo Search** too. The uninstaller leaves any personal development certificate in Keychain. Uninstalling clears that app’s Spotlight results and removes its bundle. The project Markdown, CLI profiles and backups stay in place. [Remove the CLI](../INSTALLATION.md#uninstall)

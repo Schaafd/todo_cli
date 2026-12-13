@@ -5,6 +5,7 @@ import json
 import os
 import platform
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -185,9 +186,29 @@ def control(app: Path, operation: str) -> str:
     return run(app / "Contents/MacOS" / EXECUTABLE, f"--{operation}")
 
 
+def development_identity(selector: str, identities: str) -> str:
+    """Select a valid Apple Development identity only after an explicit request."""
+    available = re.findall(
+        r'^\s*[0-9]+\)\s+([0-9A-Fa-f]{40})\s+"Apple Development: [^"\n]+"[ \t]*$', identities, re.MULTILINE
+    )
+    candidates = {fingerprint.upper() for fingerprint in available}
+    if selector.lower() != "auto":
+        candidates.intersection_update({selector.upper()})
+    if len(candidates) != 1:
+        raise click.ClickException(
+            "Choose one Apple Development identity. Run security find-identity -v -p codesigning "
+            "and pass its 40-character fingerprint to --identity. No certificate was changed."
+        )
+    return candidates.pop()
+
+
 @spotlight.command()
+@click.option(
+    "--identity",
+    help="Sign for native Mac Shortcuts using one Apple Development fingerprint, or auto for a single identity.",
+)
 @click.pass_context
-def install(ctx: click.Context) -> None:
+def install(ctx: click.Context, identity: str | None) -> None:
     """Build or update the companion in ~/Applications with Apple's Command Line Tools."""
     app, info = app_details(ctx)
     if not Path(info["TaskZenBinary"]).is_file():
@@ -197,6 +218,14 @@ def install(ctx: click.Context) -> None:
     updating = installed(app, info)
     if updating:
         control(app, "idle")
+        if identity is None and plistlib.loads((app / "Contents/Info.plist").read_bytes()).get("TaskZenAppShortcuts"):
+            raise click.ClickException(
+                "This app uses Mac Shortcuts. Repeat the update with --identity to preserve them."
+            )
+    signer = "-"
+    if identity is not None:
+        signer = development_identity(identity, run("/usr/bin/security", "find-identity", "-v", "-p", "codesigning"))
+    info["TaskZenAppShortcuts"] = signer != "-"
     sdk = Path(run("/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-path"))
     compatible = sdk.parent / "MacOSX26.5.sdk"
     if sdk.resolve().name == "MacOSX27.0.sdk" and compatible.is_dir():
@@ -211,16 +240,19 @@ def install(ctx: click.Context) -> None:
         stage.chmod(0o700)
         (contents / "Info.plist").write_bytes(plistlib.dumps(info))
         shutil.copyfile(ASSETS / "Zen.icns", contents / "Resources/Zen.icns")
-        # Apple's extractor needs full Xcode. Its data-only catalog is shared
-        # between workspaces. The Swift module name below must match it.
-        catalog = contents / "Resources/Metadata.appintents"
-        catalog.mkdir()
-        for resource in ("extract.actionsdata", "version.json"):
-            shutil.copyfile(ASSETS / catalog.name / resource, catalog / resource)
+        # Ad hoc builds can use Spotlight and Services. App Intents also
+        # needs a trusted signing team or macOS rejects process registration.
+        if info["TaskZenAppShortcuts"]:
+            catalog = contents / "Resources/Metadata.appintents"
+            catalog.mkdir()
+            for resource in ("extract.actionsdata", "version.json"):
+                shutil.copyfile(ASSETS / catalog.name / resource, catalog / resource)
         click.echo(f"Building {app.stem}…")
         # Copy both inputs together. A cloud file provider can adjust source
         # timestamps in place while swiftc is still reading the checkout.
-        inputs = [Path(temporary) / name for name in ("TaskZenSearch.swift", "MacActions.swift")]
+        inputs = [Path(temporary) / "TaskZenSearch.swift"]
+        if info["TaskZenAppShortcuts"]:
+            inputs.append(Path(temporary) / "MacActions.swift")
         for source in inputs:
             shutil.copyfile(ASSETS / source.name, source)
         run(
@@ -236,13 +268,17 @@ def install(ctx: click.Context) -> None:
             "-O",
             "-module-name",
             EXECUTABLE,
+            *([] if info["TaskZenAppShortcuts"] else ["-D", "TASK_ZEN_SEARCH_ONLY"]),
             *inputs,
             "-o",
             executable,
             timeout=240,
         )
-        run("/usr/bin/codesign", "--force", "--sign", "-", stage)
+        # A development identity may ask its owner to approve signing in Keychain.
+        run("/usr/bin/codesign", "--force", "--sign", signer, "--timestamp=none", stage, timeout=300)
         run("/usr/bin/codesign", "--verify", "--strict", stage)
+        if info["TaskZenAppShortcuts"]:
+            run("/usr/bin/codesign", "--verify", "-R=anchor apple generic", stage)
         previous = Path(temporary) / "previous"
         if updating:
             control(app, "idle")
@@ -254,6 +290,10 @@ def install(ctx: click.Context) -> None:
                 previous.rename(app)
             raise
     click.echo(f"Installed {app}. Open it to search and add tasks.")
+    if info["TaskZenAppShortcuts"]:
+        click.echo("Open the app once to register its four native Mac Shortcuts.")
+    else:
+        click.echo("Spotlight and Services are available. Native Mac Shortcuts need an Apple Development identity.")
     if not updating:
         click.echo("Spotlight indexing starts off. Turn it on in the app to include open task titles and projects.")
 

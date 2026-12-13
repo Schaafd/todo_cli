@@ -1,7 +1,9 @@
 // Task Zen Search is built locally by 'todo-zen spotlight install'.
 // A fixed binary and private pipes keep task text out of command arguments.
 import AppKit
+#if !TASK_ZEN_SEARCH_ONLY
 import AppIntents
+#endif
 import CoreSpotlight
 import SwiftUI
 import UniformTypeIdentifiers
@@ -183,7 +185,9 @@ final class Catalog {
             .contains { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
         if argument == "--status" {
             let state = Settings.pending ? "removal pending" : (Settings.enabled ? "on" : "off")
-            print("\(Settings.name) \(Settings.info["CFBundleShortVersionString"] ?? "") · Spotlight \(state)")
+            let signed = Settings.info["TaskZenAppShortcuts"] as? Bool == true
+            print("\(Settings.name) \(Settings.info["CFBundleShortVersionString"] ?? "") · Spotlight \(state) · " +
+                  (signed ? "Mac Shortcuts included" : "Local search and Services"))
             return
         }
         if argument == "--count" {
@@ -514,9 +518,11 @@ struct SearchWindow: View {
 final class ServiceProvider: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.servicesProvider = self
+        #if !TASK_ZEN_SEARCH_ONLY
         if Bundle.main.url(forResource: "Metadata", withExtension: "appintents") != nil {
             MacShortcuts.updateAppShortcutParameters()
         }
+        #endif
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

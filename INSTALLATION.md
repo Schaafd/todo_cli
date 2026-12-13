@@ -46,7 +46,7 @@ todo-zen spotlight open          # search and add, even with indexing off
 todo-zen mcp --print-config      # copy this configuration into a trusted client
 ```
 
-On the Mac, open **Shortcuts** and look for **Task Zen Search** to add, find, open or complete a task. [Set up a keyboard shortcut or a Service](docs/TaskZenSearch.md#mac-shortcuts-and-siri).
+For **native Mac Shortcuts**, use `todo-zen spotlight install --identity auto` with a valid local Apple Development identity. Open the companion once, then find **Task Zen Search** in **Shortcuts**. Search and **Services → Add to Task Zen** work with the standard install. [Mac setup and keyboard shortcuts](docs/TaskZenSearch.md#mac-shortcuts-and-siri).
 
 On other systems, use `todo mcp --print-config` with your local collection. Append `--read-only` for a client that only reads and previews. The server comes with the CLI and needs no separate download.
 
@@ -115,7 +115,7 @@ For a local checkout, update its files first and run `./install.sh update`. Use 
 
 Check `todo --version`, `todo info` and `todo doctor validate`. You can also run `./install.sh status` in the checkout. For updates use this installer so the source and locked dependencies stay together.
 
-If you use Task Zen, repeat the [Task Zen channel command](#task-zen-for-iphone-and-icloud-drive) for updates. Quit the Mac companion and run `todo-zen spotlight install` again after updating the CLI. Use `todo spotlight install` for Todo Search. A client using the same executable path picks up the new MCP tools on restart.
+If you use Task Zen, repeat the [Task Zen channel command](#task-zen-for-iphone-and-icloud-drive) for updates. Quit the Mac companion and run `todo-zen spotlight install` again after updating the CLI. Include `--identity auto` or the same fingerprint if you installed Mac Shortcuts. Use `todo spotlight install` for Todo Search. A client using the same executable path picks up the new MCP tools on restart.
 
 ## Uninstall
 
