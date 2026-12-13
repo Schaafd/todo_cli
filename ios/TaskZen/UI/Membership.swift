@@ -59,6 +59,7 @@ struct Membership: View {
     @Environment(\.purchase) private var purchase
     @Environment(\.accessibilityReduceTransparency) private var solid
 
+    private var trial: Bool { !store.unlocked && store.trialPlans.contains(choice) }
     private var available: Bool { store.products[choice] != nil && store.checked && !store.sample }
     private var features: [PlusFeature] {
         guard let feature else { return PlusFeature.allCases }
@@ -100,6 +101,9 @@ struct Membership: View {
         .navigationTitle("Task Zen Plus")
         .manageSubscriptionsSheet(isPresented: $manage)
         .onChange(of: manage) { _, showing in if !showing { Task { await store.refresh() } } }
+        .onChange(of: store.unlocked) { _, active in
+            if !active { Task { await loadPlans() } }
+        }
         .task {
             await store.refresh()
             if !store.unlocked { await loadPlans() }
@@ -109,7 +113,7 @@ struct Membership: View {
     private var header: some View {
         VStack(spacing: 12) {
             Mark(size: 54).shadow(color: .black, radius: 15)
-            Text(store.unlocked ? "Plus is active" : "Task Zen Plus")
+            Text(store.unlocked ? (store.trialEnd == nil ? "Plus is active" : "Your free trial") : "Task Zen Plus")
                 .font(.system(.largeTitle, design: .serif).weight(.medium))
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
@@ -132,6 +136,14 @@ struct Membership: View {
         VStack(spacing: 12) {
             if store.sample { Text("Sample workspace · no purchases").foregroundStyle(Color.dim) }
             else {
+                if let end = store.trialEnd {
+                    Label("Trial ends \(end.formatted(date: .abbreviated, time: .shortened))",
+                          systemImage: "calendar").foregroundStyle(Color.jade)
+                        .accessibilityIdentifier("trial-end")
+                    Text("Check your next billing date or cancel in Manage Subscription.")
+                        .font(.footnote).foregroundStyle(Color.dim)
+                        .multilineTextAlignment(.center)
+                }
                 Text((store.current?.name ?? "Plus") + " subscription").font(.headline)
                 Button("Manage Subscription") { manage = true }
                     .buttonStyle(.bordered).controlSize(.large).disabled(store.operation != nil)
@@ -144,6 +156,7 @@ struct Membership: View {
             ForEach(PlusPlan.allCases) { plan in
                 let selected = choice == plan
                 let product = store.products[plan]
+                let intro = store.trialPlans.contains(plan)
                 Button { choice = plan } label: {
                     let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) :
                         AnyLayout(HStackLayout(spacing: 12))
@@ -151,8 +164,10 @@ struct Membership: View {
                         Label(plan.name, systemImage: selected ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(selected ? Color.jade : .white).font(.headline)
                         if !textSize.isAccessibilitySize { Spacer() }
-                        Text(priceLabel(product, for: plan))
-                            .font(.body.weight(.medium)).foregroundStyle(.white)
+                        VStack(alignment: textSize.isAccessibilitySize ? .leading : .trailing, spacing: 3) {
+                            Text(priceLabel(product, for: plan)).font(.body.weight(.semibold)).foregroundStyle(.white)
+                            if intro { Text("First 7 days free").font(.footnote).foregroundStyle(Color.jade) }
+                        }
                     }.frame(maxWidth: .infinity, minHeight: 38, alignment: .leading).padding(12)
                         .background(selected ? Color.jade.opacity(0.08) : .white.opacity(0.05),
                                     in: RoundedRectangle(cornerRadius: 17))
@@ -160,7 +175,7 @@ struct Membership: View {
                             selected ? Color.jade : .white.opacity(0.18), lineWidth: selected ? 1.6 : 0.8))
                 }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
                     .disabled(product == nil || store.operation != nil)
-                    .accessibilityLabel(plan.name + ", " + priceLabel(product, for: plan))
+                    .accessibilityLabel(plan.name + (intro ? ", first seven days free, then " : ", ") + priceLabel(product, for: plan))
                     .accessibilityIdentifier("plus-" + plan.period)
             }
             if store.loading || !store.checked {
@@ -168,11 +183,18 @@ struct Membership: View {
             } else if store.sample {
                 Text("Purchases are off in this sample.").font(.footnote)
             } else if available, let price = store.products[choice]?.displayPrice {
+                if trial {
+                    Text("7 days free, then \(price) per \(choice.period)")
+                        .font(.headline).multilineTextAlignment(.center)
+                        .accessibilityIdentifier("trial-terms")
+                }
                 Button {
-                    Task { await store.purchase(choice) { try await purchase($0) } }
+                    let plan = choice
+                    Task { await store.purchase(plan) { try await purchase($0) } }
                 } label: {
                     Group {
                         if store.operation == .purchase { ProgressView("Confirming purchase…") }
+                        else if trial { Text("Start 7-day free trial").fontWeight(.semibold) }
                         else { Text("Subscribe · \(price) / \(choice.period)").fontWeight(.semibold) }
                     }.frame(maxWidth: .infinity, minHeight: 36)
                 }.buttonStyle(.borderedProminent).controlSize(.large)
@@ -182,7 +204,8 @@ struct Membership: View {
                 Button("Retry prices") { Task { await loadPlans() } }
                     .buttonStyle(.bordered).controlSize(.large).disabled(store.operation != nil)
             }
-            Text("Billed to your Apple Account. Renews automatically each \(choice.period) until canceled. Manage or cancel in Settings → Apple Account → Subscriptions.")
+            Text((trial ? "Cancel at least 24 hours before the trial ends to avoid a charge. " : "") +
+                 "Billed to your Apple Account. Renews automatically each \(choice.period) until canceled. Manage or cancel in Settings → Apple Account → Subscriptions.")
                 .font(.footnote).foregroundStyle(Color.dim).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }

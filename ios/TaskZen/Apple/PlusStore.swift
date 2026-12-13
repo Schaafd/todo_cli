@@ -16,6 +16,20 @@ enum PlusPlan: String, CaseIterable, Identifiable {
               let duration = product.subscription?.subscriptionPeriod, duration.value == 1 else { return false }
         return duration.unit == (self == .monthly ? .month : .year)
     }
+
+    /// Both the storefront's offer and the subscriber's eligibility matter.
+    /// Don't advertise a trial if Apple changes its terms or duration.
+    func offersWeek(_ product: Product) async -> Bool {
+        guard matches(product), let subscription = product.subscription,
+              let offer = subscription.introductoryOffer, offer.type == .introductory,
+              offer.paymentMode == .freeTrial, offer.price == 0, offer.periodCount == 1,
+              Self.isWeek(offer.period) else { return false }
+        return await subscription.isEligibleForIntroOffer
+    }
+
+    static func isWeek(_ period: Product.SubscriptionPeriod) -> Bool {
+        (period.unit == .week && period.value == 1) || (period.unit == .day && period.value == 7)
+    }
 }
 
 /// StoreKit is the source of access. A Markdown file, snapshot or user
@@ -27,6 +41,8 @@ final class PlusStore: ObservableObject {
     @Published private(set) var current: PlusPlan?
     @Published private(set) var checked = false
     @Published private(set) var products = [PlusPlan: Product]()
+    @Published private(set) var trialPlans = Set<PlusPlan>()
+    @Published private(set) var trialEnd: Date?
     @Published private(set) var loading = false
     @Published private(set) var operation: Operation?
     @Published private(set) var message: String?
@@ -128,6 +144,7 @@ final class PlusStore: ObservableObject {
     private func readEntitlements() async {
         var active: PlusPlan?
         var expires: Date?
+        var trial: Date?
         for await result in Transaction.currentEntitlements {
             guard case let .verified(transaction) = result,
                   let plan = PlusPlan(rawValue: transaction.productID),
@@ -137,9 +154,23 @@ final class PlusStore: ObservableObject {
                   deadline > (expires ?? .distantPast) else { continue }
             active = plan
             expires = deadline
+            // Use only signed StoreKit information for a trial already in
+            // progress, even if the catalog is offline or on another plan.
+            trial = nil
+            if #available(iOS 17.2, macCatalyst 17.2, *) {
+                if transaction.offer?.type == .introductory, transaction.offer?.paymentMode == .freeTrial {
+                    trial = transaction.expirationDate
+                }
+            } else if transaction.offerType == .introductory &&
+                        transaction.offerPaymentModeStringRepresentation == "FREE_TRIAL" {
+                trial = transaction.expirationDate
+            }
         }
         guard !sample, !Task.isCancelled else { return }
         serviceEnd = expires
+        if let end = trial, end <= Date.now { trial = nil }
+        if trialEnd != trial { trialEnd = trial }
+        if active != nil && !trialPlans.isEmpty { trialPlans = [] }
         if current != active {
             current = active
             message = nil
@@ -162,13 +193,20 @@ final class PlusStore: ObservableObject {
         loading = true
         defer { loading = false }
         message = nil
+        products = [:]
+        trialPlans = []
         do {
             let available = try await Product.products(for: PlusPlan.allCases.map(\.id))
             var catalog = [PlusPlan: Product]()
+            var trials = Set<PlusPlan>()
             for product in available {
-                if let plan = PlusPlan(rawValue: product.id), plan.matches(product) { catalog[plan] = product }
+                guard let plan = PlusPlan(rawValue: product.id), plan.matches(product) else { continue }
+                catalog[plan] = product
+                if await plan.offersWeek(product) { trials.insert(plan) }
             }
+            guard !unlocked && !Task.isCancelled else { return }
             products = catalog
+            trialPlans = trials
             if catalog.isEmpty && operation == nil && !unlocked {
                 message = "Plans are unavailable in this storefront. Try again or restore a purchase."
             }
@@ -179,10 +217,19 @@ final class PlusStore: ObservableObject {
 
     func purchase(_ plan: PlusPlan,
                   using action: @MainActor (Product) async throws -> Product.PurchaseResult) async {
-        guard let product = products[plan], operation == nil, !sample, !unlocked, checked else { return }
+        guard let product = products[plan], operation == nil, !loading, !sample, !unlocked, checked else { return }
         operation = .purchase
         message = nil
         defer { operation = nil }
+        // Account changes and purchases made on another device can make
+        // the displayed offer stale. Never silently replace a trial with a sale.
+        let eligible = await plan.offersWeek(product)
+        guard !unlocked && !Task.isCancelled else { return }
+        guard eligible == trialPlans.contains(plan) else {
+            if eligible { trialPlans.insert(plan) } else { trialPlans = [] }
+            message = "Your App Store offer changed. Review the price and try again."
+            return
+        }
         do {
             switch try await action(product) {
             case .success(let result): await accept(result)

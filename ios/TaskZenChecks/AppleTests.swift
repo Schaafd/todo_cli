@@ -328,8 +328,21 @@ final class AppleTests: XCTestCase {
         XCTAssertTrue(store.checked)
         await store.loadProducts()
         XCTAssertEqual(store.products.count, 2, store.message ?? "Check StoreKit configuration")
+        XCTAssertEqual(store.trialPlans, Set(PlusPlan.allCases), "A new customer can choose either seven-day offer")
+        for product in store.products.values {
+            let info = try XCTUnwrap(product.subscription)
+            let offer = try XCTUnwrap(info.introductoryOffer)
+            XCTAssertEqual(offer.paymentMode, .freeTrial)
+            XCTAssertEqual(offer.periodCount, 1)
+            XCTAssertEqual(offer.price, 0)
+            XCTAssertTrue(PlusPlan.isWeek(offer.period))
+        }
         // Preserve expired history when switching billing periods in this group.
         for plan in PlusPlan.allCases {
+            if plan == .yearly {
+                await store.loadProducts()
+                XCTAssertTrue(store.trialPlans.isEmpty, "The monthly trial also uses this group's annual offer")
+            }
             let product = try XCTUnwrap(store.products[plan])
             XCTAssertTrue(plan.matches(product))
             XCTAssertEqual(product.price, Decimal(string: plan == .monthly ? "4.99" : "49.99")!)
@@ -363,6 +376,8 @@ final class AppleTests: XCTestCase {
             #endif
             XCTAssertEqual(store.current, plan, store.message ?? "Purchase did not unlock Plus")
             XCTAssertTrue(store.unlocked)
+            XCTAssertEqual(store.trialEnd != nil, plan == .monthly, "Only the first period is a free trial")
+            XCTAssertTrue(store.trialPlans.isEmpty)
             XCTAssertNil(store.message)
             XCTAssertTrue(session.allTransactions().contains { $0.productIdentifier == plan.id })
             let restored = PlusStore()
@@ -370,6 +385,7 @@ final class AppleTests: XCTestCase {
             await restored.restore()
             XCTAssertEqual(restored.current, plan, restored.message ?? "Purchase did not restore")
             XCTAssertTrue(restored.unlocked)
+            XCTAssertEqual(restored.trialEnd, store.trialEnd)
             XCTAssertNil(restored.operation)
             XCTAssertEqual(restored.message, "Purchases restored.")
             print("StoreKit Test · expire \(plan.name)")
@@ -386,6 +402,7 @@ final class AppleTests: XCTestCase {
             } while ContinuousClock.now < stop
             XCTAssertNil(store.current)
             XCTAssertFalse(store.unlocked)
+            XCTAssertNil(store.trialEnd)
             XCTAssertNil(restored.current)
             XCTAssertFalse(restored.unlocked)
             // A fresh restore must stay locked even with a signed transaction
