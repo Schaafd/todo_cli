@@ -1,0 +1,39 @@
+name: Task Zen
+on:
+  push:
+    branches: [codex/task-zen, master]
+    paths: ['ios/TaskZen**', '.github/workflows/task-zen.yml', 'src/todo_cli/storage.py', 'src/todo_cli/domain/**']
+  pull_request:
+    paths: ['ios/TaskZen**', '.github/workflows/task-zen.yml', 'src/todo_cli/storage.py', 'src/todo_cli/domain/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: task-zen-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apple:
+    name: Swift and Markdown
+    runs-on: xcode-27
+    timeout-minutes: 20
+    env:
+      PYTHON_KEYRING_BACKEND: keyring.backends.null.Keyring
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10
+      - name: Inspect SDK and available phones
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          xcrun simctl list devices available | grep -E 'iOS|iPhone'
+      - name: Verify CLI compatibility and sync
+        run: uv run --locked sh ios/TaskZenTools/check-core.sh
+      - name: Check the iOS deployment target
+        run: |
+          xcrun swiftc -target arm64-apple-ios17.0-simulator -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
+            -swift-version 5 -warnings-as-errors -typecheck ios/TaskZen/Core/*.swift
