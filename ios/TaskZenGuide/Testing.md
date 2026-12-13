@@ -86,6 +86,10 @@ The EventKit integration test requires a disposable simulator. The hosted workfl
 
 A tap on **Restore Purchases** calls [AppStore.sync()](https://developer.apple.com/documentation/storekit/appstore/sync()) once. The app checks [current entitlements](https://developer.apple.com/documentation/storekit/transaction/currententitlements) immediately. If empty, it waits a total of up to two seconds between additional reads. Only verified current subscriptions to the two known products unlock Plus.
 
+While Task Zen is open, the app listens for [subscription status changes](https://developer.apple.com/documentation/storekit/product/subscriptioninfo/status-swift.struct/updates) and checks the end date even without a new purchase. A signed, unexpired entitlement works offline. Only a [billing grace period](https://developer.apple.com/documentation/storekit/product/subscriptioninfo/renewalstate/ingraceperiod) with verified renewal information for that subscription can extend access past the paid period. A revoked or expired subscription stays locked.
+
+The StoreKit test keeps the transaction history when it moves from monthly to yearly. After forcing expiration, the test waits up to 30 seconds for StoreKit to update both open workspaces. Both must lose access before a fresh workspace attempts Restore Purchases. The deadline tests cover the exact expiration time, billing retry, revocation, offline use and the end of a grace period.
+
 Use `--zen-sample` with `--zen-free` to inspect the locked experience on a Debug simulator. An unmodified sample simulates Plus. Sample workspaces cannot purchase.
 
 The official bundle uses `com.schaafd.TaskZen.plus.monthly` and `com.schaafd.TaskZen.plus.yearly` in the Task Zen Plus subscription group at the same service level. Product prices come from StoreKit. The sample shows US examples. A live plan without a StoreKit price is marked unavailable and cannot be purchased. Verify the live catalog in [TestFlight](TestFlight.md#test-plus). Sandbox testing is separate from submitting subscriptions or a build for public review.
