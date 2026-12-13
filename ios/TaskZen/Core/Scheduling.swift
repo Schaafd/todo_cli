@@ -56,11 +56,31 @@ enum AlertLead: Int, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    var usesCalendarDays: Bool { rawValue >= 1440 }
+
     func date(before due: Date, calendar: Calendar = Day.calendar) -> Date? {
-        if rawValue >= 1440 {
+        if usesCalendarDays {
             return calendar.date(byAdding: .day, value: -(rawValue / 1440), to: due)
         }
         return calendar.date(byAdding: .minute, value: -rawValue, to: due)
+    }
+
+    /// EventKit stores a number of seconds. A calendar day can be 23 or 25
+    /// hours, or have a half-hour change. Use the reminder's own time zone.
+    func relativeOffset(for parts: DateComponents?) -> TimeInterval {
+        let fixed = -Double(rawValue) * 60
+        guard usesCalendarDays, let parts, parts.year != nil, parts.month != nil,
+              parts.day != nil, parts.hour != nil else { return fixed }
+        var calendar = Day.calendar
+        if let zone = parts.timeZone { calendar.timeZone = zone }
+        guard let due = calendar.date(from: parts), let fire = date(before: due, calendar: calendar) else { return fixed }
+        return fire.timeIntervalSince(due)
+    }
+
+    static func matching(offset: TimeInterval, due: DateComponents?) -> AlertLead? {
+        // Also understand existing fixed-duration presets from Reminders.
+        if let minutes = Int(exactly: -offset / 60), let preset = Self(rawValue: minutes) { return preset }
+        return allCases.first { $0.usesCalendarDays && $0.relativeOffset(for: due) == offset }
     }
 }
 
@@ -103,7 +123,8 @@ extension Item {
 }
 
 /// A notification is superseded by a native alarm only *after* a confirmed
-/// matching sync. Pending changes, offline tasks and paused routes still work.
+/// matching sync. Pausing sync leaves existing native alarms active. Any
+/// newly scheduled or changed alert still needs its own local notification.
 struct LocalAlert: Equatable, Sendable, Identifiable {
     let id: String
     let title: String

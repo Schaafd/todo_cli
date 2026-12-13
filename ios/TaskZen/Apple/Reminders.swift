@@ -53,9 +53,8 @@ final class Reminders {
     /// and multi-alarm schedules are managed by Reminders and stay untouched.
     private func lead(of row: EKReminder) -> AlertLead? {
         guard let alarms = row.alarms, alarms.count == 1, let alarm = alarms.first,
-              alarm.absoluteDate == nil, alarm.structuredLocation == nil, alarm.proximity == .none,
-              let minutes = Int(exactly: -alarm.relativeOffset / 60) else { return nil }
-        return AlertLead(rawValue: minutes)
+              alarm.absoluteDate == nil, alarm.structuredLocation == nil, alarm.proximity == .none else { return nil }
+        return AlertLead.matching(offset: alarm.relativeOffset, due: row.dueDateComponents)
     }
 
     private func snapshot(_ reminder: EKReminder) throws -> RemoteRow {
@@ -149,14 +148,15 @@ final class Reminders {
             case .low: row.priority = 9
             }
         }
-        let alarmChanged = previous?.lead != fields.lead
+        let rescheduled = previous?.day != fields.day || previous?.clock != fields.clock
+        let alarmChanged = previous?.lead != fields.lead || (rescheduled && fields.lead?.usesCalendarDays == true)
         if alarmChanged, row.hasAlarms {
             guard previous?.lead != nil, previous?.lead == lead(of: row), let alarm = row.alarms?.first else {
                 throw ZenError("This reminder has a custom alarm. Edit it in Reminders before changing its alert here.")
             }
             row.removeAlarm(alarm)
         }
-        if previous?.day != fields.day || previous?.clock != fields.clock {
+        if rescheduled {
             let prior = row.dueDateComponents
             if let key = fields.day, let date = Day.date(key) {
                 // Retain an external zone and seconds on an independent day edit.
@@ -183,7 +183,7 @@ final class Reminders {
             }
         }
         if alarmChanged, let lead = fields.lead {
-            row.addAlarm(EKAlarm(relativeOffset: -Double(lead.rawValue) * 60))
+            row.addAlarm(EKAlarm(relativeOffset: lead.relativeOffset(for: row.dueDateComponents)))
         }
         if row.isCompleted != fields.done {
             if fields.done { row.completionDate = completion ?? .now }

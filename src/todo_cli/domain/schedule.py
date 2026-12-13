@@ -24,14 +24,24 @@ PRESETS = {
 }
 CLOCK = re.compile(
     r"(?<!\S)(?:(?:by|at)\s+)?(noon|midnight|\d{1,2}(?::\d{2})?\s*[ap]\.?m\.?|\d{1,2}:\d{2})[,.!]?(?=\s|$)",
-    re.I,
+    re.IGNORECASE,
 )
 LEAD = re.compile(
     r"(?<!\S)(?:and\s+)?(?:(?:remind|alert)(?:\s+me)?\s+)?"
     r"(?:on\s+time|(?:(\d+|a|an|one|the)\s*)?(minutes?|mins?|m|hours?|hrs?|h|days?|weeks?)\s+"
     r"(?:ahead(?:\s+of\s+time)?|before|early))[,.!]?(?=\s|$)",
-    re.I,
+    re.IGNORECASE,
 )
+
+
+DELAY = re.compile(
+    r"(?<!\S)(?:due\s+)?in\s+(\d{1,4})\s+(minutes?|mins?|hours?|hrs?|days?|weeks?)[,.!]?(?=\s|$)", re.IGNORECASE
+)
+TONIGHT = re.compile(r"(?<!\S)tonight[,.!]?(?=\s|$)", re.IGNORECASE)
+WEEKDAY = r"(?:next\s+)?(?:mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)"
+DATE = r"\d{4}-\d{2}-\d{2}"
+DAY = rf"(?:(?:the )?day after tomorrow|today|tomorrow|tmrw?|{WEEKDAY}|next\s+(?:week|month)|{DATE})"
+DAY_PART = re.compile(rf"(?<!\S)({DAY})\s+(morning|afternoon|evening)[,.!]?(?=\s|$)", re.IGNORECASE)
 
 
 def parse_clock(text: str) -> str:
@@ -58,7 +68,7 @@ def extract_schedule(text: str) -> tuple[str, str | None, int | None]:
     """Strip a time before the legacy parser interprets 'at' as a scheduled day."""
     alarm = LEAD.search(text)
     minutes = None
-    if alarm and (alarm[2] or re.search(r"\b(?:remind|alert)\b", text, re.I) or CLOCK.search(text)):
+    if alarm and (alarm[2] or re.search(r"\b(?:remind|alert)\b", text, re.IGNORECASE) or CLOCK.search(text)):
         amount = int(alarm[1]) if alarm[1] and alarm[1].isdigit() else 1
         minutes = 0 if not alarm[2] else amount * {"m": 1, "h": 60, "d": 1440, "w": 10080}[alarm[2][0].lower()]
         if minutes not in PRESETS.values():
@@ -73,8 +83,39 @@ def extract_schedule(text: str) -> tuple[str, str | None, int | None]:
             raise ValueError("Use one due time per task.")
         clock = parse_clock(match[1])
         text = text[: match.start()] + text[match.end() :]
-    text = re.sub(r"^\s*remind me to\s+", "", text, flags=re.I).strip().strip(",")
+    text = re.sub(r"^\s*remind me to\s+", "", text, flags=re.IGNORECASE).strip().strip(",")
     return text, clock, minutes or 0
+
+
+def extract_deadline(text: str, now: datetime | None = None) -> tuple[str, datetime | None, str | None, int | None]:
+    """Pull out a timed deadline before interpreting the remaining calendar words."""
+    explicit_clock = CLOCK.search(text) is not None
+    text, clock, lead = extract_schedule(text)
+    delay = DELAY.search(text)
+    day = None
+    if delay and not re.search(r"\b(?:starts?|scheduled?)\s*$", text[: delay.start()], re.IGNORECASE):
+        amount = int(delay[1])
+        unit = delay[2][0].lower()
+        if unit in ("m", "h"):
+            if explicit_clock:
+                raise ValueError("Choose a clock time or a delay in minutes.")
+            # Delays measure elapsed seconds even when the local UTC offset changes.
+            instant = (now or datetime.now()).timestamp() + amount * (60 if unit == "m" else 3600)
+            deadline = datetime.fromtimestamp(instant, now.tzinfo) if now else datetime.fromtimestamp(instant).astimezone()
+            clock = deadline.strftime("%H:%M")
+        else:
+            deadline = (now or datetime.now().astimezone()) + timedelta(days=amount * (7 if unit == "w" else 1))
+        day = deadline.replace(hour=0, minute=0, second=0, microsecond=0)
+        text = text[: delay.start()] + text[delay.end() :]
+    if not explicit_clock and day is None:
+        if TONIGHT.search(text):
+            clock = "19:00"
+        elif part := DAY_PART.search(text):
+            clock = {"morning": "09:00", "afternoon": "14:00", "evening": "18:00"}[part[2].lower()]
+            text = text[: part.end(1)] + text[part.end() :]
+    if clock is not None:
+        lead = lead or 0
+    return text.strip(), day, clock, lead
 
 
 def next_due(clock: str, now: datetime | None = None) -> datetime:

@@ -36,7 +36,9 @@ todo-zen edit 12 --remind none
 todo-zen list --sort manual
 ```
 
-Replace `12` with an existing ID. A time without a day uses its next occurrence. Supported values for `--remind` are `on-time`, `5m`, `15m`, `30m`, `1h`, `2h`, `1d`, `2d`, `1w` and `none`. `--at none` clears both the time and alert. The CLI writes this information to the project. [Task Zen or Apple Reminders delivers the alert](../ios/TaskZenGuide/README.md#capture-and-reminders) after sync. Use `s` in the dashboard to reach Manual, then Shift+↑ or Shift+↓ to reorder tasks. Press `u` to undo.
+Replace `12` with an existing ID. A time without a day uses its next occurrence. Try `Call Sam in 45 minutes` or `Order prints the day after tomorrow at noon`. On a named day, `morning` means 9 AM, `afternoon` means 2 PM and `evening` means 6 PM. `Tonight` means 7 PM unless you include a time. For words you want to keep in the title, use `todo-zen quick "Read Tomorrow"`.
+
+Supported values for `--remind` are `on-time`, `5m`, `15m`, `30m`, `1h`, `2h`, `1d`, `2d`, `1w` and `none`. `--at none` clears both the time and alert. The CLI writes this information to the project. [Task Zen or Apple Reminders delivers the alert](../ios/TaskZenGuide/README.md#capture-and-reminders) after sync. Use `s` in the dashboard to reach Manual, then Shift+↑ or Shift+↓ to reorder tasks. Press `u` to undo.
 
 Use `--tag` (`-t`) or `--context` (`-c`) to choose which field stores a name. Repeat either option. `--due` and `--priority` override the parsed values. `quick` keeps the title literal and takes the same explicit options. `add --suggest` and `add --dry-run` leave tasks untouched.
 

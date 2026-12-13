@@ -13,10 +13,16 @@ cp TaskZen/Core/*.swift TaskZenChecks/ZenCheck.swift "$work"
 xcrun swiftc -swift-version 5 -warnings-as-errors "$work"/*.swift -o "$work/checks"
 export PYTHONPATH="$PWD/../src"
 python3 TaskZenChecks/roundtrip.py seed "$work/cases"
-cp TaskZenChecks/Legacy-1.0.json "$work/cases/"
+cp TaskZenChecks/Legacy-1.0.json TaskZenChecks/SharedPhrases.json "$work/cases/"
 "$work/checks" "$work/cases"
 python3 TaskZenChecks/roundtrip.py check "$work/cases"
 python3 TaskZenChecks/profile.py "$work/checks"
+xcrun swiftc -swift-version 5 -warnings-as-errors TodoCLI/Models/Task.swift \
+    TodoCLI/Persistence/CachedTask.swift TodoCLI/Persistence/CoreDataStack.swift \
+    TaskZenChecks/LegacyClient.swift -o "$work/legacy"
+for zone in America/Chicago America/Los_Angeles Europe/London Asia/Kolkata Pacific/Auckland UTC; do
+    TZ="$zone" "$work/legacy"
+done
 if [ "${1:-}" = "--stress" ]; then
     mkdir "$work/stress"
     cp TaskZen/Core/*.swift TaskZenChecks/SyncStress.swift "$work/stress/"

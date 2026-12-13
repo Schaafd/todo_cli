@@ -7,9 +7,9 @@ enum SchedulePhrase {
         #"(?:and\s+)?(?:remind(?:\s+me)?|alert(?:\s+me)?)?\s*(?:on\s+time|(?:(\d+|a|an|one|the)\s*)?(minutes?|mins?|m|hours?|hrs?|h|days?|weeks?)\s+(?:ahead(?:\s+of\s+time)?|before|early))"#)
     private static let clock = expression(
         #"(?:(?:at|by)\s+)?(noon|midnight|(?:\d{1,2}(?::\d{2})?\s*[ap]\.?m\.?)|(?:\d{1,2}:\d{2}))"#)
-    private static let relative = expression(#"in\s+(\d{1,4})\s+(minutes?|mins?|hours?|hrs?|days?|weeks?)"#)
+    private static let relative = expression(#"(?:due\s+)?in\s+(\d{1,4})\s+(minutes?|mins?|hours?|hrs?|days?|weeks?)"#)
     private static let day = expression(
-        #"(?:(?:by|on|for|due)\s+)?(day after tomorrow|today|tomorrow|tmrw?|tonight|next (?:week|month)|(?:next )?(?:mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)|\d{4}-\d{2}-\d{2})"#)
+        #"(?:(?:by|on|for|due)\s+)?((?:the )?day after tomorrow|today|tomorrow|tmrw?|tonight|next (?:week|month)|(?:next )?(?:mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)|\d{4}-\d{2}-\d{2})"#)
     private static let part = expression(#"(?:this\s+)?(morning|afternoon|evening)"#)
 
     private static func expression(_ body: String) -> NSRegularExpression {
@@ -90,7 +90,7 @@ enum SchedulePhrase {
             case "tonight":
                 item.due = Day.key(now)
                 time = time ?? "19:00"
-            case "day after tomorrow": item.due = Day.shift(2, from: now)
+            case "the day after tomorrow", "day after tomorrow": item.due = Day.shift(2, from: now)
             default:
                 guard let date = Day.natural(phrase, now: now) else { throw ZenError("Check the due date.") }
                 item.due = date

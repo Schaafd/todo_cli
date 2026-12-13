@@ -61,7 +61,7 @@ enum ZenCheck {
         try identityAndNotes()
         try safeReassignment()
         try inputs()
-        try scheduleAndCapture()
+        try scheduleAndCapture(root)
         try scenes()
         try boardChecks()
         try bookAndDrive(root)
@@ -741,7 +741,7 @@ extension ZenCheck {
 }
 
 extension ZenCheck {
-    static func scheduleAndCapture() throws {
+    static func scheduleAndCapture(_ root: URL) throws {
         func draft(_ text: String) throws -> Item { try Capture.parse(text, id: 1, project: "test", now: now) }
         let bills = try draft("Pay all my bills tomorrow at 4 pm")
         guard case let .update(id, changes) = try ConsoleCommand.parse("edit 1 --at '4:30 pm' --remind 1d") else {
@@ -761,21 +761,19 @@ extension ZenCheck {
         mustFail { _ = try CommandFields(due: .clear, clock: .set("10:00")).applying(to: scheduled, editing: true) }
         check(bills.title == "Pay all my bills" && bills.due == "2026-12-13")
         check(bills.clock == "16:00" && bills.alertLead == .onTime && bills.dueInstant == bills.alertInstant)
-        for (line, title, day, time, lead) in [
-            ("Call Dad tomorrow at 4:10 p.m., remind me 30 minutes before", "Call Dad", "2026-12-13", "16:10", AlertLead.thirty),
-            ("Remind me to pick up film on Friday at noon", "pick up film", "2026-12-18", "12:00", .onTime),
-            ("Pay rent due 2027-01-01 at midnight a day before", "Pay rent", "2027-01-01", "00:00", .day),
-            ("Pack in 45 minutes", "Pack", "2026-12-12", "12:45", .onTime),
-            ("Call tomorrow morning", "Call", "2026-12-13", "09:00", .onTime),
-            ("Dinner tonight at 8PM", "Dinner", "2026-12-12", "20:00", .onTime),
-            ("Call at 09:15", "Call", "2026-12-13", "09:15", .onTime),
-            ("Fly in 3 weeks at 06:00 remind 2 hours ahead", "Fly", "2027-01-02", "06:00", .twoHours),
-            ("Review by next Monday 12 am 1 week early", "Review", "2026-12-14", "00:00", .week),
-            ("Ship the book day after tomorrow at 13:30", "Ship the book", "2026-12-14", "13:30", .onTime)
-        ] {
-            let value = try draft(line)
-            check(value.title == title && value.clock == time && value.due == day && value.alertLead == lead,
-                  "\(line) produced \(value.title), \(value.clock ?? "-"), \(value.due ?? "-"), \(value.alertLead?.title ?? "-")")
+        struct Example: Decodable {
+            let input, title: String
+            let day, clock: String?
+            let minutes: Int?
+        }
+        let data = try Data(contentsOf: root.appendingPathComponent("SharedPhrases.json"))
+        let examples = try JSONDecoder().decode([Example].self, from: data)
+        check(!examples.isEmpty)
+        for example in examples {
+            let value = try draft(example.input)
+            check(value.title == example.title && value.clock == example.clock && value.due == example.day &&
+                  value.alertLead?.rawValue == example.minutes,
+                  "\(example.input) produced \(value.title), \(value.clock ?? "-"), \(value.due ?? "-"), \(value.alertLead?.title ?? "-")")
         }
         let late = WallClock.date("23:30", on: Day.key(now))!
         check(WallClock.suggestedTime(on: Day.key(late), now: late) == "23:59")
@@ -798,6 +796,20 @@ extension ZenCheck {
         check(chicago.component(.hour, from: previous) == 16 && due.timeIntervalSince(previous) == 23 * 3600)
         let early = AlertLead.thirty.date(before: due, calendar: chicago)!
         check(due.timeIntervalSince(early) == 1800)
+        for (zone, month, day, offset) in [("America/Chicago", 3, 14, -23 * 3600),
+                                          ("America/Chicago", 11, 7, -25 * 3600),
+                                          ("Australia/Lord_Howe", 10, 3, -23 * 3600 - 1800),
+                                          ("Asia/Kolkata", 3, 14, -24 * 3600)] {
+            let parts = DateComponents(timeZone: TimeZone(identifier: zone)!, year: 2027,
+                                       month: month, day: day, hour: 16, minute: 15)
+            check(AlertLead.day.relativeOffset(for: parts) == Double(offset))
+            check(AlertLead.matching(offset: Double(offset), due: parts) == .day)
+            check(AlertLead.matching(offset: -86400, due: parts) == .day)
+            check(AlertLead.matching(offset: -2700, due: parts) == nil)
+            for lead in AlertLead.allCases {
+                check(AlertLead.matching(offset: lead.relativeOffset(for: parts), due: parts) == lead)
+            }
+        }
         var reset = bills
         reset.due = nil
         check(reset.clock == nil && reset.alertLead == nil && reset.custom("zenDueTime") == nil)
@@ -852,6 +864,11 @@ extension ZenCheck {
         check(pair.linked == 1 && pair.sent == 0)
         vault.routes = [pair.route]
         check(LocalAlert.upcoming(in: vault, now: now).isEmpty)
+        var paused = vault
+        paused.routes[0].paused = true
+        check(LocalAlert.upcoming(in: paused, now: now).isEmpty)
+        paused.book.items[1]?.alertLead = .thirty
+        check(LocalAlert.upcoming(in: paused, now: now).map(\.lead) == [.thirty])
         var movedFields = native.fields
         movedFields.clock = "16:15"
         movedFields.lead = .fifteen

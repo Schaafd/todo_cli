@@ -112,7 +112,7 @@ Use the sliders beside the progress ring to sort, filter or select multiple task
 | `Stretch in 45 minutes` | An alert and deadline 45 minutes from now |
 | `Read #studio @print due Friday ~high [pin]` | A pinned high-priority task in Studio, tagged print, with a due day |
 
-A time by itself uses its next occurrence. A day by itself has no automatic alarm. Morning, afternoon and evening on a date mean 9 AM, 2 PM and 6 PM. Review the preview when a word like “Friday” belongs in a title. Turn off **Recognize fields** to keep the words literally.
+A time by itself uses its next occurrence. A day by itself has no automatic alarm. Morning, afternoon and evening on a date mean 9 AM, 2 PM and 6 PM. Tonight means 7 PM unless you include a time. The [terminal commands](../../docs/commands.md) also understand delays like `in 45 minutes` and dates like `the day after tomorrow`. Review the preview when a word like “Friday” belongs in a title. Turn off **Recognize fields** to keep the words literally.
 
 When a time appears in **Single**, use **Remind me** below the preview to adjust the alert. For a saved task, open it, pick a due date, turn on **Due time** and choose **Remind me**. Options include Off, On time, 5, 15 or 30 minutes, 1 or 2 hours, 1 or 2 days and 1 week before. Day and week presets keep the wall time across daylight saving changes. A time in the past won't produce a late alert. Remove the time to clear its alert.
 

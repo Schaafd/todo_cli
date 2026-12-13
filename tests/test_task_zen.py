@@ -1,6 +1,9 @@
 """The terminal and the phone share the same Markdown and local wall-clock contract."""
 
+import json
 from datetime import date, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 from click.testing import CliRunner
@@ -8,7 +11,7 @@ from click.testing import CliRunner
 from todo_cli.cli.tasks import main
 from todo_cli.config import ConfigModel
 from todo_cli.core.errors import ValidationError
-from todo_cli.domain import Project
+from todo_cli.domain import Project, parser, schedule
 from todo_cli.domain.order import LIMIT, ORDER, SPACE, manual_key, reordered
 from todo_cli.domain.schedule import extract_schedule, next_due, parse_clock, read_schedule, set_schedule
 from todo_cli.domain.todo import Todo
@@ -40,6 +43,37 @@ def test_parse_clock_and_alarm(text, expected):
 def test_bad_times(text):
     with pytest.raises(ValueError):
         parse_clock(text)
+
+
+@pytest.mark.parametrize(
+    "example",
+    json.loads((Path(__file__).resolve().parents[1] / "ios/TaskZenChecks/SharedPhrases.json").read_text()),
+    ids=lambda example: example["input"],
+)
+def test_shared_iphone_phrases(example, monkeypatch):
+    """Both Capture.parse and the CLI see the same Saturday at local noon."""
+
+    class FixedTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 12, 12).astimezone(tz)
+
+    monkeypatch.setattr(parser, "datetime", FixedTime)
+    monkeypatch.setattr(schedule, "datetime", FixedTime)
+    task, errors = parser.NaturalLanguageParser(ConfigModel()).parse(example["input"])
+    assert not errors
+    assert task.text == example["title"]
+    assert (task.due_date and task.due_date.date().isoformat()) == example["day"]
+    assert task.due_time == example["clock"]
+    assert task.alert_minutes == example["minutes"]
+
+
+def test_elapsed_delay_across_clock_change():
+    now = datetime(2027, 3, 14, 1, 50, tzinfo=ZoneInfo("America/Chicago"))
+    title, due, clock, lead = schedule.extract_deadline("Check oven in 15 minutes", now)
+    assert title == "Check oven" and due.date() == now.date() and clock == "03:05" and lead == 0
+    with pytest.raises(ValueError, match="delay"):
+        schedule.extract_deadline("Pick up in 15 minutes at 4 pm", now)
 
 
 def test_future_clock_and_untimed_fallback():

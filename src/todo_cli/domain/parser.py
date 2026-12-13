@@ -8,7 +8,7 @@ from typing import List, Optional, Tuple
 
 from ..config import ConfigModel
 from ..utils.datetime import ensure_aware
-from .schedule import ALERT, TIME, extract_schedule, next_due
+from .schedule import ALERT, DATE, DAY, TIME, WEEKDAY, extract_deadline, next_due
 from .todo import Priority, Todo
 
 
@@ -56,6 +56,11 @@ class SmartDateParser:
         self.patterns = {
             "today": lambda: self._local_now().replace(hour=23, minute=59, second=59),
             "tomorrow": lambda: (self._local_now() + timedelta(days=1)).replace(hour=23, minute=59, second=59),
+            "day after tomorrow": lambda: self._local_now() + timedelta(days=2),
+            "the day after tomorrow": lambda: self._local_now() + timedelta(days=2),
+            "tonight": self._local_now,
+            "tmr": lambda: self._local_now() + timedelta(days=1),
+            "tmrw": lambda: self._local_now() + timedelta(days=1),
             "yesterday": lambda: (self._local_now() - timedelta(days=1)).replace(hour=23, minute=59, second=59),
             "next week": lambda: self._local_now() + timedelta(weeks=1),
             "next month": lambda: self._add_months(self._local_now(), 1),
@@ -94,7 +99,7 @@ class SmartDateParser:
             days_ahead = 7
         return now + timedelta(days=days_ahead)
 
-    def parse(self, date_str: str) -> Optional[datetime]:
+    def parse(self, date_str: str, *, inline: bool = False) -> Optional[datetime]:
         """Parse natural language date string."""
         if not date_str:
             return None
@@ -140,6 +145,7 @@ class SmartDateParser:
             "sunday": 6,
         }
 
+        weekdays.update({name[:3]: weekday for name, weekday in weekdays.items()})
         if date_str in weekdays:
             return ensure_aware(self._next_weekday(weekdays[date_str]))
 
@@ -152,6 +158,12 @@ class SmartDateParser:
         import parsedatetime
 
         parser = parsedatetime.Calendar(version=parsedatetime.VERSION_CONTEXT_STYLE)
+        if inline:
+            # parsedatetime.parse accepts a date buried in ordinary words.
+            # Only consume an inline field when every word belongs to it.
+            spans = parser.nlp(date_str)
+            if not spans or len(spans) != 1 or spans[0][2:4] != (0, len(date_str)):
+                return None
         time_struct, status = parser.parse(date_str)
         if status.hasDateOrTime:
             result = datetime(*time_struct[:6]).astimezone()
@@ -306,9 +318,10 @@ class NaturalLanguageParser:
                 remaining_text = remaining_text.replace(time_match.group(0), "", 1)
 
             # Protect floating wall times from the general date parser.
-            remaining_text, parsed.due_time, parsed.alert_minutes = extract_schedule(remaining_text)
+            remaining_text, parsed.due_date, parsed.due_time, parsed.alert_minutes = extract_deadline(remaining_text)
             # Extract dates
-            parsed.due_date, remaining_text = self._extract_date(remaining_text, "due")
+            if parsed.due_date is None:
+                parsed.due_date, remaining_text = self._extract_date(remaining_text, "due")
             parsed.start_date, remaining_text = self._extract_date(remaining_text, "start")
             parsed.scheduled_date, remaining_text = self._extract_date(remaining_text, "scheduled")
 
@@ -320,6 +333,8 @@ class NaturalLanguageParser:
 
             if not parsed.due_date and parsed.due_time:
                 parsed.due_date = next_due(parsed.due_time)
+            if parsed.due_date:
+                remaining_text = re.sub(r"^\s*remind me to\s+", "", remaining_text, flags=re.I)
             # Clean up remaining text for task description
             parsed.text = " ".join(remaining_text.split()).strip()
 
@@ -352,10 +367,12 @@ class NaturalLanguageParser:
         match = pattern.search(text)
         if match:
             date_str = match.group(1).strip()
-            parsed_date = self.date_parser.parse(date_str)
+            # Keep a suffix such as "with receipts" in the title.
+            known = re.match(rf"(?:(?:by|on)\s+)?({DAY}|tonight|yesterday)[,.!]?(?=\s|$)", date_str, re.IGNORECASE)
+            end = match.start(1) + known.end() if known else match.end()
+            parsed_date = self.date_parser.parse(known[1] if known else date_str, inline=True)
             if parsed_date:
-                # Remove the matched date from text
-                new_text = text.replace(match.group(0), "", 1)
+                new_text = text[: match.start()] + text[end:]
                 new_text = self._clean_trailing_preposition(new_text)
                 return parsed_date, new_text
 
@@ -399,8 +416,7 @@ class NaturalLanguageParser:
 
         # 1) Look for known relative keywords first (e.g., tomorrow, today, next week)
         weekday = re.search(
-            r"(?<!\S)(?:(?:on|by|for)\s+)?((?:next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
-            r"|\d{4}-\d{2}-\d{2})[,.!]?\s*$", working, re.I
+            rf"(?<!\S)(?:(?:on|by|for)\s+)?({WEEKDAY}|{DATE})[,.!]?\s*$", working, re.IGNORECASE
         )
         if weekday:
             day = self.date_parser.parse(weekday[1])
@@ -409,10 +425,10 @@ class NaturalLanguageParser:
 
         keywords = sorted(self.date_parser.patterns.keys(), key=len, reverse=True)
         if keywords:
-            kw_pattern = re.compile(r"\b(" + "|".join(re.escape(k) for k in keywords) + r")\b", re.IGNORECASE)
+            kw_pattern = re.compile(r"(?<!\S)(" + "|".join(re.escape(k) for k in keywords) + r")[,.!]?(?=\s|$)", re.I)
             m = kw_pattern.search(working)
             if m:
-                phrase = m.group(0)
+                phrase = m.group(1)
                 dt = self.date_parser.parse(phrase)
                 if dt:
                     new_text = working[: m.start()] + working[m.end() :]
@@ -424,7 +440,7 @@ class NaturalLanguageParser:
         m2 = prepositional.search(working)
         if m2:
             phrase = m2.group(1).strip()
-            dt = self.date_parser.parse(phrase)
+            dt = self.date_parser.parse(phrase, inline=True)
             if dt:
                 # Remove the entire matched segment (including the preposition)
                 new_text = working.replace(m2.group(0), "", 1)
