@@ -16,6 +16,15 @@ enum ZenCheck {
     }
 
     static func main() throws {
+        if CommandLine.arguments[1] == "--bridge" {
+            let root = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+            let drive = try DriveFiles.read(at: root)
+            var mobile = drive.book
+            try mobile.toggle(1)
+            try mobile.save(Capture.parse("Hang art #gallery [pin]", id: mobile.next, project: "studio"))
+            try drive.apply(DrivePlan.make(base: drive.book, local: mobile, remote: drive.book), at: root)
+            return
+        }
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try roundtrip(root)
         try searchAndRecovery(root)

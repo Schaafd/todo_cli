@@ -10,24 +10,14 @@ cd "$(dirname "$0")/.."
 phone="$1"
 product="$RUNNER_TEMP/zen-build/Build/Products/Debug-iphonesimulator/TaskZen.app"
 mkdir -p "$RUNNER_TEMP/previews"
-id="$(xcrun simctl list devices available -j | python3 -c '
-import json, sys
-runtimes = json.load(sys.stdin)["devices"]
-def version(runtime):
-    return tuple(map(int, runtime.split("iOS-")[-1].split("-")))
-for runtime in sorted((key for key in runtimes if ".iOS-" in key), key=version, reverse=True):
-    for device in runtimes[runtime]:
-        if device["name"] == sys.argv[1] and device["isAvailable"]:
-            print(device["udid"])
-            sys.exit()
-sys.exit("No matching simulator")
-' "$phone")"
+sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+id="$(xcrun simctl list devices available -j | python3 TaskZenTools/phone.py "$sdk" "$phone")"
 echo "Testing $phone ($id)"
 xcrun simctl bootstatus "$id" -b
 trap 'xcrun simctl shutdown "$id" || true' EXIT
 bundle=com.schaafd.TaskZen
 xcrun simctl install "$id" "$product"
-xcrun simctl privacy "$id" grant reminders "$bundle"
+xcrun simctl privacy "$id" grant reminders "$bundle" || xcrun simctl help privacy
 data="$(xcrun simctl get_app_container "$id" "$bundle" data)"
 mkdir -p "$data/Documents"
 touch "$data/Documents/task-zen-ci"
