@@ -2,7 +2,7 @@
 
 One workspace, two ways to use it. Start with a quiet landscape in Calm, or switch to Terminal for a numbered list, a command prompt and keyboard shortcuts. Both modes edit the same tasks. You can capture, search and finish tasks offline. Sync, Sign in with Apple and Task Zen Plus are optional.
 
-[Try Siri or Spotlight](#siri-and-spotlight) · [Mix music and nature](#soundscapes) · [Your Apple profile](#optional-apple-profile) · [Search and MCP on desktop](../../docs/TaskZenSearch.md)
+[Preview a transition](#try-a-transition) · [Try Siri or Spotlight](#siri-and-spotlight) · [Mix music and nature](#soundscapes) · [Your Apple profile](#optional-apple-profile) · [Search and MCP on desktop](../../docs/TaskZenSearch.md)
 
 [Install the beta](TestFlight.md) · [Capture and reminders](#capture-and-reminders) · [Boards](#lists-and-boards) · [Plus](#task-zen-plus) · [Try it on a Mac](#try-it-on-a-mac) · [Build for iPhone](#run-on-iphone) · [Prebuilt simulator app](#use-the-simulator-download) · [Connect the CLI](#share-projects-through-icloud-drive) · [Connect Reminders](#sync-with-apple-reminders) · [Keyboard guide](#use-a-keyboard) · [Recovery](#recover-a-workspace)
 
@@ -37,7 +37,7 @@ With recent Apple Command Line Tools on a Mac, run this to build and open an int
 ./ios/TaskZenTools/mac-preview.sh
 ```
 
-The preview uses sample tasks and simulated Plus access in memory, so you can try a project, complete a task or start a focus session without changing your own lists. Purchases, notifications and sync are disabled. Portals use a simplified zoom on this build. Quit and reopen to reset. You can reopen it from `dist/TaskZen/Task Zen Preview.app`. This is a local build for the Mac that compiled it.
+The preview uses sample tasks and simulated Plus access in memory, so you can try a project, complete a task or start a focus session without changing your own lists. Purchases, notifications and sync are disabled. The preview uses the iPhone portal effects when the Metal compiler is installed. With Command Line Tools alone it uses a soft fade. You can also [load the matching Mac shader](Testing.md#check-portal-motion) from a successful build. Quit and reopen to reset. You can reopen it from `dist/TaskZen/Task Zen Preview.app`. This is a local build for the Mac that compiled it.
 
 ## Run on iPhone
 
@@ -238,20 +238,28 @@ Open **… → Scene & sound**. Choose **This list** for the current view, **Pro
 ### Try a transition
 
 <p>
-  <img src="../../docs/images/task-zen/Portal.jpg" width="31%" alt="Prism warp bends the lake view around an expanding ring of color">
-  <img src="../../docs/images/task-zen/Vortex.jpg" width="31%" alt="Vortex turns the list and controls around the incoming aurora">
-  <img src="../../docs/images/task-zen/Ripple.jpg" width="31%" alt="Tidal ripple sends a series of blue waves through the entire screen">
+  <img src="../../docs/images/task-zen/Ripple.jpg" width="31%" alt="Tidal ripple bends the treeline and reveals the sea below the mountains">
+  <img src="../../docs/images/task-zen/Vortex.jpg" width="31%" alt="Vortex curls the seascape around a sunlit forest">
+  <img src="../../docs/images/task-zen/Portal.jpg" width="31%" alt="Prism warp refracts a band of color between the forest and desert">
 </p>
 
-From left to right, the iPhone simulator shows **Prism warp**, **Vortex** and **Tidal ripple** halfway through a switch.
+[Watch all four transitions](images/Portals.mp4) · 11 seconds, MP4. The video and stills use Task Zen’s shader over example iPhone screens. From left to right the stills show Tidal ripple, Vortex and Prism warp.
 
-1. Open **Today → … → Scene & sound**. Select **This list** and choose **Stillwater**.
-2. Open **Portals → Lists → Next 7 days**. Choose **This list** in **Scene & sound** again, then choose **Cedar light**.
-3. Choose **Prism warp** under **Portal animation** and switch between the lists. Both of these scenes are free. The screenshots above use **Polar sky** from Plus as the incoming scene.
+1. In Calm, go to **… → Settings → Portal animation**. You can also find these controls under **Scene & sound**.
+2. Choose **Tidal ripple** and tap **Preview transition**. Change the speed inside the preview or use **Replay**. The speed is saved. Your tasks, selected list, background and soundscape stay the same.
+3. To see the effect between lists, open **Today → … → Scene & sound → This list** and pick **Stillwater**. Switch to **Next 7 days** in **Portals** and choose **Moon tide** for that list. Both scenes are free. Switch back to Today.
 
-**Portal animation** is available in the scene picker and Settings. Try Prism warp for a colorful lens, Vortex for a turn, Tidal ripple for waves, Soft fade for a gentle transition or Off for instant changes. iOS Reduce Motion overrides this choice. The completion ripple has its own switch in Settings. Use **Higher contrast** to make tasks stand out over busy artwork.
+| Portal animation | What you’ll see | Natural speed |
+| --- | --- | --- |
+| Tidal ripple | A drop falls for 0.44 seconds. The impact bends the view as the next landscape appears. | 3.15 seconds |
+| Vortex | A slow swirl reveals the new scene. | 1.90 seconds |
+| Prism warp | A lens sweeps diagonally across the screen, splitting the light into colors. | 1.65 seconds |
+| Soft fade | The scenes blend without bending the image. | 0.70 seconds |
+| Off | The destination opens immediately. | Instant |
 
-Prism takes 0.38 seconds, Vortex 0.42, Tidal ripple 0.46 and Soft fade 0.18. Tidal ripple spreads three broad crests across the outgoing view.
+Choose **Brisk**, **Natural** or **Unhurried**. The time next to **Preview transition** updates with your choice. You can tap, scroll or use the keyboard before a transition finishes. iOS **Reduce Motion** turns off both portals and completion ripples without changing the saved settings.
+
+The shorter ripple when you finish a task has its own switch under **Settings → When a task is done → Ripple**. Use **Higher contrast** to make tasks stand out over bright artwork.
 
 ## Soundscapes
 

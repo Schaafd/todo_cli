@@ -14,14 +14,32 @@ The [upgrade fixture](../TaskZenChecks/Legacy-1.0.json) was encoded by the 1.0 b
 
 For a longer offline check, run `uv run --locked sh ios/TaskZenTools/check-core.sh --stress`. The [stress test](../TaskZenChecks/SyncStress.swift) changes independent fields across 13 tasks for 500 sync cycles. It reopens the encoded workspace after each exchange, checks the shared and private fields, and requires the next sync to have zero writes. This test simulates the remote rows. The iOS tests below cover EventKit itself.
 
+## Check portal motion
+
+On a Mac with Metal, run the [GPU check](../TaskZenChecks/PortalGPU.swift) from the repository root. It compiles the app’s shader with a synthetic texture sampler and checks 510 frames. It measures the accelerating drop and the outward travel of the reflections, rejects solid outlines, checks color and sampling bounds and verifies clean first and last frames. It runs without Xcode or a task workspace.
+
+```sh
+work="$(mktemp -d)"
+xcrun swiftc -O ios/TaskZenChecks/PortalGPU.swift -o "$work/check-portals"
+"$work/check-portals"
+```
+
+The [Mac preview](README.md#explore-an-isolated-preview) compiles the same source with the [Metal compiler](https://developer.apple.com/documentation/metal/building-a-shader-library-by-precompiling-source-files) when installed. With only Command Line Tools, you can use the **task-zen-preview-metal** artifact from a successful [Task Zen run](https://github.com/Schaafd/todo_cli/actions/workflows/task-zen.yml) for your checkout. Extract it, then run the following command with the directory containing `source.sha256` and `default.metallib`. The script checks that the shader source matches before building.
+
+```sh
+TASKZEN_PREVIEW_METAL="$HOME/Downloads/task-zen-preview-metal" ./ios/TaskZenTools/mac-preview.sh
+```
+
+The app captures the destination controls over the previous background in memory. It applies the [layer effect](https://developer.apple.com/documentation/swiftui/view/layereffect(_:maxsampleoffset:isenabled:)) to that image so live UIKit controls keep working. On iOS 18 and later it [prepares the shader](https://developer.apple.com/documentation/swiftui/shader/compile(as:)) in the background. Try scrolling or switching projects while the wave travels. The new interaction should take effect immediately.
+
 ## Phone and Duo tests
 
 The [Actions workflow](https://github.com/Schaafd/todo_cli/actions/workflows/task-zen.yml) runs the iPhone 17 and iPhone Duo jobs separately. On the beta branch a newer push keeps the active run and replaces any older queued revision. Duo uses Xcode 27.2, matching the TestFlight archive. The iPhone 17 job also runs the Python tests for capture, CLI profiles, MCP, the Mac bridge and web edits. These jobs work without private signing keys.
 
 | Check | What to look for |
 | --- | --- |
-| Screenshots | Each job boots a simulator and captures the app. The [pixel check](../TaskZenTools/verify-previews.swift) rejects missing text and SwiftUI warning tiles. The phone freezes Prism warp, Vortex and Tidal ripple at the same point between Stillwater and Polar sky. |
-| Data and navigation | Create, edit and undo tasks. Keep a chosen reminder through relaunch, review a batch, recover a draft from a locked upgrade and add a subtask with the keyboard. Try project selection, commands, large text and switching modes with a paused focus session. |
+| Screenshots | Each job boots a simulator and captures the app. The [pixel check](../TaskZenTools/verify-previews.swift) rejects missing text and SwiftUI warning tiles. The phone freezes Prism warp, Vortex and Tidal ripple at 37% progress between Stillwater and Polar sky. It also captures the drop in flight and just after impact. The unfolded Duo captures the wave over both panes. |
+| Data and navigation | Create, edit and undo tasks. Keep a chosen reminder through relaunch, review a batch, recover a draft from a locked upgrade and add a subtask with the keyboard. Preview and replay a transition on the free plan. Try project selection, commands, large text and switching modes with a paused focus session. |
 | Drag and tap | In the free workspace, drag the third row above the second in both Calm and Terminal. Tap the handle and move the row down. On a Plus board, reorder a card, tap to edit and move a card to an offscreen column. Check cancellation when a task changes during a drag. |
 | Search | Check that editing a task, changing a query or scope, or reaching a timed deferral invalidates earlier results. |
 | Sound | Decode all 19 assets and check duration and signal. Exercise playback, solo layers, stale requests, session modes, chimes and the sleep timer. Confirm speaker volume and Silent Mode on a physical device. |
@@ -101,7 +119,7 @@ The folder uses the [directory picker and security-scoped access](https://develo
 
 ## Test boundaries
 
-Debug launch flags `--zen-sample`, `--zen-terminal`, `--zen-projects`, `--zen-board`, `--zen-manual`, `--zen-transition`, `--zen-vortex`, `--zen-ripple` and `--zen-scene=Grove` use example tasks in a simulator. `--zen-blank` uses a separate temporary test folder. `--zen-reset` only resets that test folder when combined with `--zen-blank`. Device releases exclude those fixtures. The optional Mac preview always uses the temporary sample data. The preview and sample workspaces cannot connect external folders or lists.
+Debug launch flags `--zen-sample`, `--zen-terminal`, `--zen-projects`, `--zen-board`, `--zen-manual`, `--zen-transition`, `--zen-vortex`, `--zen-ripple`, `--zen-fall`, `--zen-impact` and `--zen-scene=Grove` use example tasks in a simulator. `--zen-blank` uses a separate temporary test folder. `--zen-reset` only resets that test folder when combined with `--zen-blank`. Device releases exclude those fixtures. The optional Mac preview always uses the temporary sample data. The preview and sample workspaces cannot connect external folders or lists.
 
 The EventKit integration test requires a disposable simulator. The hosted workflow pre-grants access there and writes a marker in the test app’s container. The test creates a unique calendar on a local source, reads only that calendar, and removes it at teardown. It also reloads the saved links, edits project Markdown separately, changes a reminder in a second EventKit store and checks that all three copies agree. A timed reminder exercises preservation of a time, time zone, alarm and URL after changing its due day. It skips on an ordinary local run and is excluded on physical devices. Folder tests use temporary directories and the real file coordinator. They do not sign in to a cloud account.
 
@@ -141,7 +159,7 @@ The [archive check](../TestFlight/release.py) inspects the app ID, platform, bui
 
 ## Physical device checklist
 
-Also complete [the 1.2 checks](TestFlight.md#try-the-new-controls) for the two-layer mix and Lock Screen playback, Apple profile, Siri, Spotlight and the seven-day offer.
+Start with [the motion and pairing checks](TestFlight.md#try-task-zen-13), then [check the existing controls](TestFlight.md#try-the-new-controls) for the two-layer mix and Lock Screen playback, Apple profile, Siri, Spotlight and the seven-day offer.
 
 Use two test devices and disposable projects. Keep personal tasks out of screenshots, console logs and test reports.
 

@@ -6,11 +6,19 @@ This beta is invitation only. You can test sync on an iPhone without Xcode, a ca
 2. On your iPhone, open the invitation for **Task Zen – Calm To-Do Lists**. Tap **View in TestFlight**, accept the invitation and tap **Install**. If you already accepted, open TestFlight, find Task Zen under Apps and tap **Update**. Keep the existing installation to preserve its local data.
 3. Open **Task Zen**. It starts with a local workspace. Each connection below has its own preview and confirmation.
 
+## Try Task Zen 1.3
+
+1. Update in place to keep your projects and connections. In Calm, go to **… → Settings → Portal animation**. Choose **Tidal ripple**, set **Speed → Natural**, then tap **Preview transition**. Look for a falling drop, a small splash and reflections that spread across the screen.
+2. In the preview, change **Natural** to **Brisk** or **Unhurried**. The preview plays again and saves the new speed. Use **Replay** as often as you like. Close the preview to try **Prism warp**, **Vortex**, **Soft fade** or **Off**. Try iOS **Reduce Motion** too.
+3. [Give two lists different backgrounds](README.md#try-a-transition). Switch between them, then try scrolling, switching again or opening a task while the water is moving. On Duo, open or fold the phone mid-transition. You should always stay on the selected list.
+4. Complete a test task. Check that it changes immediately and the smaller ripple starts at the checkmark. This effect has its own **Ripple** switch under **When a task is done**.
+5. For an existing sync connection, leave it connected. Check that the heading above your list names the intended project, then use **Sync now**. For a new pairing, follow [the trial steps below](#use-an-existing-test-project).
+
 ## Try the new controls
 
 1. **Sound** · In Calm, tap the music note. Press Volume Up and check the route in **… → Soundscapes**. Mix **Classical → Gymnopédie No. 1** with **Nature → Rain & distant thunder**. Remove the music layer to hear rain alone. Turn on **Keep playing when locked**, test the Lock Screen controls, then unplug headphones and check that playback pauses.
 2. **Completion** · In **… → Settings → When a task is done**, preview Bowl and Drop. Complete a disposable task with Silent Mode on and off. Try **Chime in Silent Mode** with the mix paused.
-3. **Motion** · Give two lists different scenes, choose **Tidal ripple** and switch quickly between them. Check the spaced waves, text clarity and fast taps. Try **Off** and iOS **Reduce Motion**. On iOS 26 or later, compare the glass controls with **Reduce Transparency** enabled and disabled.
+3. **Accessibility** · On iOS 26 or later, compare the glass controls with **Reduce Transparency** enabled and disabled. Try a larger text size and listen for the selected portal style in VoiceOver.
 4. **Siri** · Say “Add a task in Task Zen”, then “Order jasmine tea tomorrow at 4 pm”. Try “Show today in Task Zen” and “Find tasks in Task Zen”. Check the task once in the app before continuing.
 5. **Search** · Under **… → Settings → Siri & Search**, enable Spotlight. From the Home Screen, search for `jasmine` and open the result. Rename it, then complete it. After indexing catches up, check that the old result is gone. Disable indexing to remove the remaining entries.
 6. **Account** · In **… → Settings → Account**, sign in with Apple. Save a name and Home list. Sign out and sign back in. Confirm the profile returns and that tasks and sync settings remain unchanged. **Delete profile** should remove only local personalization.

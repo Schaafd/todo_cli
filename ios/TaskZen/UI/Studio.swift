@@ -56,12 +56,13 @@ private struct PortalPreview: View {
     let style: PortalStyle
     @Binding var pace: PortalPace
     @State private var replay = UUID()
+    @State private var ready = false
 
     var body: some View {
         let controls = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10))
                                                 : AnyLayout(HStackLayout(spacing: 14))
         ZStack {
-            PortalSample(scene: scene, style: style, pace: pace)
+            PortalSample(scene: scene, style: style, pace: pace, ready: ready && !reduced)
                 .ignoresSafeArea().id(replay)
             VStack {
                 HStack {
@@ -93,6 +94,7 @@ private struct PortalPreview: View {
             .padding(20)
         }
         .background(Color.ink.ignoresSafeArea()).foregroundStyle(.white).tint(.white)
+        .background(PreviewArrival { ready = true }.allowsHitTesting(false).accessibilityHidden(true))
         .preferredColorScheme(.dark)
         .accessibilityAction(.escape) { dismiss() }
         .onChange(of: pace) { _, _ in replay = UUID() }
@@ -100,10 +102,34 @@ private struct PortalPreview: View {
     }
 }
 
+/// SwiftUI starts a task as the cover is presented. Wait for the presentation
+/// to finish so the whole fall is visible at every speed.
+private struct PreviewArrival: UIViewControllerRepresentable {
+    let arrived: () -> Void
+
+    final class Observer: UIViewController {
+        var arrived: (() -> Void)?
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            arrived?()
+            arrived = nil
+        }
+    }
+
+    func makeUIViewController(context: Context) -> Observer {
+        let observer = Observer()
+        observer.arrived = arrived
+        observer.view.isUserInteractionEnabled = false
+        return observer
+    }
+    func updateUIViewController(_ uiViewController: Observer, context: Context) {}
+}
+
 private struct PortalSample: View {
     let scene: Sanctuary
     let style: PortalStyle
     let pace: PortalPace
+    let ready: Bool
     @State private var progress = 0.0
 
     var body: some View {
@@ -121,7 +147,8 @@ private struct PortalSample: View {
                            startPoint: .top, endPoint: .bottom)
         }
         .accessibilityHidden(true).allowsHitTesting(false)
-        .task {
+        .task(id: ready) {
+            guard ready else { return }
             await Task.yield()
             guard !Task.isCancelled else { return }
             withAnimation(style.animation(at: pace)) { progress = 1 }

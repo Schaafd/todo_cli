@@ -139,7 +139,7 @@ final class Desk: ObservableObject {
         }
         // First mount the destination on the old landscape. Otherwise a slow
         // transition could show the previous list or picker over new buttons.
-        captureOnArrival = motion.warps && traveling && panel == nil && previousScene == nil
+        captureOnArrival = motion.warps && traveling && panel == nil && previousScene == nil && PortalRefraction.useShader
         portalFrame = nil
         passage &+= 1
         pulse = nil

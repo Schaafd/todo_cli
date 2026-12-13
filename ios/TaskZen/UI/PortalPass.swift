@@ -91,6 +91,16 @@ struct PortalRefraction: ViewModifier, Animatable {
     static let useShader = MTLCreateSystemDefaultDevice() != nil &&
         Bundle.main.url(forResource: "default", withExtension: "metallib") != nil
 
+    /// All four effects have the same function signature. Warm the pipeline
+    /// in the background to reduce the risk of missing the first few frames.
+    static func prepare() async {
+        guard #available(iOS 18, macCatalyst 18, *), useShader else { return }
+        let sample = Self(style: .ripple, origin: .center, size: CGSize(width: 1, height: 1),
+                          outgoing: true, completion: false, amount: 0)
+        // iOS can still compile on demand if this optional warmup is cancelled.
+        try? await sample.shader.compile(as: .layerEffect)
+    }
+
     let style: PortalStyle
     let origin: UnitPoint
     let size: CGSize
@@ -102,17 +112,22 @@ struct PortalRefraction: ViewModifier, Animatable {
         set { amount = newValue }
     }
 
+    private var shader: Shader {
+        let variant: Float = completion ? 3 : (style == .vortex ? 1 : (style == .ripple ? 2 : 0))
+        return ShaderLibrary.zenPortal(
+            .float2(size), .float2(CGPoint(x: origin.x * size.width, y: origin.y * size.height)),
+            .float(Float(amount)), .float(variant), .float(outgoing ? 1.0 : 0.0))
+    }
+
     @ViewBuilder func body(content: Content) -> some View {
-        if amount >= 0 && amount < 1 && style.warps && Self.useShader {
-            let variant: Float = completion ? 3 : (style == .vortex ? 1 : (style == .ripple ? 2 : 0))
-            let shader = ShaderLibrary.zenPortal(
-                .float2(size), .float2(CGPoint(x: origin.x * size.width, y: origin.y * size.height)),
-                .float(Float(amount)), .float(variant), .float(outgoing ? 1.0 : 0.0))
+        if amount > 0 && amount < 1 && style.warps && Self.useShader {
             // Includes the bead's inverted image and Prism's spectral split.
             let padding: CGFloat = completion ? 12 : (style == .ripple ? 36 : 52)
             content.layerEffect(shader, maxSampleOffset: CGSize(width: padding, height: padding))
+                .transition(.identity)
         } else {
             content.opacity(outgoing ? 1 - min(1, max(0, amount)) : 1)
+                .transition(.identity)
         }
     }
 }

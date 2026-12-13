@@ -137,6 +137,11 @@ struct Workspace: View {
         .task(id: phase) {
             if phase == .active { await desk.account.refresh() }
         }
+        .task(priority: .utility) {
+            if !reduced && (desk.motion.warps || library.settings.ripples) {
+                await PortalRefraction.prepare()
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: ASAuthorizationAppleIDProvider.credentialRevokedNotification)) { _ in
             Task { await desk.account.remove(revoked: true) }
         }

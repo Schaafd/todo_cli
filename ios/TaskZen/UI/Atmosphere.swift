@@ -95,6 +95,7 @@ struct Scenery: View {
                         .modifier(PortalRefraction(style: desk.motion, origin: desk.sceneOrigin,
                                                    size: geo.size, outgoing: true, completion: false,
                                                    amount: desk.reveal))
+                        .transition(.identity)
                 }
             }
             .modifier(PortalRefraction(style: .ripple, origin: drop?.origin(in: rect) ?? .center,
