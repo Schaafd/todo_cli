@@ -47,6 +47,7 @@ watch_poses() {
             if [[ -e "$RUNNER_TEMP/zen-tests-ended" ]]; then return; fi
             if [[ -z "$home" || ! -d "$home" ]]; then
                 home="$(xcrun simctl get_app_container "$id" "$runner" data 2>/dev/null || true)"
+                if [[ -z "$home" ]]; then sleep 4; continue; fi
             fi
             marker="$home/Documents/zen-pose-$request"
             if [[ -n "$home" && -f "$marker" ]]; then break; fi
@@ -135,6 +136,15 @@ case "$1" in
         mkdir -p "$data/Documents"
         touch "$data/Documents/task-zen-ci"
         ;;
+    restart)
+        # The hosted Duo has limited memory. Drop the simulator processes
+        # from the preview pass but keep the app, test marker and TCC grants.
+        [[ "$phone" == "iPhone Duo" && -n "$id" ]]
+        xcrun simctl shutdown "$id"
+        xcrun simctl bootstatus "$id" -b
+        data="$(xcrun simctl get_app_container "$id" "$bundle" data)"
+        test -f "$data/Documents/task-zen-ci"
+        ;;
     preview)
         mkdir -p "$RUNNER_TEMP/previews"
         if [[ "$phone" == "iPhone Duo" ]]; then
@@ -180,7 +190,7 @@ case "$1" in
         if ! xcodebuild -project TaskZen.xcodeproj -scheme TaskZen -configuration Debug \
             -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$RUNNER_TEMP/zen-build" \
             -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 360 \
-            -maximum-test-execution-time-allowance 420 -resultBundlePath "$results" test-without-building; then
+            -maximum-test-execution-time-allowance 600 -resultBundlePath "$results" test-without-building; then
             # --only-failures omits the screenshots we attach immediately
             # before XCTFail. The isolated simulator contains sample data only.
             xcrun xcresulttool export attachments --path "$results" --output-path "$RUNNER_TEMP/failures" || true

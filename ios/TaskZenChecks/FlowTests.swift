@@ -276,13 +276,13 @@ final class FlowTests: XCTestCase {
         let marker = docs.appendingPathComponent("zen-pose-\(request)")
         let response = marker.appendingPathExtension("done")
         try Data().write(to: marker, options: .atomic)
-        // A busy hosted simulator can take over 50 seconds to switch displays
-        // and confirm the angle. Continue as soon as the host verifies it.
+        // A busy host can spend three minutes spawning the verification
+        // tool. Continue as soon as the host confirms the active panel.
         let clock = ContinuousClock()
-        let deadline = clock.now.advanced(by: .seconds(120))
+        let deadline = clock.now.advanced(by: .seconds(225))
         while !files.fileExists(atPath: response.path) {
             guard clock.now < deadline else {
-                XCTFail("No response from the Duo simulator for \(request) after 120 seconds")
+                XCTFail("No response from the Duo simulator for \(request) after 225 seconds")
                 throw CocoaError(.fileReadUnknown)
             }
             try await Task.sleep(for: .milliseconds(250))
@@ -313,6 +313,7 @@ final class FlowTests: XCTestCase {
     @MainActor
     func testDuoCarriesSelectionAndDraftAcrossDisplays() async throws {
         continueAfterFailure = false
+        executionTimeAllowance = 600
         #if !TASKZEN_DUO_CI
         guard #available(iOS 27.3, *), let hinge = XCUIDevice.shared.hinge else {
             throw XCTSkip("Requires an iPhone Duo simulator")
