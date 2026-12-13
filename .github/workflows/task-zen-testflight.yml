@@ -1,0 +1,74 @@
+name: Task Zen TestFlight
+run-name: Task Zen · internal beta ${{ github.run_number }}.${{ github.run_attempt }}
+
+on:
+  push:
+    branches: [codex/task-zen]
+    paths: ['ios/TestFlight/**', '.github/workflows/task-zen-testflight.yml']
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Request internal TestFlight distribution after verification
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+jobs:
+  verify:
+    if: >-
+      github.repository == 'Schaafd/todo_cli' && github.ref == 'refs/heads/codex/task-zen' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      !github.event.deleted
+    runs-on: xcode-27
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test the distribution safeguards without credentials
+        run: python3 -B -m unittest discover -s ios/TestFlight
+      - name: Archive and inspect the iPhone release without credentials
+        run: bash ios/TestFlight/archive.sh
+      - name: Match the app and tests to a passing iPhone and Duo run
+        if: inputs.upload || contains(github.event.head_commit.message, '[task-zen-internal]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ios/TestFlight/verified-source.sh
+
+  upload:
+    if: inputs.upload || contains(github.event.head_commit.message, '[task-zen-internal]')
+    needs: verify
+    runs-on: xcode-27
+    environment: task-zen-testflight
+    timeout-minutes: 30
+    concurrency:
+      group: task-zen-internal-upload
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Rebuild the reviewed commit. No public archive or signing artifacts.
+      - name: Archive the approved commit on a fresh runner
+        run: bash ios/TestFlight/archive.sh
+      - name: Require the approved commit to still be the branch tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/codex/task-zen" --jq .object.sha)
+          test "$current" = "$GITHUB_SHA" && test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Cloud sign and upload to internal TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: python3 -I ios/TestFlight/release.py --upload
