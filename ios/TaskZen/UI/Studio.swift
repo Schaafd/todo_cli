@@ -2,19 +2,129 @@ import SwiftUI
 
 struct PortalPicker: View {
     @EnvironmentObject private var library: Library
+    @EnvironmentObject private var desk: Desk
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var preview = false
+
+    private var style: PortalStyle { reduced ? .off : library.settings.portalStyle ?? .prism }
+    private var pace: Binding<PortalPace> {
+        Binding(get: { library.settings.portalPace ?? .natural },
+                set: { library.preference(\.portalPace, $0) })
+    }
 
     var body: some View {
-        Picker("Portal animation", selection: Binding(
-            get: { reduced ? .off : library.settings.portalStyle ?? .prism },
-            set: { library.preference(\.portalStyle, $0) }
-        )) {
-            ForEach(PortalStyle.allCases) { style in
-                Label(style.rawValue, systemImage: style.icon).tag(style)
-            }
-        }.disabled(reduced).accessibilityIdentifier("portal-animation")
+        LabeledContent("Portal animation") {
+            Picker("", selection: Binding(
+                get: { style }, set: { library.preference(\.portalStyle, $0) }
+            )) {
+                ForEach(PortalStyle.allCases) { option in
+                    Label(option.rawValue, systemImage: option.icon).tag(option)
+                }
+            }.labelsHidden().pickerStyle(.menu).disabled(reduced)
+                .accessibilityValue(style.rawValue).accessibilityIdentifier("portal-animation")
+        }
         if reduced {
             Text("Reduce Motion is on. Portals open instantly.").font(.footnote).foregroundStyle(.secondary)
+        } else if style != .off {
+            LabeledContent("Speed") {
+                Picker("", selection: pace) {
+                    ForEach(PortalPace.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.labelsHidden().pickerStyle(.menu).accessibilityIdentifier("portal-speed")
+            }
+            Button { preview = true } label: {
+                HStack {
+                    Label("Preview transition", systemImage: "play.circle")
+                    Spacer()
+                    Text("\(style.duration(at: pace.wrappedValue), format: .number.precision(.fractionLength(1...2))) s")
+                        .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                }.frame(minHeight: 44)
+            }.accessibilityIdentifier("preview-portal")
+            .fullScreenCover(isPresented: $preview) {
+                PortalPreview(scene: desk.scene, style: style, pace: pace)
+            }
+        }
+    }
+}
+
+/// Replay the real transition over two photos without reading tasks or
+/// changing the current list, its background, or the playing soundscape.
+private struct PortalPreview: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.dynamicTypeSize) private var type
+    let scene: Sanctuary
+    let style: PortalStyle
+    @Binding var pace: PortalPace
+    @State private var replay = UUID()
+
+    var body: some View {
+        let controls = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10))
+                                                : AnyLayout(HStackLayout(spacing: 14))
+        ZStack {
+            PortalSample(scene: scene, style: style, pace: pace)
+                .ignoresSafeArea().id(replay)
+            VStack {
+                HStack {
+                    Text(style.rawValue).font(.headline)
+                    Spacer()
+                    SurfaceButton(symbol: "xmark", title: "Close preview") { dismiss() }
+                        .keyboardShortcut(.cancelAction).accessibilityIdentifier("close-portal-preview")
+                }
+                Spacer()
+                controls {
+                    Menu {
+                        Picker("Animation speed", selection: $pace) {
+                            ForEach(PortalPace.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                    } label: {
+                        Label(pace.rawValue, systemImage: "speedometer")
+                            .frame(minWidth: 44, minHeight: 44).padding(.horizontal, 12)
+                            .zenGlass(Capsule())
+                    }.accessibilityLabel("Animation speed").accessibilityValue(pace.rawValue)
+                    Button { replay = UUID() } label: {
+                        Label("Replay", systemImage: "arrow.counterclockwise")
+                            .frame(minWidth: 44, minHeight: 44).padding(.horizontal, 12)
+                            .zenGlass(Capsule())
+                    }.keyboardShortcut(.defaultAction).accessibilityIdentifier("replay-portal")
+                }
+                .font(.subheadline.weight(.medium)).zenGlassGroup()
+                .disabled(reduced)
+            }
+            .padding(20)
+        }
+        .background(Color.ink.ignoresSafeArea()).foregroundStyle(.white).tint(.white)
+        .preferredColorScheme(.dark)
+        .accessibilityAction(.escape) { dismiss() }
+        .onChange(of: pace) { _, _ in replay = UUID() }
+        .onChange(of: reduced) { _, active in if active { dismiss() } }
+    }
+}
+
+private struct PortalSample: View {
+    let scene: Sanctuary
+    let style: PortalStyle
+    let pace: PortalPace
+    @State private var progress = 0.0
+
+    var body: some View {
+        GeometryReader { geo in
+            let wide = geo.size.width > geo.size.height * 0.74
+            ZStack {
+                SceneArt(scene: scene == .tide ? .tarn : .tide, panorama: wide)
+                SceneArt(scene: scene, panorama: wide)
+                    .modifier(PortalRefraction(style: style, origin: style.focalPoint(.center),
+                                               size: geo.size, outgoing: true, completion: false, amount: progress))
+            }
+        }
+        .overlay {
+            LinearGradient(colors: [.black.opacity(0.65), .clear, .clear, .black.opacity(0.45)],
+                           startPoint: .top, endPoint: .bottom)
+        }
+        .accessibilityHidden(true).allowsHitTesting(false)
+        .task {
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            withAnimation(style.animation(at: pace)) { progress = 1 }
         }
     }
 }
@@ -62,7 +172,7 @@ struct SoundView: View {
                         .font(.footnote).foregroundStyle(Color.dim)
                 }
                 Divider()
-                LabeledContent("Portal animation") { PortalPicker().labelsHidden() }.pickerStyle(.menu)
+                PortalPicker()
                 Divider()
                 SoundscapeLink()
             }.padding(.horizontal, 20).padding(.vertical, 16)

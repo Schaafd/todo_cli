@@ -47,6 +47,9 @@ final class Desk: ObservableObject {
     let surface = PortalSurface()
     private(set) var portalFrame: UIImage?
     private var captureOnArrival = false
+    #if DEBUG && targetEnvironment(simulator)
+    private var sampleProgress: Double?
+    #endif
     @Published var previousScene: Sanctuary?
     @Published var reveal: Double = 1
     @Published var picking = false
@@ -153,6 +156,13 @@ final class Desk: ObservableObject {
             captureOnArrival = false
             portalFrame = surface.snapshot()
         }
+        #if DEBUG && targetEnvironment(simulator)
+        if let point = sampleProgress, library.isPreview {
+            sampleProgress = nil
+            reveal = point
+            return
+        }
+        #endif
         let curve = motion.animation(at: pace)
         withAnimation(curve, completionCriteria: .logicallyComplete) {
             reveal = 1
@@ -173,11 +183,11 @@ final class Desk: ObservableObject {
     func previewPortal(at fraction: Double) {
         guard library.isPreview, !reduceMotion else { return }
         let old = scene
-        portalFrame = surface.snapshot()
+        // Exercise the same destination layout, capture and shader as a
+        // normal switch. Only the animation clock is frozen for CI.
         library.preference(\.landscape, .aurora)
-        previousScene = old
-        sceneOrigin = motion.focalPoint(.center)
-        reveal = fraction
+        sampleProgress = fraction
+        transition(from: old, traveling: true)
     }
     #endif
 

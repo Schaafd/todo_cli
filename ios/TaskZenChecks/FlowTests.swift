@@ -422,6 +422,23 @@ final class FlowTests: XCTestCase {
     }
 
     @MainActor
+    func testPreviewAndReplayPortalOnTheFreePlan() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        app.launchArguments = ["--zen-sample", "--zen-free", "--zen-ripple", "-AppleLanguages", "(en)"]
+        app.launch()
+        tap(app, "more")
+        tap(app, "Settings")
+        tap(app, "preview-portal")
+        XCTAssertTrue(app.staticTexts["Tidal ripple"].firstMatch.waitForExistence(timeout: 8))
+        tap(app, "replay-portal")
+        tap(app, "close-portal-preview")
+        XCTAssertTrue(app.buttons["preview-portal"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["replay-portal"].exists)
+    }
+
+    @MainActor
     func testAccountIsOptionalAndIsolatedInSample() {
         continueAfterFailure = false
         let app = XCUIApplication()

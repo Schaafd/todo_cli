@@ -108,6 +108,16 @@ jobs:
           fi
       - name: Check the Metal compiler for portal transitions
         run: bash ios/TaskZenTools/metal.sh
+      - name: Compile the same portal shader for the isolated Mac preview
+        if: matrix.slug == 'phone'
+        run: bash ios/TaskZenTools/mac-preview.sh --shaders-only "$RUNNER_TEMP/preview-metal"
+      - name: Share the optional Mac shader
+        if: matrix.slug == 'phone'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: task-zen-preview-metal
+          path: ${{ runner.temp }}/preview-metal
+          retention-days: 14
       - name: Build for testing
         id: build
         run: |

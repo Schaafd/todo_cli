@@ -3,6 +3,17 @@
 # Its in-memory example data and disabled sync are isolated from the iOS app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+compile_portal() {
+    mkdir -p "$1"
+    xcrun --sdk macosx metal -std=metal3.1 -o "$1/default.metallib" TaskZen/UI/Portal.metal
+}
+
+if [[ "${1:-}" == --shaders-only ]]; then
+    compile_portal "$2"
+    shasum -a 256 TaskZen/UI/Portal.metal | cut -d' ' -f1 > "$2/source.sha256"
+    exit 0
+fi
 dest="../dist/TaskZen"
 mkdir -p "$dest"
 dest="$(cd "$dest" && pwd -P)"
@@ -27,6 +38,21 @@ xcrun swiftc -target "$(uname -m)-apple-ios17.0-macabi" -sdk "$sdk" \
     -D ZEN_PREVIEW -swift-version 5 -O -whole-module-optimization -parse-as-library \
     "$work"/*.swift -o "$exec_dir/Preview"
 cp TaskZen/Media/* "$resources/"
+if [[ -n "${TASKZEN_PREVIEW_METAL:-}" ]]; then
+    # Command Line Tools alone can use the artifact from the matching build.
+    digest="$(shasum -a 256 TaskZen/UI/Portal.metal | cut -d' ' -f1)"
+    [[ "$digest" == "$(cat "$TASKZEN_PREVIEW_METAL/source.sha256")" ]] || {
+        echo 'The Mac shader was compiled from another version of Portal.metal.' >&2
+        exit 1
+    }
+    cp "$TASKZEN_PREVIEW_METAL/default.metallib" "$resources/"
+elif xcrun --sdk macosx metal --version >/dev/null 2>&1; then
+    compile_portal "$resources"
+else
+    # Clear an older compiled effect when rebuilding with just the CLT.
+    rm -f "$resources/default.metallib"
+    echo "Metal compiler unavailable. The Mac preview will use soft fades."
+fi
 cat > "$app/Contents/Info.plist" <<'INFO'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -38,7 +64,7 @@ cat > "$app/Contents/Info.plist" <<'INFO'
     <key>CFBundleIconFile</key><string>Preview.icns</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleExecutable</key><string>Preview</string>
-    <key>CFBundleShortVersionString</key><string>1.2</string>
+    <key>CFBundleShortVersionString</key><string>1.3</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>UIUserInterfaceStyle</key><string>Dark</string>
     <key>UIApplicationSceneManifest</key>
