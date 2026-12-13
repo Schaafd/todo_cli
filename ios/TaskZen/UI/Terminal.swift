@@ -14,7 +14,7 @@ struct Terminal: View {
         VStack(spacing: 0) {
             lineOne
             if !short && !type.isAccessibilitySize { banner }
-            tabs
+            if type.isAccessibilitySize { viewMenu } else { tabs }
             if !desk.query.isEmpty { FilterStrip() }
             HStack(spacing: 0) {
                 terminalList
@@ -88,6 +88,33 @@ struct Terminal: View {
         }.buttonStyle(.plain)
     }
 
+    // The scrolling strip can be wider than the entire screen at AX sizes.
+    // Keep the active view visible, with all of the other views one tap away.
+    private var viewMenu: some View {
+        Menu {
+            ForEach(Lens.allCases) { view in
+                Button {
+                    desk.choose(view, project: desk.project)
+                } label: {
+                    Label("\(view.title) (\(agenda.counts[view, default: 0]))",
+                          systemImage: desk.lens == view ? "checkmark" : view.icon)
+                }
+            }
+        } label: {
+            HStack {
+                Text(desk.lens.title.lowercased()).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down").imageScale(.small)
+            }
+            .font(.system(.footnote, design: .monospaced).weight(.medium))
+            .foregroundStyle(Color.console).padding(.horizontal, 12).frame(minHeight: 44)
+            .background(Color.jade, in: RoundedRectangle(cornerRadius: 6))
+        }
+        .accessibilityIdentifier("terminal-view-\(desk.lens.rawValue)")
+        .accessibilityLabel("Change list").accessibilityValue(desk.lens.title)
+        .padding(.horizontal, 12).padding(.vertical, 4)
+    }
+
     private var tabs: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
@@ -120,7 +147,8 @@ struct Terminal: View {
         VStack(spacing: 0) {
             if !short {
                 HStack {
-                    Text("\(agenda.rows.count) rows").foregroundStyle(Color.dim).lineLimit(1)
+                    Text(agenda.rows.count == 1 ? "1 row" : "\(agenda.rows.count) rows")
+                        .foregroundStyle(Color.dim).lineLimit(1)
                     Spacer()
                     Button { desk.cycleSort() } label: {
                         let sort = library.settings.order.label.lowercased()
@@ -161,7 +189,7 @@ struct Terminal: View {
         ScrollView {
             if let id = desk.selection, let item = library.book.items[id] {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("INSPECT / \(id)").foregroundStyle(Color.lilac)
+                    Text("INSPECT / \(String(id))").foregroundStyle(Color.lilac)
                     Text(item.title).font(.system(.headline, design: .monospaced))
                     Text(item.status.rawValue).foregroundStyle(Color.sky)
                     if let due = item.due { Text("!\(due)") }
@@ -227,8 +255,15 @@ private struct TerminalRow: View {
     @Environment(\.dynamicTypeSize) private var type
     private var selected: Bool { desk.selection == item.id }
 
+    private var badges: some View {
+        HStack(spacing: 6) {
+            if item.pinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(Color.sun) }
+            Text("P\(item.priority.rank)").foregroundStyle(item.priority.tint)
+        }
+    }
+
     var body: some View {
-        HStack(spacing: 1) {
+        HStack(alignment: type.isAccessibilitySize ? .top : .center, spacing: 1) {
             RoundedRectangle(cornerRadius: 2).fill(selected ? Color.jade : .clear).frame(width: 3)
             CheckButton(item: item, terminal: true)
             Button {
@@ -240,20 +275,20 @@ private struct TerminalRow: View {
                         Text(item.title).font(.system(.callout, design: .monospaced))
                             .foregroundStyle(.white).multilineTextAlignment(.leading).lineLimit(type.isAccessibilitySize ? nil : 3).strikethrough(item.done)
                         Spacer(minLength: 0)
-                        if item.pinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(Color.sun) }
-                        Text("P\(item.priority.rank)").foregroundStyle(item.priority.tint)
+                        if !type.isAccessibilitySize { badges }
                     }
+                    if type.isAccessibilitySize { badges.font(.system(.caption, design: .monospaced)) }
                     if !library.settings.compact {
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 8) {
-                                Text("\(item.id)").foregroundStyle(Color.dim)
+                                Text(String(item.id)).foregroundStyle(Color.dim)
                                 Text("#\(item.project)").lineLimit(1).foregroundStyle(Color.sky)
                                 if let due = item.due {
                                     Text(Day.short(due, now: desk.date))
                                         .foregroundStyle(item.open && due < today ? Color.coral : Color.lilac).lineLimit(1)
                                 }
                             }
-                            Text("\(item.id) #\(item.project) \(item.due ?? "")")
+                            Text("\(String(item.id)) #\(item.project) \(item.due ?? "")")
                                 .foregroundStyle(Color.sky).multilineTextAlignment(.leading)
                         }.font(.system(.caption, design: .monospaced))
                     }
@@ -261,7 +296,7 @@ private struct TerminalRow: View {
             }
             .buttonStyle(.plain).contextMenu { ItemMenu(item: item) }
             .accessibilityActions { ItemMenu(item: item) }
-            .accessibilityLabel("Task \(item.id), \(item.title), \(item.priority.label), \(item.status.label), \(item.project)")
+            .accessibilityLabel("Task \(String(item.id)), \(item.title), \(item.priority.label), \(item.status.label), \(item.project)\(item.pinned ? ", pinned" : "")")
             .accessibilityValue(item.due.map { "Due \(Day.short($0, now: desk.date))" } ?? "No due date")
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityHint(wide && !selected ? "Select this row" : "Edit task")

@@ -38,23 +38,46 @@ pose() {
 }
 
 watch_poses() {
-    local runner="com.schaafd.TaskZenUITests.xctrunner" home="" marker degrees
+    local runner="com.schaafd.TaskZenUITests.xctrunner" home="" marker request
     local runnerPlist="$(dirname "$product")/TaskZenUITests-Runner.app/Info.plist"
     if [[ -f "$runnerPlist" ]]; then runner="$(plutil -extract CFBundleIdentifier raw "$runnerPlist")"; fi
     echo "Waiting for $runner to request simulator poses"
-    for degrees in 180 90 0; do
+    for request in 180 Calm Terminal 90 0; do
         while true; do
             if [[ -e "$RUNNER_TEMP/zen-tests-ended" ]]; then return; fi
             if [[ -z "$home" || ! -d "$home" ]]; then
                 home="$(xcrun simctl get_app_container "$id" "$runner" data 2>/dev/null || true)"
             fi
-            marker="$home/Documents/zen-pose-$degrees"
+            marker="$home/Documents/zen-pose-$request"
             if [[ -n "$home" && -f "$marker" ]]; then break; fi
             sleep 1
         done
-        pose "$degrees"
+        case "$request" in
+            Calm|Terminal)
+                # XCTest on 27.1 otherwise captures the inactive outer panel.
+                sleep 1
+                xcrun simctl io "$id" screenshot --display=3 "$marker.png"
+                check_display "$marker.png"
+                ;;
+            *) pose "$request" ;;
+        esac
         touch "$marker.done"
     done
+}
+
+# Reject blank (inactive) screens without depending on a specific pixel size.
+check_display() {
+    local sample="$RUNNER_TEMP/zen-display.bmp"
+    sips -z 64 64 -s format bmp "$1" --out "$sample" >/dev/null
+    python3 - "$sample" <<'PY'
+from pathlib import Path
+import sys
+
+bmp = Path(sys.argv[1]).read_bytes()
+start = int.from_bytes(bmp[10:14], 'little')
+if len(set(bmp[start:])) < 8:
+    raise SystemExit("Simulator captured a blank display")
+PY
 }
 
 capture() {
@@ -75,10 +98,14 @@ capture() {
         "${frame[@]}" "$output"
         sips -z 96 96 "$output" --out "$RUNNER_TEMP/zen-frame.png" >/dev/null
         sips -c 64 64 -s format bmp "$RUNNER_TEMP/zen-frame.png" --out "$sample" >/dev/null
-        if [[ $i -gt 1 ]] && cmp -s "$sample" "$previous"; then return; fi
+        if [[ $i -gt 1 ]] && cmp -s "$sample" "$previous"; then
+            check_display "$output"
+            return
+        fi
         mv "$sample" "$previous"
         sleep 1
     done
+    check_display "$output"
     echo "The preview kept changing. Check $name in the screenshots."
 }
 

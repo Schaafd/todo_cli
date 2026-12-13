@@ -15,7 +15,7 @@ enum ZenCheck {
         catch { count += 1 }
     }
 
-    static func main() throws {
+    static func main() async throws {
         if CommandLine.arguments[1] == "--bridge" {
             let root = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
             let drive = try DriveFiles.read(at: root)
@@ -50,6 +50,7 @@ enum ZenCheck {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try roundtrip(root)
         try searchAndRecovery(root)
+        try await searchCancellation()
         try reminderChecks(root)
         try identityAndNotes()
         try safeReassignment()
@@ -386,6 +387,32 @@ extension ZenCheck {
 }
 
 extension ZenCheck {
+    static func searchCancellation() async throws {
+        var book = Book()
+        for id in 1...650 {
+            try book.save(Item(id == 64 ? "Second proof" : "Read notes", id: id, now: now), now: now)
+        }
+        let worker = AgendaSearch()
+        func request(_ term: String) -> AgendaRequest {
+            AgendaRequest(revision: 3, lens: .open, project: nil, order: .id, query: term, date: now, today: Day.key(now))
+        }
+        let first = request("Read")
+        let snapshot = book
+        let pending = Task { try await worker.results(for: first, in: snapshot) }
+        pending.cancel()
+        do {
+            _ = try await pending.value
+            check(false, "A cancelled search must not publish its rows.")
+        } catch is CancellationError { check(pending.isCancelled) }
+
+        let target = request("Proof")
+        let result = try await worker.results(for: target, in: book)
+        check(result.request == target && result.request != first)
+        check(result.agenda.rows.map(\.id) == [64] && result.agenda.problem == nil)
+        let invalid = try await worker.results(for: request("is:badfilter"), in: book)
+        check(invalid.agenda.problem != nil && invalid.agenda.rows.isEmpty)
+    }
+
     static func searchAndRecovery(_ cases: URL) throws {
         let directory = cases.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let disk = VaultDisk(directory: directory)
@@ -417,6 +444,15 @@ extension ZenCheck {
         for broken in ["is:madeup", "due:13-12", "NOT", "x OR", "(tag:a", "due:tomorrow..today", "text:\"oops", "bad:abc"] {
             mustFail { _ = try Query.compile(broken, now: now) }
         }
+        var delayed = book
+        var deferred = try delayed.item(1)
+        let wake = now.addingTimeInterval(3600)
+        deferred.setText("defer_until", Day.stamp(wake))
+        try delayed.save(deferred, now: now)
+        let hidden = Agenda(delayed, lens: .open, project: nil, order: .id, query: "is:active", now: now)
+        check(hidden.nextDeferral == wake && hidden.rows.map(\.id) == [2])
+        let awake = Agenda(delayed, lens: .open, project: nil, order: .id, query: "is:active", now: wake)
+        check(awake.nextDeferral == .distantFuture && awake.rows.map(\.id) == [1, 2])
         let view = Agenda(book, lens: .open, project: nil, order: .agenda, query: "", now: now)
         check(view.rows.map(\.id) == [2, 3, 1])
         check(view.open == 3 && view.counts[.overdue] == 1 && view.counts[.week] == 1)

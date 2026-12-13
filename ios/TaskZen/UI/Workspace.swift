@@ -93,23 +93,19 @@ struct Workspace: View {
         .onChange(of: library.revision) { _, _ in desk.reconcileSelection() }
         .onChange(of: phase) { _, state in
             library.setActive(state == .active)
-            if state == .active { refreshDate(); library.pulse() }
+            if state == .active { desk.refreshDate(); library.pulse() }
             if state == .background {
                 sound.stop()
                 desk.saveView()
             }
         }
         .onReceive(tick) { _ in
-            if phase == .active { refreshDate(); library.pulse() }
+            if phase == .active { desk.refreshDate(); library.pulse() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
             if !library.vault.routes.isEmpty { library.scheduleSync() }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in sound.stop() }
-    }
-
-    private func refreshDate() {
-        if Day.key() != Day.key(desk.date) { desk.date = .now; desk.reconcileSelection() }
     }
 
     private var confirmingDeletion: Binding<Bool> {

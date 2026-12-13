@@ -138,7 +138,7 @@ struct DetailView: View {
                 }
             } else { Text("This task is no longer here.") }
         }
-        .navigationTitle("Task #\(id)").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Task #\(String(id))").navigationBarTitleDisplayMode(.inline)
     }
 
     private func related(_ label: String, ids: [Int]) -> some View {
@@ -146,7 +146,7 @@ struct DetailView: View {
             if let row = library.book.items[key] {
                 NavigationLink { DetailView(id: key) } label: {
                     VStack(alignment: .leading) {
-                        Text("\(label) · #\(key)").font(.caption).foregroundStyle(.secondary)
+                        Text("\(label) · #\(String(key))").font(.caption).foregroundStyle(.secondary)
                         Text(row.title)
                     }
                 }

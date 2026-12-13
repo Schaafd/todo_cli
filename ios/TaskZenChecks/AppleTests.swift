@@ -111,6 +111,52 @@ final class AppleTests: XCTestCase {
 
     #if targetEnvironment(simulator) && DEBUG
     @MainActor
+    func testSearchDiscardsStaleInputAndReusesTheAppliedPreview() async throws {
+        let library = SimulatorFixture.sample()
+        let desk = Desk(library)
+        let worker = AgendaSearch()
+        let before = desk.searchRequest("cabin", global: false)
+        let first = try await worker.results(for: before, in: library.book)
+        XCTAssertFalse(desk.applySearch(first, text: "proofs", global: false))
+        XCTAssertFalse(desk.applySearch(first, text: "cabin", global: true))
+        XCTAssertTrue(library.edit("Rename") { book in
+            var changed = try book.item(2)
+            changed.title = "Book a room"
+            try book.save(changed)
+        })
+        XCTAssertFalse(desk.applySearch(first, text: "cabin", global: false))
+        XCTAssertEqual(desk.query, "")
+        let after = desk.searchRequest("room", global: true)
+        let current = try await worker.results(for: after, in: library.book)
+        XCTAssertTrue(desk.applySearch(current, text: "room ", global: true))
+        XCTAssertEqual(desk.cached(after)?.agenda.rows.map(\.id), [2])
+        XCTAssertEqual(desk.selection, 2)
+        XCTAssertEqual(desk.query, "room")
+        XCTAssertEqual(desk.lens, .everything)
+    }
+
+    @MainActor
+    func testActiveFilterRefreshesAtTheFirstDeferral() {
+        let library = SimulatorFixture.sample()
+        let desk = Desk(library)
+        desk.date = Day.date("2026-12-12")!
+        let wake = desk.date.addingTimeInterval(120)
+        XCTAssertTrue(library.edit("Defer") { book in
+            var delayed = try book.item(2)
+            delayed.setText("defer_until", Day.stamp(wake))
+            try book.save(delayed)
+        })
+        desk.choose(.everything, filter: "is:active cabin")
+        XCTAssertTrue(desk.agenda.rows.isEmpty)
+        let initial = desk.date
+        desk.refreshDate(wake.addingTimeInterval(-1))
+        XCTAssertEqual(desk.date, initial)
+        desk.refreshDate(wake)
+        XCTAssertEqual(desk.agenda.rows.map(\.id), [2])
+        XCTAssertEqual(desk.selection, 2)
+    }
+
+    @MainActor
     func testBothLayoutsKeepTheSameSelection() throws {
         let library = SimulatorFixture.sample()
         let desk = Desk(library)

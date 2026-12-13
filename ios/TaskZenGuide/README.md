@@ -50,7 +50,7 @@ For a simulator you can also skip the project window.
 ./ios/TaskZenTools/run.sh "iPhone 17" --terminal
 ```
 
-The optional flags start with temporary examples on a Debug simulator. External sync is disabled for these examples. Run without them for the simulator’s persistent workspace. On a narrow display, the list fills the available width. On a wide display, tap a different task to select it, then tap it again to edit. The second pane shows the selection and its actions. At accessibility text sizes Task Zen uses one larger pane.
+The optional flags start with temporary examples on a Debug simulator. External sync is disabled for these examples. Run without them for the simulator’s persistent workspace. On a narrow display, the list fills the available width. On a wide display, tap a different task to select it, then tap it again to edit. The second pane shows the selection and its actions. At accessibility text sizes Task Zen uses one larger pane. In Terminal, tap the mint list name to switch views. The priority moves below each task to leave more room for the title.
 
 ### Use the simulator download
 
@@ -89,7 +89,7 @@ Captured on the outer and inner displays of the iPhone Duo simulator using examp
 
 1. Tap **+** and enter `Send proofs #studio @print due Friday ~high est:20m [pin]`. Check the preview and tap **Add**. Turn off **Recognize fields** if the marks are part of the title.
 2. Tap the circle to finish. A ripple, chime and haptic confirm completion. Tap **Undo** on the message or use **… → Undo**. Visit **Portals → Lists → Completed** to reopen older work.
-3. Tap a title to edit. Add notes, subtasks, dates, a repeat schedule, dependencies or time estimates. **Save** commits the parent and staged subtasks together. Touch and hold a row for details, focus, pin, archive or delete.
+3. Tap a title to edit. Add notes, subtasks, dates, a repeat schedule, dependencies or time estimates. When the keyboard is open, tap **Subtask** to jump to the next subtask field. **Save** commits the parent and staged subtasks together. Touch and hold a row for details, focus, pin, archive or delete.
 4. Tap the heading or **Portals**. **Lists** has the dashboard views and saved searches. **Projects** has a landscape for each project. Choose **+** there to make an empty project. Within a project, the Lists tab offers both project-only and global views. Swipe the landscape horizontally to cycle lists.
 5. Tap the music note for the current score. **… → Scene & sound** changes the landscape, music and volume. From a project you can assign a separate scene. Tap the reflection to read another. Music stops when the app goes into the background.
 6. Tap **Terminal** for the console. Tap **calm** or type `calm` at the prompt to return. The selected task, list and search carry across.
@@ -232,6 +232,8 @@ calm
 | Run a saved search | Type `search @Short reads` for a saved search called Short reads. A name without a matching saved search works as a tag or context. |
 
 The prompt handles everyday task and list commands. Run backups, imports, exports and CLI configuration on the Mac.
+
+Search starts in the current view and narrows results as you type. Choose **All projects** to include other projects and closed tasks. Tap a result to select it, or press Return to keep the whole filtered list. Clear the filter with **×** or Esc.
 
 Search understands plain words, quotes, parentheses, `AND`, `OR`, `NOT`, dates, comparisons, wildcards and field filters. Try `project:studio tag:print`, `estimate:<=20 is:active` or `due:today..tomorrow`. Use **Save search** for a named search across projects. Find it again in **Portals → Lists**.
 

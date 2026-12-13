@@ -85,17 +85,21 @@ struct CalmRow: View {
         if desk.project == nil { bits.append(library.book.label(item.project)) }
         if item.status != .pending && !item.done { bits.append(item.status.label) }
         if let minutes = item.estimate, minutes > 0 { bits.append("\(minutes) min") }
-        if !children.isEmpty { bits.append("\(children.filter(\.done).count)/\(children.count) subtasks") }
+        if !children.isEmpty {
+            let label = children.count == 1 ? "subtask" : "subtasks"
+            bits.append("\(children.filter(\.done).count)/\(children.count) \(label)")
+        }
         if let date = item.due, desk.lens != .today {
             bits.append(Day.short(date, now: desk.date))
         }
+        if type.isAccessibilitySize && item.pinned { bits.append("Pinned") }
         if item.priority.rank < 3 { bits.append(item.priority.rawValue.capitalized) }
         return bits.joined(separator: "  ·  ")
     }
 
     var body: some View {
         let selected = desk.picking ? desk.picked.contains(item.id) : desk.selection == item.id
-        HStack(alignment: .center, spacing: 4) {
+        HStack(alignment: type.isAccessibilitySize ? .top : .center, spacing: 4) {
             CheckButton(item: item)
             Button {
                 desk.keyboardSelection = false
@@ -121,11 +125,11 @@ struct CalmRow: View {
                                 .multilineTextAlignment(.leading)
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
-                    if item.pinned {
+                    if item.pinned && !type.isAccessibilitySize {
                         Image(systemName: "pin.fill").font(.footnote).foregroundStyle(Color.sun).rotationEffect(.degrees(24))
                             .accessibilityLabel("Pinned")
                     }
-                    if item.priority == .critical {
+                    if item.priority == .critical && !type.isAccessibilitySize {
                         Image(systemName: "exclamationmark.2").foregroundStyle(Color.coral).font(.caption.bold())
                             .accessibilityLabel("Critical")
                     }

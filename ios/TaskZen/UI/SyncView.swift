@@ -239,7 +239,8 @@ private struct ReviewChanges: View {
                     NavigationLink {
                         PlannedChanges(review: review)
                     } label: {
-                        Label("Review \(review.changes.count) tasks", systemImage: "list.bullet.rectangle")
+                        Label(review.changes.count == 1 ? "Review 1 task" : "Review \(review.changes.count) tasks",
+                              systemImage: "list.bullet.rectangle")
                     }
                 }
             } footer: {
@@ -248,7 +249,7 @@ private struct ReviewChanges: View {
                      "This connects one project to the entire list, including completed reminders. People sharing that list will see exported task details. New cancelled and archived tasks stay local.")
             }
             ForEach(review.issues) { conflict in
-                Section("#\(conflict.id) · \(conflict.fields.joined(separator: ", "))") {
+                Section("#\(String(conflict.id)) · \(conflict.fields.joined(separator: ", "))") {
                     if conflict.allowsRemote {
                         if conflict.here != nil && conflict.there != nil {
                             DisclosureGroup("Compare fields") {
@@ -289,11 +290,19 @@ private struct ReviewChanges: View {
             }
         }
         .navigationTitle("Review changes").navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(deletionCount > 0 ? "Delete \(deletionCount) linked item(s)?" : "Apply your sync choices?",
+        .confirmationDialog(confirmationTitle,
                             isPresented: $confirm, titleVisibility: .visible) {
             Button("Apply changes", role: .destructive) { Task { await library.confirm(decisions) } }
         } message: {
             Text("These changes affect both copies. You cannot undo a sync from task history.")
+        }
+    }
+
+    private var confirmationTitle: String {
+        switch deletionCount {
+        case 0: return "Apply your sync choices?"
+        case 1: return "Delete 1 linked item?"
+        default: return "Delete \(deletionCount) linked items?"
         }
     }
 
@@ -384,7 +393,7 @@ private struct PlannedChanges: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 5) {
                             Text(task.title).foregroundStyle(.primary)
-                            Text("\(change.direction) · \(review.local.label(task.project)) · #\(task.id)")
+                            Text("\(change.direction) · \(review.local.label(task.project)) · #\(String(task.id))")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }

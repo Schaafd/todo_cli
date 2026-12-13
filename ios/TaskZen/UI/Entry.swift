@@ -114,19 +114,28 @@ struct FindPanel: View {
     @State private var global = false
     @State private var saveName = ""
     @State private var saving = false
+    @State private var search = AgendaSearch()
+    @State private var preview: AgendaResult?
+    @State private var submitted: AgendaRequest?
     @FocusState private var focused: Bool
 
     init(expression: String) { _expression = State(initialValue: expression) }
 
+    private var request: AgendaRequest { desk.searchRequest(expression, global: global) }
+
+    private func ready(for request: AgendaRequest) -> AgendaResult? {
+        preview?.request == request ? preview : desk.cached(request)
+    }
+
     var body: some View {
-        let matches = Agenda(library.book, lens: global ? .everything : desk.lens, project: global ? nil : desk.project,
-                             order: library.settings.order, query: expression)
+        let target = request
+        let matches = ready(for: target)?.agenda
         VStack(spacing: 8) {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Title, note, @tag, is:open…", text: $expression)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().focused($focused)
-                    .onSubmit { if matches.problem == nil { apply() } }
+                    .onSubmit { submit() }
                     .accessibilityIdentifier("search-input")
                 if !expression.isEmpty { Button { expression = "" } label: { Image(systemName: "xmark.circle.fill") }
                         .accessibilityLabel("Clear search").frame(width: 44, height: 44) }
@@ -137,7 +146,7 @@ struct FindPanel: View {
                 Text("All projects").tag(true)
             }.pickerStyle(.segmented).padding(.horizontal)
             List {
-                if let problem = matches.problem {
+                if let problem = matches?.problem {
                     Text(problem).foregroundStyle(Color.sun)
                 }
                 if !library.vault.queries.isEmpty && expression.isEmpty {
@@ -151,36 +160,51 @@ struct FindPanel: View {
                     }
                 }
                 Section {
-                    if matches.rows.isEmpty && matches.problem == nil { Text("No matches").foregroundStyle(.secondary) }
-                    ForEach(matches.rows) { item in
-                        Button {
-                            apply()
-                            desk.revealItem(item.id)
-                        } label: {
+                    if let matches, matches.rows.isEmpty && matches.problem == nil {
+                        Text("No matches").foregroundStyle(.secondary)
+                    }
+                    ForEach(matches?.rows ?? []) { item in
+                        Button { submit(selection: item.id) } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(item.title).foregroundStyle(.primary)
-                                Text("#\(item.id) · \(library.book.label(item.project)) · \(item.status.label)")
+                                Text("#\(String(item.id)) · \(library.book.label(item.project)) · \(item.status.label)")
                                     .font(.footnote).foregroundStyle(.secondary)
                             }
                         }
                     }
                 } header: {
                     HStack {
-                        Text("\(matches.rows.count) matches")
-                        Spacer()
-                        if !expression.trimmed.isEmpty && matches.problem == nil {
-                            Button("Save search") { saving = true }
+                        if let matches {
+                            Text(matches.rows.count == 1 ? "1 match" : "\(matches.rows.count) matches")
+                            Spacer()
+                            if !expression.trimmed.isEmpty && matches.problem == nil {
+                                Button("Save search") { saving = true }
+                            }
+                        } else {
+                            ProgressView("Searching…").controlSize(.small)
                         }
                     }
                 }
             }.listStyle(.plain).scrollDismissesKeyboard(.interactively)
         }
         .onAppear { focused = true }
+        .task(id: target) {
+            if submitted != target { submitted = nil }
+            guard ready(for: target) == nil,
+                  let result = try? await search.results(for: target, in: library.book),
+                  !Task.isCancelled, request == target else { return }
+            preview = result
+            if submitted == target {
+                submitted = nil
+                submit()
+            }
+        }
         .navigationTitle("Search").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { submitted = nil; dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Apply", action: apply).disabled(matches.problem != nil).accessibilityIdentifier("apply-search")
+                Button("Apply") { submit() }.disabled(matches?.problem != nil)
+                    .accessibilityIdentifier("apply-search")
             }
         }
         .alert("Save across all projects", isPresented: $saving) {
@@ -191,8 +215,16 @@ struct FindPanel: View {
         } message: { Text("Choose a new name. Find it again under Portals → Lists.") }
     }
 
-    private func apply() {
-        desk.choose(global ? .everything : desk.lens, project: global ? nil : desk.project, filter: expression.trimmed)
+    private func submit(selection: Int? = nil) {
+        // Return may arrive on the same keystroke as the last character.
+        // Only finish that submission if those exact results are still current.
+        let target = request
+        guard let result = ready(for: target) else {
+            if selection == nil { submitted = target }
+            return
+        }
+        guard desk.applySearch(result, text: expression, global: global) else { return }
+        if let selection { desk.revealItem(selection) }
         dismiss()
     }
 }

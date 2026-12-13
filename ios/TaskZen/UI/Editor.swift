@@ -159,6 +159,7 @@ struct Editor: View {
     @State private var draft: FormValues
     @State private var children: [ChildDraft]
     @State private var freshTitle = ""
+    @State private var keyboardVisible = false
     @State private var askDelete = false
     @State private var askDiscard = false
     @State private var dependencies: String
@@ -189,6 +190,50 @@ struct Editor: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            form
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if field != nil || keyboardVisible {
+                        HStack {
+                            Button { focusSubtask(proxy) } label: {
+                                Label("Subtask", systemImage: "plus").frame(minHeight: 44)
+                            }
+                            .keyboardShortcut("n", modifiers: .control).accessibilityIdentifier("focus-child")
+                            Spacer()
+                            Button("Done") {
+                                field = nil
+                                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                                                to: nil, from: nil, for: nil)
+                            }.frame(minHeight: 44).accessibilityLabel("Dismiss keyboard")
+                        }
+                        .padding(.horizontal, 20).background(.bar)
+                    }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                    keyboardVisible = true
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                    keyboardVisible = false
+                }
+                .onKeyPress(phases: .down) { key in
+                    guard key.modifiers.contains(.control) else { return .ignored }
+                    switch key.key {
+                    case "s": if !draft.task.title.trimmed.isEmpty { save() }
+                    case "n": focusSubtask(proxy)
+                    default: return .ignored
+                    }
+                    return .handled
+                }
+        }
+    }
+
+    private func focusSubtask(_ proxy: ScrollViewProxy) {
+        proxy.scrollTo("subtask-row", anchor: .center)
+        // Let Form materialize a previously offscreen row before requesting focus.
+        DispatchQueue.main.async { field = .child }
+    }
+
+    private var form: some View {
         Form {
             Section {
                 TextField("What needs doing?", text: $draft.task.title)
@@ -223,20 +268,6 @@ struct Editor: View {
                     .disabled(draft.task.title.trimmed.isEmpty)
                     .accessibilityIdentifier("save-task")
             }
-            ToolbarItemGroup(placement: .keyboard) {
-                Button("Subtask") { field = .child }.keyboardShortcut("n", modifiers: .control)
-                Spacer()
-                Button("Done") { field = nil }
-            }
-        }
-        .onKeyPress(phases: .down) { key in
-            guard key.modifiers.contains(.control) else { return .ignored }
-            switch key.key {
-            case "s": if !draft.task.title.trimmed.isEmpty { save() }
-            case "n": field = .child
-            default: return .ignored
-            }
-            return .handled
         }
         .interactiveDismissDisabled(dirty)
         .onAppear { if original == nil && draft.task.title.isEmpty { field = .name } }
@@ -287,7 +318,7 @@ struct Editor: View {
                     Image(systemName: "plus.circle.fill").font(.title2).frame(width: 44, height: 44)
                 }.buttonStyle(.borderless).accessibilityLabel("Stage subtask")
                     .disabled(freshTitle.trimmed.isEmpty)
-            }
+            }.id("subtask-row")
         } header: { Text("Subtasks") } footer: {
             if !children.isEmpty { Text("Save the parent to apply all subtask changes together.") }
         }
@@ -346,10 +377,10 @@ struct Editor: View {
             TextField("Depends on IDs, e.g. 3, 8", text: $dependencies)
                 .keyboardType(.numbersAndPunctuation).accessibilityLabel("Depends on task IDs")
             ForEach(draft.task.blocks, id: \.self) { id in
-                Text("Blocks #\(id) · \(library.book.items[id]?.title ?? "Unknown task")").font(.footnote)
+                Text("Blocks #\(String(id)) · \(library.book.items[id]?.title ?? "Unknown task")").font(.footnote)
             }
             if let parent = draft.task.parent {
-                Button("Detach from #\(parent)") { draft.task.parent = nil }
+                Button("Detach from #\(String(parent))") { draft.task.parent = nil }
             }
         } header: { Text("Dependencies") } footer: { Text("Find task numbers in Details or Terminal. Circular links are rejected.") }
         Section("More") {

@@ -41,6 +41,28 @@ final class FlowTests: XCTestCase {
     }
 
     @MainActor
+    func testKeyboardSubtaskShortcutSavesWithParent() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        app.launchArguments = ["--zen-sample", "-AppleLanguages", "(en)"]
+        app.launch()
+        tap(app, "task-1")
+        let title = app.textFields["edit-title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 8))
+        title.tap()
+        tap(app, "focus-child")
+        let child = app.textFields["new-child"]
+        XCTAssertTrue(child.waitForExistence(timeout: 8))
+        child.typeText("Check margins")
+        XCTAssertEqual(child.value as? String, "Check margins")
+        tap(app, "save-task")
+        let saved = app.buttons["task-1"]
+        XCTAssertTrue(saved.waitForExistence(timeout: 8))
+        XCTAssertTrue(saved.label.contains("0/1 subtask"), saved.label)
+    }
+
+    @MainActor
     func testVisitProjectAndExecuteCommand() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -73,18 +95,38 @@ final class FlowTests: XCTestCase {
     #if TASKZEN_DUO_CI
     /// Xcode 27.1 has the Duo runtime but no XCUIHinge. Signal the host
     /// through this disposable test runner's Documents directory, never the app.
-    private func moveDuo(_ degrees: Int) async throws {
+    private func requestDuo(_ request: String) async throws -> URL {
         let files = FileManager.default
         let docs = try files.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        let marker = docs.appendingPathComponent("zen-pose-\(degrees)")
+        let marker = docs.appendingPathComponent("zen-pose-\(request)")
         try Data().write(to: marker, options: .atomic)
         for _ in 0..<180 {
-            if files.fileExists(atPath: marker.appendingPathExtension("done").path) { return }
+            if files.fileExists(atPath: marker.appendingPathExtension("done").path) { return marker }
             try await Task.sleep(for: .milliseconds(250))
         }
-        XCTFail("No response from the Duo simulator for \(degrees)°")
+        XCTFail("No response from the Duo simulator for \(request)")
+        throw CocoaError(.fileReadUnknown)
+    }
+
+    private func moveDuo(_ degrees: Int) async throws {
+        _ = try await requestDuo(String(degrees))
     }
     #endif
+
+    @MainActor
+    private func attachOpenDisplay(_ name: String, app: XCUIApplication) async throws {
+        #if TASKZEN_DUO_CI
+        // app.screenshot() on 27.1 reads the inactive outer display.
+        let marker = try await requestDuo(name)
+        let pixels = try Data(contentsOf: marker.appendingPathExtension("png"))
+        let shot = XCTAttachment(data: pixels, uniformTypeIdentifier: "public.png")
+        #else
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        #endif
+        shot.name = "Duo-Open-\(name)"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
 
     @MainActor
     func testDuoCarriesSelectionAndDraftAcrossDisplays() async throws {
@@ -107,20 +149,14 @@ final class FlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["wide-details-1"].exists)
         try await moveDuo(180)
         let open = app.buttons["wide-details-1"].waitForExistence(timeout: 15)
-        let calm = XCTAttachment(screenshot: app.screenshot())
-        calm.name = "Duo-Open-Calm"
-        calm.lifetime = .keepAlways
-        add(calm)
         XCTAssertGreaterThan(app.frame.width, closed)
         XCTAssertTrue(open, "The task detail pane should be visible at \(app.frame)")
+        try await attachOpenDisplay("Calm", app: app)
         tap(app, "task-2")
         XCTAssertTrue(app.buttons["wide-details-2"].waitForExistence(timeout: 8))
         tap(app, "mode")
         XCTAssertTrue(app.buttons["wide-edit-2"].waitForExistence(timeout: 8))
-        let terminal = XCTAttachment(screenshot: app.screenshot())
-        terminal.name = "Duo-Open-Terminal"
-        terminal.lifetime = .keepAlways
-        add(terminal)
+        try await attachOpenDisplay("Terminal", app: app)
         tap(app, "wide-edit-2")
         enter(app, " by the lake", inField: "edit-title")
         try await moveDuo(90)

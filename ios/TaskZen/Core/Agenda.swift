@@ -1,6 +1,6 @@
 import Foundation
 
-enum Lens: Int, CaseIterable, Codable, Identifiable {
+enum Lens: Int, CaseIterable, Codable, Identifiable, Sendable {
     case open = 1, today, overdue, pinned, week, undated, inProgress, blocked, done, archived, cancelled, everything
 
     var id: Int { rawValue }
@@ -57,7 +57,7 @@ enum Lens: Int, CaseIterable, Codable, Identifiable {
     }
 }
 
-enum Order: String, CaseIterable, Codable {
+enum Order: String, CaseIterable, Codable, Sendable {
     case agenda, priority, id, title
     var label: String { self == .id ? "ID" : rawValue.capitalized }
     var next: Self { Self.allCases[(Self.allCases.firstIndex(of: self)! + 1) % Self.allCases.count] }
@@ -86,8 +86,44 @@ enum Order: String, CaseIterable, Codable {
     }
 }
 
+/// The list and the search sheet use the same cache key. An edit or a sync
+/// changes the revision, even if the search text hasn't changed.
+struct AgendaRequest: Equatable, Sendable {
+    let revision: Int
+    let lens: Lens
+    let project: String?
+    let order: Order
+    let query: String
+    let date: Date
+    let today: String
+
+    func resolve(in book: Book) -> AgendaResult {
+        let agenda = Agenda(book, lens: lens, project: project, order: order, query: query, now: date)
+        return AgendaResult(request: self, agenda: agenda)
+    }
+}
+
+struct AgendaResult: Sendable {
+    let request: AgendaRequest
+    let agenda: Agenda
+}
+
+/// Serial work off the main actor. A fast typist can cancel a pending search
+/// or supersede an in-flight one without accumulating concurrent scans.
+actor AgendaSearch {
+    func results(for request: AgendaRequest, in book: Book) async throws -> AgendaResult {
+        if !request.query.isEmpty && book.items.count > 500 {
+            try await Task.sleep(for: .milliseconds(85))
+        }
+        try Task.checkCancellation()
+        let result = request.resolve(in: book)
+        try Task.checkCancellation()
+        return result
+    }
+}
+
 /// One pass per change, with no file or calendar access in the row views.
-struct Agenda {
+struct Agenda: Sendable {
     var rows: [Item] = []
     var counts: [Lens: Int] = [:]
     var projectCounts: [String: Int] = [:]
@@ -97,6 +133,8 @@ struct Agenda {
     var minutes = 0
     var spent = 0
     var completedToday = 0
+    // A timed deferral may expire while a cached is:active search is open.
+    private(set) var nextDeferral = Date.distantFuture
     private(set) var listDone = 0
     private(set) var showsListProgress = false
     var listTotal: Int { listDone + rows.count }
@@ -118,7 +156,11 @@ struct Agenda {
             matches = { _ in false }
         }
         for task in book.items.values {
-            if task.open { projectCounts[task.project, default: 0] += 1 }
+            if task.open {
+                projectCounts[task.project, default: 0] += 1
+                if let stamp = task.meta["defer_until"]?.string, let wake = Day.instant(stamp),
+                   wake > now && wake < nextDeferral { nextDeferral = wake }
+            }
             if let project, task.project != project { continue }
             if let id = task.parent { children[id, default: []].append(task) }
             let views = Lens.including(task, on: today, through: end)

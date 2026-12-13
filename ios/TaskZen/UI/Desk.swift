@@ -45,7 +45,7 @@ final class Desk: ObservableObject {
     @Published var picked: Set<Int> = []
     var reduceMotion = false
     private var sceneTask: Task<Void, Never>?
-    private var lastAgenda: (version: Int, lens: Lens, project: String?, order: Order, query: String, today: String, result: Agenda)?
+    private var lastAgenda: AgendaResult?
 
     init(_ library: Library) {
         self.library = library
@@ -58,14 +58,37 @@ final class Desk: ObservableObject {
     var terminal: Bool { library.settings.mode == .terminal }
     var currentName: String { project.map(library.book.label) ?? lens.title }
     var agenda: Agenda {
-        let order = library.settings.order
-        let today = Day.key(date)
-        if let lastAgenda, lastAgenda.version == library.revision, lastAgenda.lens == lens,
-           lastAgenda.project == project, lastAgenda.order == order, lastAgenda.query == query,
-           lastAgenda.today == today { return lastAgenda.result }
-        let result = Agenda(library.book, lens: lens, project: project, order: order, query: query, now: date)
-        lastAgenda = (library.revision, lens, project, order, query, today, result)
-        return result
+        let request = searchRequest(query, global: false)
+        if let existing = cached(request) { return existing.agenda }
+        let result = request.resolve(in: library.book)
+        lastAgenda = result
+        return result.agenda
+    }
+
+    func searchRequest(_ text: String, global: Bool) -> AgendaRequest {
+        AgendaRequest(revision: library.revision, lens: global ? .everything : lens,
+                      project: global ? nil : project, order: library.settings.order,
+                      query: text.trimmed, date: date, today: Day.key(date))
+    }
+
+    func cached(_ request: AgendaRequest) -> AgendaResult? {
+        lastAgenda?.request == request ? lastAgenda : nil
+    }
+
+    /// Keep the work done by the live preview. The first paint after dismissal
+    /// can reuse the sorted rows without scanning the same book on the UI thread.
+    func applySearch(_ result: AgendaResult, text: String, global: Bool) -> Bool {
+        let current = searchRequest(text, global: global)
+        guard current == result.request, result.agenda.problem == nil else { return false }
+        lastAgenda = result
+        choose(current.lens, project: current.project, filter: current.query)
+        return true
+    }
+
+    func refreshDate(_ now: Date = .now) {
+        guard now < date || Day.key(now) != Day.key(date) || agenda.nextDeferral <= now else { return }
+        date = now
+        reconcileSelection()
     }
 
     func show(_ kind: Panel.Kind) { panel = Panel(kind) }
