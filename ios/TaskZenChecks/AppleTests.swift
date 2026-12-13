@@ -3,6 +3,10 @@ import AVFAudio
 import EventKit
 import UIKit
 import SwiftUI
+#if targetEnvironment(simulator)
+import StoreKitTest
+import StoreKit
+#endif
 @testable import TaskZen
 
 final class AppleTests: XCTestCase {
@@ -211,6 +215,62 @@ final class AppleTests: XCTestCase {
     #endif
 
     #if targetEnvironment(simulator)
+    @MainActor
+    func testPlusMonthlyAndYearlyPurchasesExpireAndRestore() async throws {
+        let file = try XCTUnwrap(Bundle(for: AppleTests.self).url(forResource: "Plus", withExtension: "storekit"))
+        XCTAssertNil(Bundle.main.url(forResource: "Plus", withExtension: "storekit"))
+        let session = try SKTestSession(contentsOf: file)
+        session.resetToDefaultState()
+        session.disableDialogs = true
+        session.clearTransactions()
+        defer { session.clearTransactions(); session.resetToDefaultState() }
+        let store = PlusStore()
+        await store.refresh()
+        XCTAssertFalse(store.unlocked)
+        await store.loadProducts()
+        XCTAssertEqual(store.products.count, 2, store.message ?? "Check StoreKit configuration")
+        for plan in PlusPlan.allCases {
+            let product = try XCTUnwrap(store.products[plan])
+            XCTAssertTrue(plan.matches(product))
+            XCTAssertEqual(product.price, Decimal(string: plan == .monthly ? "4.99" : "49.99")!)
+            await store.purchase(plan)
+            XCTAssertEqual(store.current, plan, store.message ?? "Purchase did not unlock Plus")
+            let restored = PlusStore()
+            await restored.restore()
+            XCTAssertEqual(restored.current, plan, restored.message ?? "Purchase did not restore")
+            try session.expireSubscription(productIdentifier: plan.id)
+            for _ in 0..<30 {
+                await store.refresh()
+                if !store.unlocked { break }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            XCTAssertFalse(store.unlocked)
+            session.clearTransactions()
+        }
+    }
+
+    @MainActor
+    func testFreeWorkspaceKeepsChildrenAndRefusesNewOnes() throws {
+        var initial = Vault()
+        try initial.book.save(Item("Garden", id: 1))
+        var step = Item("Water", id: 2)
+        step.parent = 1
+        try initial.book.save(step)
+        let library = Library(preview: initial)
+        library.plus.useSample(unlocked: false)
+        XCTAssertTrue(library.edit("Finish a step") { try $0.toggle(2) })
+        XCTAssertTrue(library.book.items[2]?.done == true)
+        step.id = 3
+        XCTAssertFalse(library.edit("Add a step") { try $0.save(step) })
+        XCTAssertNil(library.book.items[3])
+        XCTAssertEqual(library.book.children(of: 1).count, 1)
+        library.plus.useSample(unlocked: true)
+        XCTAssertTrue(library.edit("Add a step") { try $0.save(step) })
+        library.plus.useSample(unlocked: false)
+        XCTAssertTrue(library.edit("Finish the other step") { try $0.toggle(3) })
+        XCTAssertEqual(library.book.children(of: 1).count, 2)
+    }
+
     /// Only the disposable CI simulator has this marker and the pre-granted
     /// permission. Only a fresh local calendar is created, read and removed.
     @MainActor

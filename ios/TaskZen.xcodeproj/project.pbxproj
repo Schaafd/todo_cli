@@ -67,6 +67,9 @@
 		4F016DBC6E0B511EC1080EE3 /* BatchCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = B866DAA8E37E258B99CE46E9 /* BatchCapture.swift */; };
 		7B54C120176EA936ED848586 /* TaskAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C695467DB8CE49405F99A93 /* TaskAlerts.swift */; };
 		2F1417D2DD10178E8E86281A /* ReminderControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD1CB0A5D101A205A0F739AB /* ReminderControls.swift */; };
+		F6DF7CCCED6298179AB2A7B8 /* PlusStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29C5DE83DEAFC698A48F2D6B /* PlusStore.swift */; };
+		7C4A897A815E8F011B704635 /* Membership.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD3C11C19A2616D6D434E0E1 /* Membership.swift */; };
+		FC26A4E9EADA4222A0104339 /* Plus.storekit in Resources */ = {isa = PBXBuildFile; fileRef = A085DB273AC249A68BFA075B /* Plus.storekit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -149,6 +152,9 @@
 		B866DAA8E37E258B99CE46E9 /* BatchCapture.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BatchCapture.swift; sourceTree = "<group>"; };
 		5C695467DB8CE49405F99A93 /* TaskAlerts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskAlerts.swift; sourceTree = "<group>"; };
 		BD1CB0A5D101A205A0F739AB /* ReminderControls.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReminderControls.swift; sourceTree = "<group>"; };
+		29C5DE83DEAFC698A48F2D6B /* PlusStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlusStore.swift; sourceTree = "<group>"; };
+		CD3C11C19A2616D6D434E0E1 /* Membership.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Membership.swift; sourceTree = "<group>"; };
+		A085DB273AC249A68BFA075B /* Plus.storekit */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.json; path = Plus.storekit; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -204,6 +210,7 @@
 			isa = PBXGroup;
 			children = (
 				5C695467DB8CE49405F99A93 /* TaskAlerts.swift */,
+				29C5DE83DEAFC698A48F2D6B /* PlusStore.swift */,
 				9CE5798C8B121ADA5FA7C4CD /* Library.swift */,
 				91D7F77BFFD22D87B4F30070 /* Reminders.swift */,
 				F5CD519471174A69FAA46915 /* SimulatorFixture.swift */,
@@ -256,6 +263,7 @@
 			isa = PBXGroup;
 			children = (
 				BD1CB0A5D101A205A0F739AB /* ReminderControls.swift */,
+				CD3C11C19A2616D6D434E0E1 /* Membership.swift */,
 				1F021663DFF9FFC7BA54AB8E /* Atmosphere.swift */,
 				1DC32699322C70C8C6EBA11A /* CalmList.swift */,
 				CF724214387D10B37BEE5C1A /* Desk.swift */,
@@ -278,6 +286,7 @@
 			isa = PBXGroup;
 			children = (
 				19585ABBFA7BC90858B374A5 /* AppleTests.swift */,
+				A085DB273AC249A68BFA075B /* Plus.storekit */,
 				1F7B64CF9C20FDE692B16FF9 /* FlowTests.swift */,
 			);
 			name = TaskZenChecks;
@@ -430,6 +439,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FC26A4E9EADA4222A0104339 /* Plus.storekit in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -506,12 +516,14 @@
 				DDE065EBD61AAD24A134E7B1 /* ReminderSync.swift in Sources */,
 				E50C26DFE6F5C979BEF54EA3 /* Vault.swift in Sources */,
 				7B54C120176EA936ED848586 /* TaskAlerts.swift in Sources */,
+				F6DF7CCCED6298179AB2A7B8 /* PlusStore.swift in Sources */,
 				16B6A3692C43603E89B5592A /* Library.swift in Sources */,
 				1A49F58C4C6C63E8520FFBA9 /* Reminders.swift in Sources */,
 				679A96577CDE062FE1E7D103 /* SimulatorFixture.swift in Sources */,
 				0B3BE12158D08EC68F9F967E /* Sound.swift in Sources */,
 				AC9A8C0B5BCEE204AF4CAEC5 /* TaskZenApp.swift in Sources */,
 				2F1417D2DD10178E8E86281A /* ReminderControls.swift in Sources */,
+				7C4A897A815E8F011B704635 /* Membership.swift in Sources */,
 				3139BF7D8C68796046C63701 /* Atmosphere.swift in Sources */,
 				EEB87F370A31C13B18A418EC /* CalmList.swift in Sources */,
 				79707EEB4B95E717C1C96090 /* Desk.swift in Sources */,

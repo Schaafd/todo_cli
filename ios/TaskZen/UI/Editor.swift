@@ -160,6 +160,7 @@ struct Editor: View {
     @State private var draft: FormValues
     @State private var children: [ChildDraft]
     @State private var freshTitle = ""
+    @State private var paywall: PlusFeature?
     @State private var keyboardVisible = false
     @State private var askDelete = false
     @State private var askDiscard = false
@@ -197,7 +198,7 @@ struct Editor: View {
                     if field != nil || keyboardVisible {
                         HStack {
                             Button { focusSubtask(proxy) } label: {
-                                Label("Subtask", systemImage: "plus").frame(minHeight: 44)
+                                Label("Subtask", systemImage: library.hasPlus ? "plus" : "lock").frame(minHeight: 44)
                             }
                             .keyboardShortcut("n", modifiers: .control).accessibilityIdentifier("focus-child")
                             Spacer()
@@ -229,6 +230,7 @@ struct Editor: View {
     }
 
     private func focusSubtask(_ proxy: ScrollViewProxy) {
+        guard library.hasPlus else { paywall = .subtasks; return }
         proxy.scrollTo("subtask-row", anchor: .center)
         // Let Form materialize a previously offscreen row before requesting focus.
         DispatchQueue.main.async { field = .child }
@@ -270,6 +272,7 @@ struct Editor: View {
                     .accessibilityIdentifier("save-task")
             }
         }
+        .sheet(item: $paywall) { PlusSheet(feature: $0) }
         .interactiveDismissDisabled(dirty)
         .onAppear { if original == nil && draft.task.title.isEmpty { field = .name } }
         .confirmationDialog("Discard your edits?", isPresented: $askDiscard, titleVisibility: .visible) {
@@ -312,24 +315,43 @@ struct Editor: View {
                     }.buttonStyle(.borderless).accessibilityLabel(child.removed ? "Keep subtask" : "Remove subtask on save")
                 }
             }
-            HStack {
-                TextField("New subtask", text: $freshTitle).focused($field, equals: .child)
-                    .onSubmit(appendChild).accessibilityIdentifier("new-child")
-                Button(action: appendChild) {
-                    Image(systemName: "plus.circle.fill").font(.title2).frame(width: 44, height: 44)
-                }.buttonStyle(.borderless).accessibilityLabel("Stage subtask")
-                    .disabled(freshTitle.trimmed.isEmpty)
-            }.id("subtask-row")
+            if library.hasPlus {
+                HStack {
+                    TextField("New subtask", text: $freshTitle).focused($field, equals: .child)
+                        .onSubmit { _ = appendChild() }.accessibilityIdentifier("new-child")
+                    Button { _ = appendChild() } label: {
+                        Image(systemName: "plus.circle.fill").font(.title2).frame(width: 44, height: 44)
+                    }.buttonStyle(.borderless).accessibilityLabel("Stage subtask")
+                        .disabled(freshTitle.trimmed.isEmpty)
+                }.id("subtask-row")
+            } else {
+                Button { paywall = .subtasks } label: {
+                    HStack {
+                        Label("Add subtasks", systemImage: "lock")
+                        Spacer()
+                        PlusBadge()
+                    }
+                }.accessibilityIdentifier("unlock-subtasks")
+            }
         } header: { Text("Subtasks") } footer: {
             if !children.isEmpty { Text("Save the parent to apply all subtask changes together.") }
         }
     }
 
-    private func appendChild() {
-        guard !freshTitle.trimmed.isEmpty else { return }
-        let task = Item(freshTitle.trimmed, id: 0, project: draft.task.project)
-        children.append(ChildDraft(original: nil, values: FormValues(task)))
-        freshTitle = ""
+    private func appendChild() -> Bool {
+        guard !freshTitle.trimmed.isEmpty else { return true }
+        guard library.hasPlus else { paywall = .subtasks; return false }
+        do {
+            var task = try Capture.parse(freshTitle, id: 1, project: draft.task.project)
+            guard task.project == draft.task.project else { throw ZenError("A subtask belongs in its parent’s project.") }
+            task.applyDefaults(for: .open, now: .now)
+            children.append(ChildDraft(original: nil, values: FormValues(task)))
+            freshTitle = ""
+            return true
+        } catch {
+            library.error = error.localizedDescription
+            return false
+        }
     }
 
     private func text(_ key: String) -> Binding<String> {
@@ -392,7 +414,8 @@ struct Editor: View {
     }
 
     private func save() {
-        appendChild()
+        guard appendChild() else { return }
+        if !library.hasPlus && children.contains(where: { $0.original == nil && !$0.removed }) { paywall = .subtasks; return }
         var id = draft.task.id
         let saved = library.edit(original == nil ? "Added task" : "Saved changes") { book in
             var task = try draft.updated()

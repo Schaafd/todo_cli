@@ -1,0 +1,155 @@
+import Foundation
+import Combine
+import StoreKit
+
+enum PlusPlan: String, CaseIterable, Identifiable {
+    case monthly = "com.schaafd.TaskZen.plus.monthly"
+    case yearly = "com.schaafd.TaskZen.plus.yearly"
+
+    var id: String { rawValue }
+    var name: String { self == .monthly ? "Monthly" : "Yearly" }
+    var period: String { self == .monthly ? "month" : "year" }
+    var usPrice: String { self == .monthly ? "US$4.99" : "US$49.99" }
+
+    func matches(_ product: Product) -> Bool {
+        guard product.id == id, product.type == .autoRenewable,
+              let duration = product.subscription?.subscriptionPeriod, duration.value == 1 else { return false }
+        return duration.unit == (self == .monthly ? .month : .year)
+    }
+}
+
+/// StoreKit is the source of access. A Markdown file, snapshot or user
+/// preference can never grant a subscription.
+@MainActor
+final class PlusStore: ObservableObject {
+    @Published private(set) var current: PlusPlan?
+    @Published private(set) var checked = false
+    @Published private(set) var products = [PlusPlan: Product]()
+    @Published private(set) var loading = false
+    @Published private(set) var purchasing = false
+    @Published private(set) var message: String?
+    private(set) var sample = false
+    private var listener: Task<Void, Never>?
+    private var expiry: Task<Void, Never>?
+    private var revision = 0
+
+    var unlocked: Bool { current != nil }
+
+    func start() {
+        guard listener == nil, !sample else { return }
+        listener = Task { [weak self] in
+            for await event in Transaction.updates {
+                guard !Task.isCancelled, let self else { return }
+                await self.accept(event)
+            }
+        }
+        Task { await refresh() }
+    }
+
+    deinit {
+        listener?.cancel()
+        expiry?.cancel()
+    }
+
+    #if (DEBUG && targetEnvironment(simulator)) || (ZEN_PREVIEW && targetEnvironment(macCatalyst))
+    /// In-memory examples only. Never compiled into a release for a device.
+    func useSample(unlocked: Bool) {
+        sample = true
+        current = unlocked ? .monthly : nil
+        checked = true
+    }
+    #endif
+
+    func refresh() async {
+        guard !sample else { return }
+        revision += 1
+        let request = revision
+        var active: PlusPlan?
+        var expires: Date?
+        // The verified current set includes billing grace periods. Expired
+        // and revoked transactions outside that set grant no access.
+        for await result in Transaction.currentEntitlements {
+            guard case let .verified(transaction) = result,
+                  let plan = PlusPlan(rawValue: transaction.productID),
+                  transaction.productType == .autoRenewable, transaction.revocationDate == nil,
+                  !transaction.isUpgraded else { continue }
+            active = plan
+            expires = transaction.expirationDate
+        }
+        guard request == revision, !Task.isCancelled else { return }
+        if current != active { current = active }
+        checked = true
+        expiry?.cancel()
+        if let expires {
+            let delay = max(2, min(86_400, expires.timeIntervalSinceNow + 1))
+            expiry = Task { [weak self] in
+                do {
+                    try await Task.sleep(for: .seconds(expires <= .now ? 300 : delay))
+                    await self?.refresh()
+                } catch {}
+            }
+        }
+    }
+
+    func loadProducts() async {
+        guard !sample, !loading, !purchasing else { return }
+        loading = true
+        defer { loading = false }
+        message = nil
+        do {
+            let available = try await Product.products(for: PlusPlan.allCases.map(\.id))
+            var catalog = [PlusPlan: Product]()
+            for product in available {
+                if let plan = PlusPlan(rawValue: product.id), plan.matches(product) { catalog[plan] = product }
+            }
+            products = catalog
+            if catalog.isEmpty { message = "Plans are unavailable in this storefront. Try again or restore a purchase." }
+        } catch {
+            message = "The App Store couldn’t load prices. Check your connection and try again."
+        }
+    }
+
+    func purchase(_ plan: PlusPlan) async {
+        guard let product = products[plan], !purchasing, !sample, !unlocked, checked else { return }
+        purchasing = true
+        message = nil
+        defer { purchasing = false }
+        do {
+            switch try await product.purchase() {
+            case .success(let result): await accept(result)
+            case .pending: message = "Awaiting approval. Plus will unlock after Apple confirms your purchase."
+            case .userCancelled: break
+            @unknown default: message = "Check your subscription status in the App Store."
+            }
+        } catch {
+            message = "Purchase didn’t finish. \(error.localizedDescription)"
+        }
+    }
+
+    private func accept(_ result: VerificationResult<Transaction>) async {
+        guard case let .verified(transaction) = result else {
+            message = "Couldn’t verify this purchase. Try Restore Purchases."
+            return
+        }
+        guard PlusPlan(rawValue: transaction.productID) != nil else { return }
+        await refresh()
+        if unlocked || transaction.revocationDate != nil || transaction.isUpgraded ||
+            (transaction.expirationDate ?? .distantFuture) <= Date.now {
+            await transaction.finish()
+        } else {
+            message = "Apple is still confirming your access. Try Restore Purchases if this persists."
+        }
+    }
+
+    func restore() async {
+        guard !purchasing, !sample else { return }
+        purchasing = true
+        message = nil
+        defer { purchasing = false }
+        do {
+            try await AppStore.sync()
+            await refresh()
+            message = unlocked ? "Purchases restored." : "No active Task Zen Plus plan was found for this Apple Account."
+        } catch { message = "Couldn’t restore purchases. \(error.localizedDescription)" }
+    }
+}

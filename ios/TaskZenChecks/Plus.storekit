@@ -1,0 +1,74 @@
+{
+  "identifier": "ED501C22-0A04-405C-8950-581D7812132C",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "22698818",
+      "localizations": [
+        {
+          "description": "",
+          "displayName": "Task Zen Plus",
+          "locale": "en_US"
+        }
+      ],
+      "name": "Task Zen Plus",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "4.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6846648979",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Unlock boards, subtasks and extra background packs.",
+              "displayName": "Task Zen Plus Monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.schaafd.TaskZen.plus.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Task Zen Plus Monthly",
+          "subscriptionGroupID": "22698818",
+          "type": "RecurringSubscription",
+          "winBackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "49.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6846649452",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Unlock boards, subtasks and extra background packs.",
+              "displayName": "Task Zen Plus Yearly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.schaafd.TaskZen.plus.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Task Zen Plus Yearly",
+          "subscriptionGroupID": "22698818",
+          "type": "RecurringSubscription",
+          "winBackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

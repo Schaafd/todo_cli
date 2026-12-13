@@ -29,6 +29,16 @@ struct SettingsView: View {
                 }.accessibilityIdentifier("sync-settings")
                 NavigationLink { Insights() } label: { Label("Activity", systemImage: "chart.bar") }
             }
+            Section {
+                NavigationLink { Membership(store: library.plus) } label: {
+                    HStack {
+                        Label("Task Zen Plus", systemImage: "sparkles")
+                        Spacer()
+                        if library.hasPlus { Text("Active").foregroundStyle(Color.jade) }
+                        else { PlusBadge() }
+                    }
+                }.accessibilityIdentifier("membership")
+            }
             AlertSettings(alerts: library.alerts)
             Section("Workspace") {
                 Toggle("Daily reflections", isOn: library.binding(\.quotes))
@@ -197,6 +207,10 @@ private struct PrivacyView: View {
             Section("Files") {
                 Text("Only the folder you choose gets your project Markdown. It includes task metadata, project notes and opaque reminder match keys. Choose a private folder.")
                 Text("Drive providers manage their own transfers and sharing. Disconnecting leaves existing files intact.")
+            }
+            Section("Alerts and purchases") {
+                Text("iOS schedules local alerts. A notification can include the task title and due time. You can hide previews in Settings.")
+                Text("Apple processes Plus purchases. Task Zen checks Apple’s signed purchase records on your device. Task content stays separate from your purchases.")
             }
             Section("Apple Reminders") {
                 Text("You choose a list for each project. Task Zen can’t use read-only system access for two-way sync. Turn access off at any time in iOS Settings.")

@@ -16,10 +16,13 @@ struct TaskZenApp: App {
         workspace = Library()
         #endif
         #if DEBUG && targetEnvironment(simulator)
-        workspace.alerts.start(sample: workspace.isPreview || ProcessInfo.processInfo.arguments.contains("--zen-blank"))
+        let fixture = ProcessInfo.processInfo.arguments.contains("--zen-blank")
+        workspace.alerts.start(sample: workspace.isPreview || fixture)
+        if fixture { workspace.plus.useSample(unlocked: false) }
         #else
         workspace.alerts.start(sample: workspace.isPreview)
         #endif
+        workspace.plus.start()
         let state = Desk(workspace)
         #if DEBUG && targetEnvironment(simulator)
         let flags = ProcessInfo.processInfo.arguments
