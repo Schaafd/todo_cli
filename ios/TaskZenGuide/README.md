@@ -112,7 +112,7 @@ Use the sliders beside the progress ring to sort, filter or select multiple task
 
 A time by itself uses its next occurrence. A day by itself has no automatic alarm. Morning, afternoon and evening on a date mean 9 AM, 2 PM and 6 PM. Review the preview when a word like “Friday” belongs in a title. Turn off **Recognize fields** to keep the words literally.
 
-When a time appears in **Single**, use **Remind me** below the preview to adjust the alert. For a saved task, open it, pick a due date, turn on **Due time** and choose **Remind me**. Options include Off, On time, 5, 15 or 30 minutes, 1 or 2 hours, 1 or 2 days and 1 week before. A time in the past won't produce a late alert. Remove the time to clear its alert.
+When a time appears in **Single**, use **Remind me** below the preview to adjust the alert. For a saved task, open it, pick a due date, turn on **Due time** and choose **Remind me**. Options include Off, On time, 5, 15 or 30 minutes, 1 or 2 hours, 1 or 2 days and 1 week before. Day and week presets keep the wall time across daylight saving changes. A time in the past won't produce a late alert. Remove the time to clear its alert.
 
 Allow notifications when prompted or go to **… → Settings → Reminders**. Task Zen schedules the next 60 local alerts at most and replenishes the queue as you use the app. If more are waiting, open the app regularly. Tap an alert to reach its task. A matching alarm on a connected list is delivered by Apple Reminders after sync. Check notification permissions for both apps. Keep Task Zen open long enough to receive changes from another device.
 
@@ -125,6 +125,12 @@ Allow notifications when prompted or go to **… → Settings → Reminders**. T
 **Subtasks** in Plus treats the first line as the parent. Try `Plan dinner #home: choose a menu, invite Sam, buy groceries`. Check that the first row is the parent before you save. For an existing parent, open it and choose **Subtasks → Generate steps from text**, review the suggestions, tap **Stage** and save the parent. The steps share the parent's project. Splitting runs on the device and uses the actions in your text.
 
 ## Lists and boards
+
+<p>
+  <img src="../../docs/images/task-zen/Board.jpg" width="31%" alt="Today as a board with two tasks in To do and five drop targets above the cards">
+  <img src="../../docs/images/task-zen/Egret.jpg" width="31%" alt="Today as a list with the White egret scene from Animals">
+  <img src="../../docs/images/task-zen/Waves.jpg" width="31%" alt="The same list with Indigo waves from Prints">
+</p>
 
 For a custom list order, choose **Sliders → Sort by → Manual**. Drag a row by its handle to the upper or lower half of another row. You can also tap the handle to move up or down. Choose another sort to see a different order without losing your arrangement.
 
@@ -170,6 +176,14 @@ Open **… → Scene & sound**. Choose **This list** for the current view, **Pro
 | Graphic design · Plus | Orbit, Atelier, Solstice |
 | Gradients · Plus | Afterglow, Lagoon, Apricot sky, Raincloud, Glacier |
 | Colors · Plus | Black, Denim, Plum, Cedar, Terracotta, Petrol |
+
+### Try a transition
+
+<p><img src="../../docs/images/task-zen/Portal.jpg" width="34%" alt="Midway through Prism warp, an expanding ring bends the outgoing lake view around the incoming aurora"></p>
+
+1. Open **Today → … → Scene & sound**. Select **This list** and choose **Stillwater**.
+2. Open **Portals → Lists → Next 7 days**. Choose **This list** in **Scene & sound** again, then choose **Cedar light**.
+3. Choose **Prism warp** under **Portal animation** and switch between the lists. Both of these scenes are free. The screenshot uses **Polar sky** from Plus as the incoming scene.
 
 **Portal animation** is available in the scene picker and Settings. Try Prism warp for a colorful lens, Vortex for a turn, Tidal ripple for waves, Soft fade for a gentle transition or Off for instant changes. iOS Reduce Motion overrides this choice. The completion ripple has its own switch in Settings. Use **Higher contrast** to make tasks stand out over busy artwork.
 
