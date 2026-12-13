@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -52,6 +53,13 @@ def verify(directory: Path) -> None:
     if str(exe) not in run(installer, "status"):
         raise SystemExit("Installation did not report the expected executable.")
     run(zen, "--init")
+    server = json.loads(run(zen, "mcp", "--read-only", "--print-config"))["mcpServers"]["task-zen"]
+    if server != {"command": str(zen), "args": ["mcp", "--read-only"], "env": {"TASK_ZEN_DIR": str(shared)}}:
+        raise SystemExit("The MCP profile lost its selected directory or command.")
+    if "add_task" not in run(zen, "mcp", "--list-tools") or "add_task" in run(zen, "mcp", "--read-only", "--list-tools"):
+        raise SystemExit("Unexpected MCP access mode.")
+    if "install" not in run(zen, "spotlight", "--help"):
+        raise SystemExit("Missing Spotlight commands.")
     run(zen, "add", "Pay all my bills tomorrow at 4 pm", "-p", "trial")
     linked = json.loads(run(zen, "list", "--json"))
     if linked[0]["custom_fields"] != {"zenDueTime": "16:00", "zenAlertMinutes": 0} or (home / ".todo").exists():
@@ -67,6 +75,37 @@ def verify(directory: Path) -> None:
     run(installer, "update")
     if saved != run(exe, "list", "--json") or linked != json.loads(run(zen, "list", "--json")):
         raise SystemExit("Update changed task data.")
+    if sys.platform == "darwin":
+        app = home / "Applications" / "Task Zen Search.app"
+        run(zen, "spotlight", "install")
+        if not app.is_dir() or "Spotlight off" not in run(zen, "spotlight", "status"):
+            raise SystemExit("Expected a private Mac companion with task indexing off.")
+        try:
+            # This additional check publishes only this temporary profile's
+            # synthetic titles to the local index, then removes them.
+            if os.environ.get("TASK_ZEN_TEST_INDEX") == "1":
+                def expect_count(number: int) -> None:
+                    for _ in range(15):
+                        if run(app / "Contents/MacOS/TaskZenSearch", "--count").strip() == str(number):
+                            return
+                        time.sleep(0.5)
+                    raise SystemExit(f"Expected {number} synthetic Spotlight results.")
+
+                run(zen, "spotlight", "enable")
+                expect_count(1)
+                run(zen, "add", "Practice Spotlight #garden")
+                run(zen, "spotlight", "refresh")
+                expect_count(2)
+                run(zen, "done", "2")
+                run(zen, "spotlight", "refresh")
+                expect_count(1)
+                run(zen, "spotlight", "disable")
+                expect_count(0)
+                print("Core Spotlight added, refreshed and removed synthetic titles.")
+        finally:
+            run(zen, "spotlight", "uninstall")
+        if app.exists() or not (shared / "projects/trial.md").exists():
+            raise SystemExit("Check the Mac companion uninstall.")
     run(exe, "completion", "install", "--shell", "zsh")
     run(exe, "completion", "uninstall", "--shell", "zsh")
     terminal_home = directory / "terminal"

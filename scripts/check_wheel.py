@@ -15,6 +15,8 @@ def check_wheel(path: Path) -> None:
             "theme_presets/*.yaml",
             "tui/*.tcss",
             "query_syntax.md",
+            "macos/*.swift",
+            "macos/*.icns",
             "web*/static/**/*",
             "web*/templates/*.html",
         )
@@ -31,6 +33,10 @@ def check_wheel(path: Path) -> None:
             raise SystemExit(f"Unexpected package files: {sorted(unexpected)}")
     required = {
         "todo_cli/cli/tasks.py",
+        "todo_cli/cli/mcp_server.py",
+        "todo_cli/cli/spotlight.py",
+        "todo_cli/macos/TaskZenSearch.swift",
+        "todo_cli/macos/Zen.icns",
         "todo_cli/query_syntax.md",
         "todo_cli/tui/workspace.tcss",
         "todo_cli/tui/editor.tcss",

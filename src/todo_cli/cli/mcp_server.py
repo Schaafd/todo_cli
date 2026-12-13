@@ -2,7 +2,6 @@
 
 import json
 import os
-import shutil
 import sys
 from collections import Counter
 from datetime import date
@@ -38,6 +37,7 @@ from ..services.operation_history import OperationHistory
 from ..services.query_engine import QueryEngine
 from ..services.recommendations import TaskRecommendationEngine
 from ..validation import validate_task_text
+from .local_client import local_command
 
 READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 ADD = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
@@ -361,23 +361,11 @@ def build_server(config: ConfigModel, *, read_only: bool = False) -> FastMCP:
 
 
 def client_config(ctx: click.Context, read_only: bool) -> Data:
-    root = ctx.find_root()
-    zen = root.info_name == "todo-zen"
-    name = "todo-zen" if zen else "todo"
-    # Pin the command the user actually ran, even if PATH has an older install.
-    invoked = Path(sys.argv[0])
-    binary = (
-        invoked
-        if invoked.stem == name and invoked.is_file()
-        else Path(shutil.which(name) or Path(sys.executable).with_name(name))
-    )
-    args = []
-    if not zen and root.params.get("config"):
-        args.extend(["--config", str(Path(root.params["config"]).expanduser().absolute())])
+    zen, binary, args = local_command(ctx)
     args.append("mcp")
     if read_only:
         args.append("--read-only")
-    entry: Data = {"command": str(binary.absolute()), "args": args}
+    entry: Data = {"command": str(binary), "args": args}
     if zen and os.getenv("TASK_ZEN_DIR"):
         entry["env"] = {"TASK_ZEN_DIR": os.environ["TASK_ZEN_DIR"]}
     return {"mcpServers": {"task-zen" if zen else "todo": entry}}
