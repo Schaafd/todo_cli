@@ -3,6 +3,7 @@ import Combine
 import EventKit
 import AVFAudio
 import AuthenticationServices
+import CoreSpotlight
 
 struct Workspace: View {
     @EnvironmentObject private var desk: Desk
@@ -135,6 +136,12 @@ struct Workspace: View {
             if library.blocked == nil { library.alerts.refresh(library.vault) }
         }
         .modifier(OpenFromAlert(alerts: library.alerts))
+        .onContinueUserActivity(CSSearchableItemActionType) { activity in
+            guard library.settings.spotlight == true,
+                  let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
+            do { try ZenActions.open(identifier, in: desk) }
+            catch { library.error = error.localizedDescription }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
             if !library.vault.routes.isEmpty { library.scheduleSync() }
         }

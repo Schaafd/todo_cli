@@ -99,6 +99,10 @@
 		B59CA82E62111066FB6584F8 /* Playback.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE4341EFA8D61FD84007B1AF /* Playback.swift */; };
 		F2123E23AEE642444814E887 /* SoundscapeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CABF93A109F7860894F532A6 /* SoundscapeView.swift */; };
 		0CE86F237A6D4CFD7B3E0037 /* Glass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 081E2FDFA4360CE3D499F3FE /* Glass.swift */; };
+		041A20E69C7873E75D8DC62D /* Shortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = E58DEEAA10D16DF7224367ED /* Shortcuts.swift */; };
+		5A8F87F848A702B31F6AD099 /* TaskIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AE3F2FAD00ED212007650C /* TaskIdentity.swift */; };
+		87415A8B2F063683583F1680 /* Spotlight.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21E85699B3C3D8DF4CA4AC16 /* Spotlight.swift */; };
+		354E7DA827A8BEBE9CBF7A0F /* SearchSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFA34033F4861A3FFD85151E /* SearchSettings.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -214,6 +218,10 @@
 		AE4341EFA8D61FD84007B1AF /* Playback.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Playback.swift; sourceTree = "<group>"; };
 		CABF93A109F7860894F532A6 /* SoundscapeView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SoundscapeView.swift; sourceTree = "<group>"; };
 		081E2FDFA4360CE3D499F3FE /* Glass.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Glass.swift; sourceTree = "<group>"; };
+		E58DEEAA10D16DF7224367ED /* Shortcuts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Shortcuts.swift; sourceTree = "<group>"; };
+		C0AE3F2FAD00ED212007650C /* TaskIdentity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskIdentity.swift; sourceTree = "<group>"; };
+		21E85699B3C3D8DF4CA4AC16 /* Spotlight.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Spotlight.swift; sourceTree = "<group>"; };
+		FFA34033F4861A3FFD85151E /* SearchSettings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SearchSettings.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -268,6 +276,8 @@
 		5FE9B48921A4117539B41C9B /* Apple */ = {
 			isa = PBXGroup;
 			children = (
+				21E85699B3C3D8DF4CA4AC16 /* Spotlight.swift */,
+				E58DEEAA10D16DF7224367ED /* Shortcuts.swift */,
 				AE4341EFA8D61FD84007B1AF /* Playback.swift */,
 				C967B2418A59E002F791F152 /* AppleAccount.swift */,
 				5C695467DB8CE49405F99A93 /* TaskAlerts.swift */,
@@ -301,6 +311,7 @@
 		8713D27B4DB21B2849B3DE52 /* Core */ = {
 			isa = PBXGroup;
 			children = (
+				C0AE3F2FAD00ED212007650C /* TaskIdentity.swift */,
 				D2DBBC37579429D21E0C75B2 /* Soundscape.swift */,
 				28E0B368928E695091DE5E43 /* Agenda.swift */,
 				074EC5A320E6C7064409C349 /* Book.swift */,
@@ -326,6 +337,7 @@
 		9A61A68BC49D6C79D54C0917 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				FFA34033F4861A3FFD85151E /* SearchSettings.swift */,
 				081E2FDFA4360CE3D499F3FE /* Glass.swift */,
 				CABF93A109F7860894F532A6 /* SoundscapeView.swift */,
 				83EEEF252B8960ABB5CBA389 /* AccountView.swift */,
@@ -631,6 +643,10 @@
 				B59CA82E62111066FB6584F8 /* Playback.swift in Sources */,
 				F2123E23AEE642444814E887 /* SoundscapeView.swift in Sources */,
 				0CE86F237A6D4CFD7B3E0037 /* Glass.swift in Sources */,
+				041A20E69C7873E75D8DC62D /* Shortcuts.swift in Sources */,
+				5A8F87F848A702B31F6AD099 /* TaskIdentity.swift in Sources */,
+				87415A8B2F063683583F1680 /* Spotlight.swift in Sources */,
+				354E7DA827A8BEBE9CBF7A0F /* SearchSettings.swift in Sources */,
 				0B3BE12158D08EC68F9F967E /* Sound.swift in Sources */,
 				AC9A8C0B5BCEE204AF4CAEC5 /* TaskZenApp.swift in Sources */,
 				2F1417D2DD10178E8E86281A /* ReminderControls.swift in Sources */,

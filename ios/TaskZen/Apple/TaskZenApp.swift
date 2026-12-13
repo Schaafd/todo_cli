@@ -1,4 +1,5 @@
 import SwiftUI
+import AppIntents
 
 @main
 @MainActor
@@ -17,13 +18,19 @@ struct TaskZenApp: App {
         #endif
         #if DEBUG && targetEnvironment(simulator)
         let fixture = ProcessInfo.processInfo.arguments.contains("--zen-blank")
-        workspace.alerts.start(sample: workspace.isPreview || fixture)
         if fixture { workspace.plus.useSample(unlocked: false) }
         #else
-        workspace.alerts.start(sample: workspace.isPreview)
+        let fixture = false
         #endif
+        let sample = workspace.isPreview || fixture
+        workspace.alerts.start(sample: sample)
         workspace.plus.start()
         let state = Desk(workspace)
+        if !sample {
+            ZenActions.active = state
+            ZenShortcuts.updateAppShortcutParameters()
+            workspace.searchIndex.start(workspace.vault)
+        }
         #if DEBUG && targetEnvironment(simulator)
         let flags = ProcessInfo.processInfo.arguments
         if flags.contains("--zen-sample") && flags.contains("--zen-projects") {

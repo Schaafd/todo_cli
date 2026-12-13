@@ -80,6 +80,7 @@ enum ZenCheck {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try upgradeFrom1_0(root)
         try soundscapes()
+        try searchIdentity()
         try roundtrip(root)
         try searchAndRecovery(root)
         try await searchCancellation()
@@ -693,6 +694,7 @@ extension ZenCheck {
         check(vault.book.items[1]?.spent == 10)
         try vault.undo()
         check(vault.book == book)
+        vault.preferences.spotlight = true
         try disk.persist(vault)
         try disk.persist(vault, snapshot: true)
         try vault.edit("Completed") { try $0.toggle(1, now: now) }
@@ -702,13 +704,44 @@ extension ZenCheck {
         try Data("corrupt".utf8).write(to: directory.appendingPathComponent("workspace.json"))
         mustFail { _ = try disk.load() }
         let recovered = try disk.restore(previous: true)
-        check(recovered.book == book && recovered.routes.isEmpty)
+        check(recovered.book == book && recovered.routes.isEmpty && recovered.preferences.spotlight == nil)
         let manual = try disk.restore(previous: false)
-        check(manual.book == book)
+        check(manual.book == book && manual.preferences.spotlight == nil)
     }
 }
 
 extension ZenCheck {
+    static func searchIdentity() throws {
+        var book = Book()
+        var item = Item("Bring sketchbook", id: 1, now: now)
+        item.setText("description", "Private note")
+        try book.save(item)
+        let key = item.shortcutID
+        check(book.itemForShortcut(key)?.id == item.id)
+        check(book.itemForShortcut("task.1.") == nil)
+        check(book.itemForShortcut("task.01." + item.text("created")) == nil)
+        item.title = "Bring paints"
+        item.project = "studio"
+        try book.save(item)
+        check(book.itemForShortcut(key)?.project == "studio")
+        let results = SearchRecord.catalog(book)
+        check(results.count == 1 && results[key]?.title == "Bring paints" && results[key]?.project == "studio")
+        try book.toggle(1)
+        check(SearchRecord.catalog(book).isEmpty)
+        try book.toggle(1)
+        check(SearchRecord.catalog(book).count == 1)
+        item.archived = true
+        try book.save(item)
+        check(SearchRecord.catalog(book).isEmpty)
+        item.archived = false
+        item.setStatus(.cancelled)
+        try book.save(item)
+        check(SearchRecord.catalog(book).isEmpty)
+        try book.delete(1)
+        try book.save(Item("Another task", id: 1, now: now.addingTimeInterval(60)))
+        check(book.itemForShortcut(key) == nil)
+    }
+
     static func identityAndNotes() throws {
         var vault = Vault()
         try vault.edit("New") { book in

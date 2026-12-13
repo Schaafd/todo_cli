@@ -91,6 +91,7 @@ final class Library: ObservableObject {
 
     let reminders = Reminders()
     let alerts = TaskAlerts()
+    let searchIndex = TaskIndex()
     let plus = PlusStore()
     private var membership: AnyCancellable?
     var hasPlus: Bool { plus.unlocked }
@@ -143,8 +144,10 @@ final class Library: ObservableObject {
         try disk?.persist(next)
         let changed = vault.book != next.book || vault.routes != next.routes || vault.drive != next.drive
         let sessionChanged = vault.session != next.session
+        let indexChanged = vault.preferences.spotlight != next.preferences.spotlight
         if changed { generation += 1 }
         vault = next
+        if changed || indexChanged { searchIndex.refresh(next) }
         if changed { alerts.refresh(next) }
         if sessionChanged { stalledSession = nil; scheduleFocus() }
     }
@@ -232,6 +235,7 @@ final class Library: ObservableObject {
             scheduleFocus()
             generation += 1
             alerts.refresh(vault)
+            searchIndex.refresh(vault, rebuild: true)
             inform("Restored locally. Sync is disconnected.")
         } catch { self.error = error.localizedDescription }
     }
@@ -241,6 +245,7 @@ final class Library: ObservableObject {
         scheduleFocus()
         if active {
             if blocked == nil { alerts.refresh(vault) }
+            if searchIndex.problem != nil { searchIndex.refresh(vault, rebuild: true) }
             Task { await plus.refresh() }
             scheduleSync(delay: 0.3)
         } else { scheduled?.cancel() }

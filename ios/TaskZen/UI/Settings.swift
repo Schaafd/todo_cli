@@ -35,6 +35,9 @@ struct SettingsView: View {
             }
             Section {
                 AccountLink(account: desk.account)
+                NavigationLink { SearchSettings(index: library.searchIndex) } label: {
+                    Label("Siri & Search", systemImage: "magnifyingglass")
+                }.accessibilityIdentifier("siri-settings")
                 NavigationLink { Membership(store: library.plus) } label: {
                     HStack {
                         Label("Task Zen Plus", systemImage: "sparkles")

@@ -1,6 +1,7 @@
 import XCTest
 import AVFAudio
 import AuthenticationServices
+import AppIntents
 import Metal
 import EventKit
 import UIKit
@@ -17,7 +18,101 @@ private actor MemoryProfileStore: ProfileStorage {
     func write(_ entry: ProfileRecord?) { value = entry }
 }
 
+private actor TestIndex: TaskIndexing {
+    private(set) var records: [String: SearchRecord] = [:]
+    func update(_ book: Book?, rebuild: Bool) async -> Int {
+        await Task.yield()
+        records = book.map(SearchRecord.catalog) ?? [:]
+        return records.count
+    }
+}
+
 final class AppleTests: XCTestCase {
+    @MainActor
+    func testShortcutsUseOneWorkspaceAndCompleteOnlyOnce() async throws {
+        var preview = Vault()
+        preview.preferences.chime = false
+        preview.preferences.haptics = false
+        let library = Library(preview: preview)
+        let desk = Desk(library)
+        let original = ZenActions.active
+        ZenActions.active = desk
+        defer { ZenActions.active = original }
+        XCTAssertEqual(ZenShortcuts.appShortcuts.count, 7)
+        XCTAssertEqual(Set(ZenList.allCases.map(\.lens)), Set(Lens.allCases))
+        let add = AddZenTask()
+        add.text = "Pay all my bills tomorrow at 4 pm #home"
+        _ = try await add.perform()
+        let item = try XCTUnwrap(library.book.items[1])
+        XCTAssertEqual(item.project, "home")
+        XCTAssertEqual(item.due, Day.shift(1))
+        XCTAssertEqual(item.clock, "16:00")
+        XCTAssertEqual(item.alertLead, .onTime)
+        let query = try await ZenTaskQuery().entities(matching: "bills")
+        XCTAssertEqual(query.map(\.id), [item.shortcutID])
+        let project = OpenZenProject()
+        project.target = ZenProjectEntity(id: "home")
+        _ = try await project.perform()
+        XCTAssertEqual(desk.project, "home")
+        let search = SearchZenTasks()
+        search.query = "bills"
+        _ = try await search.perform()
+        XCTAssertEqual(desk.agenda.rows.map(\.id), [item.id])
+        let complete = CompleteZenTask()
+        complete.task = try XCTUnwrap(query.first)
+        _ = try await complete.perform()
+        _ = try await complete.perform()
+        XCTAssertTrue(library.book.items[1]?.done == true)
+        library.undo()
+        XCTAssertTrue(library.book.items[1]?.open == true)
+        let open = OpenZenTask()
+        open.target = ZenTaskEntity(item)
+        _ = try await open.perform()
+        XCTAssertEqual(desk.selection, item.id)
+        let panel = desk.panel?.id
+        XCTAssertNotNil(panel)
+        XCTAssertThrowsError(try ZenActions.complete(item.shortcutID, in: desk))
+        XCTAssertEqual(desk.panel?.id, panel)
+        XCTAssertThrowsError(try ZenActions.open("task.1.reused", in: desk))
+        desk.panel = nil
+        let list = ShowZenList()
+        list.list = .week
+        _ = try await list.perform()
+        XCTAssertEqual(desk.lens, .week)
+        let focus = FocusZen()
+        focus.minutes = 15
+        focus.task = ZenTaskEntity(item)
+        _ = try await focus.perform()
+        XCTAssertEqual(library.vault.session?.taskID, 1)
+        XCTAssertEqual(library.vault.session?.planned, 15 * 60)
+    }
+
+    @MainActor
+    func testPrivateSearchOptInEditUndoAndDeletionDuringUpdate() async throws {
+        let library = Library(preview: Vault())
+        let index = library.searchIndex
+        let writer = TestIndex()
+        index.start(library.vault, writer: writer)
+        XCTAssertTrue(library.edit("Add") { try $0.save(Item("Read proofs", id: 1)) })
+        while index.working { await Task.yield() }
+        XCTAssertEqual(index.count, 0)
+        library.preference(\.spotlight, true)
+        while index.working { await Task.yield() }
+        XCTAssertEqual(index.count, 1)
+        XCTAssertTrue(library.edit("Done") { try $0.toggle(1) })
+        while index.working { await Task.yield() }
+        XCTAssertEqual(index.count, 0)
+        library.undo()
+        while index.working { await Task.yield() }
+        XCTAssertEqual(index.count, 1)
+        XCTAssertTrue(library.edit("New") { try $0.save(Item("Send cover", id: 2)) })
+        library.preference(\.spotlight, false)
+        while index.working { await Task.yield() }
+        let results = await writer.records
+        XCTAssertTrue(results.isEmpty)
+        XCTAssertEqual(index.count, 0)
+    }
+
     @MainActor
     func testAppleProfileIsLocalOptionalAndBoundToTheCorrectUser() async throws {
         let storage = MemoryProfileStore()

@@ -23,6 +23,7 @@ struct Preferences: Equatable, Codable {
     var soundscape: Soundscape?
     var chimeStyle: Chime?
     var chimeInSilentMode: Bool?
+    var spotlight: Bool?
     var mix: Soundscape {
         get { (soundscape ?? Soundscape(musicLevel: volume)).valid }
         set {
@@ -208,6 +209,8 @@ struct VaultDisk {
         saved.drive = nil
         saved.routes = []
         saved.session = nil
+        // A snapshot cannot re-enable task title indexing on this device.
+        saved.preferences.spotlight = nil
         if FileManager.default.fileExists(atPath: current.path) {
             let safety = directory.appendingPathComponent("before-restore-\(UUID().uuidString).json")
             try write(Data(contentsOf: current), to: safety)
