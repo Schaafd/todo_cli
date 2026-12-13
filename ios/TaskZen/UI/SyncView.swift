@@ -237,6 +237,13 @@ private struct ReviewChanges: View {
                 LabeledContent("Incoming", value: String(review.received))
                 LabeledContent("Outgoing", value: String(review.sent))
                 if review.linked > 0 { LabeledContent("Identical pairs", value: String(review.linked)) }
+                if !review.changes.isEmpty {
+                    NavigationLink {
+                        PlannedChanges(review: review)
+                    } label: {
+                        Label("Review \(review.changes.count) tasks", systemImage: "list.bullet.rectangle")
+                    }
+                }
             } footer: {
                 Text(review.isDrive ?
                      "This connects every project to the folder. New tasks, edits, completions and confirmed local deletions will be written to its Markdown files." :
@@ -306,5 +313,51 @@ private struct ReviewChanges: View {
                 }
             }
         }.buttonStyle(.plain).accessibilityAddTraits(decisions[conflict.id] == choice ? .isSelected : [])
+    }
+}
+
+private struct PlannedChanges: View {
+    let review: SyncReview
+    @State private var filter = ""
+
+    var body: some View {
+        let rows = review.changes.filter {
+            filter.isEmpty || $0.task.searchable.localizedStandardContains(filter) ||
+            $0.direction.localizedCaseInsensitiveContains(filter)
+        }
+        List {
+            Section {
+                ForEach(rows) { change in
+                    let task = change.task
+                    DisclosureGroup {
+                        LabeledContent("Status", value: task.status.label)
+                        LabeledContent("Priority", value: task.priority.label)
+                        if let due = task.due { LabeledContent("Due day", value: due) }
+                        if review.isDrive {
+                            if let markdown = try? Markdown.line(task) {
+                                Text(markdown).font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
+                            }
+                        } else if let note = ReminderFields(task).body.nonempty {
+                            Text(note).textSelection(.enabled)
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(task.title).foregroundStyle(.primary)
+                            Text("\(change.direction) · \(review.local.label(task.project)) · #\(task.id)")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } header: {
+                Text(review.title)
+            } footer: {
+                Text(review.isDrive
+                     ? "Expand a task to see its Markdown. The folder also contains each project’s header and prose."
+                     : "Expand a task to see the text and fields shared with this Reminders list. Linked pairs share future edits.")
+            }
+        }
+        .navigationTitle("Planned changes")
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $filter, prompt: "Task, project or action")
     }
 }

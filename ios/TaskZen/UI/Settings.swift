@@ -155,7 +155,8 @@ struct ShortcutsView: View {
                 shortcut("s / r", "Change order / sync")
                 shortcut("v / m", "Portals / switch mode")
                 shortcut(":   ⌘K", "Command prompt")
-                shortcut("⌘S", "Save in the editor")
+                shortcut("⌘S / Ctrl+S", "Save in the editor")
+                shortcut("Ctrl+N", "Focus the subtask field")
                 shortcut("Esc / ?", "Back / help")
                 shortcut("q", "Return to Calm")
             }

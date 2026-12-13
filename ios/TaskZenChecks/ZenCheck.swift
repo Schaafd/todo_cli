@@ -22,7 +22,29 @@ enum ZenCheck {
             var mobile = drive.book
             try mobile.toggle(1)
             try mobile.save(Capture.parse("Hang art #gallery [pin]", id: mobile.next, project: "studio"))
-            try drive.apply(DrivePlan.make(base: drive.book, local: mobile, remote: drive.book), at: root)
+            let initial = ReminderFields(try mobile.item(2))
+            let row = RemoteRow(identifier: "g", fingerprint: "g1", fields: initial)
+            let paired = try ReminderPlan.make(book: mobile, route: Route(id: "r", name: "Gallery", project: "gallery"), rows: [row])
+            let export = try DrivePlan.make(base: drive.book, local: paired.merged, remote: drive.book)
+            try drive.apply(export, at: root)
+            let disk = VaultDisk(directory: URL(fileURLWithPath: CommandLine.arguments[3]))
+            try disk.persist(Vault(book: export.merged, routes: [paired.route]))
+            return
+        }
+        if CommandLine.arguments[1] == "--bridge-return" {
+            let root = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+            let disk = VaultDisk(directory: URL(fileURLWithPath: CommandLine.arguments[3]))
+            let previous = try disk.load()
+            let incoming = try DriveFiles.read(at: root)
+            let plan = try DrivePlan.make(base: previous.book, local: previous.book, remote: incoming.book)
+            check(plan.issues.isEmpty && plan.received == 1 && plan.updates.isEmpty)
+            let before = try previous.book.item(2)
+            let after = try plan.merged.item(2)
+            check(before.text("created") == after.text("created"))
+            let row = RemoteRow(identifier: "g", fingerprint: "g1", fields: ReminderFields(before))
+            let sync = try ReminderPlan.make(book: plan.merged, route: previous.routes[0], rows: [row])
+            check(sync.issues.isEmpty && sync.sent == 1)
+            check(sync.operations[0].original?.identifier == "g" && sync.operations[0].fields?.title == "Hang the prints")
             return
         }
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
@@ -84,7 +106,10 @@ extension ZenCheck {
         defer { try? FileManager.default.removeItem(at: root) }
         let connection = try DriveConnection.make(for: root)
         let empty = try connection.coordinated(write: false) { try DriveFiles.read(at: $0) }
-        check(empty.book == Book())
+        check(empty.book == Book() && !empty.hasDirectory)
+        try empty.apply(DrivePlan.make(base: Book(), local: Book(), remote: Book()), at: root)
+        let prepared = try DriveFiles.read(at: root)
+        check(prepared.hasDirectory && prepared.originals.isEmpty)
         var book = Book()
         var one = Item("Call the studio", id: 1, now: now)
         one.due = "2026-12-12"
@@ -265,6 +290,14 @@ extension ZenCheck {
         let view = Agenda(book, lens: .open, project: nil, order: .agenda, query: "", now: now)
         check(view.rows.map(\.id) == [2, 3, 1])
         check(view.open == 3 && view.counts[.overdue] == 1 && view.counts[.week] == 1)
+        var progress = book
+        try progress.toggle(1, now: now)
+        let today = Agenda(progress, lens: .today, project: "studio", order: .agenda, query: "", now: now)
+        check(today.listTotal == 1 && today.listDone == 1 && today.listProgress == 1 && today.progress == 0.5)
+        for lens in Lens.allCases {
+            let scoped = Agenda(progress, lens: lens, project: nil, order: .agenda, query: "", now: now)
+            check(scoped.counts[lens, default: 0] == scoped.rows.count)
+        }
         var session = FocusSession(minutes: 10, task: book.items[1], now: now)
         session.toggle(at: now.addingTimeInterval(75))
         check(session.left(at: now.addingTimeInterval(300)) == 525)
@@ -329,6 +362,8 @@ extension ZenCheck {
     }
 
     static func inputs() throws {
+        check(Day.sameInstant("2026-12-12T15:00:00.543Z", "2026-12-12T09:00:00.543000-06:00"))
+        check(!Day.sameInstant("2026-12-12T15:00:00.544Z", "2026-12-12T09:00:00.543000-06:00"))
         for day in ["2000-02-29", "2024-02-29", "2027-01-31", "2028-12-31"] { check(Day.valid(day)) }
         for day in ["0000-12-31", "2026-2-2", "2026-11-31", "2026-13-01", "1900-02-29",
                     "2026-02-29", "2030-1x-10", "2027-00-10", "2026-10-00"] { check(!Day.valid(day)) }

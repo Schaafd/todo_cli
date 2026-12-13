@@ -23,6 +23,7 @@ struct CheckButton: View {
                     } else if terminal {
                         Text("[\(item.status.mark)]").font(.system(.callout, design: .monospaced).weight(.semibold))
                             .foregroundStyle(item.done ? Color.jade : item.priority.tint)
+                            .lineLimit(1).minimumScaleFactor(0.35)
                     } else {
                         Image(systemName: item.status.symbol)
                             .font(.system(size: 24, weight: .light))
@@ -153,6 +154,7 @@ struct CalmRow: View {
 struct EmptyAgenda: View {
     @EnvironmentObject private var desk: Desk
     let agenda: Agenda
+    @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         VStack(spacing: 12) {
             if let problem = agenda.problem {
@@ -163,7 +165,8 @@ struct EmptyAgenda: View {
                     .font(desk.terminal ? .system(.headline, design: .monospaced) : .system(.title2, design: .serif))
                     .foregroundStyle(Color.cream)
             }
-            HStack(spacing: 16) {
+            let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 16))
+            layout {
                 if !desk.query.isEmpty {
                     Button("Clear filter") { desk.query = ""; desk.selectFirst() }
                 } else {
@@ -196,16 +199,22 @@ struct ListHeading: View {
                     desk.show(.insights)
                 } label: {
                     HStack(spacing: 9) {
-                        ZStack {
-                            Circle().stroke(.white.opacity(0.24), lineWidth: 2.6)
-                            Circle().trim(from: 0, to: agenda.progress)
-                                .stroke(desk.scene.highlight, style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
-                                .rotationEffect(.degrees(-90))
-                        }.frame(width: 18, height: 18)
-                        ViewThatFits(in: .horizontal) {
-                            Text("\(agenda.done) of \(agenda.done + agenda.open) complete")
-                            Text("\(agenda.done)/\(agenda.done + agenda.open)")
-                        }.font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.94))
+                        if agenda.showsListProgress && agenda.listTotal > 0 {
+                            ZStack {
+                                Circle().stroke(.white.opacity(0.24), lineWidth: 2.6)
+                                Circle().trim(from: 0, to: agenda.listProgress)
+                                    .stroke(desk.scene.highlight, style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+                                    .rotationEffect(.degrees(-90))
+                            }.frame(width: 18, height: 18)
+                            ViewThatFits(in: .horizontal) {
+                                Text("\(agenda.listDone) of \(agenda.listTotal) complete")
+                                Text("\(agenda.listDone)/\(agenda.listTotal)")
+                            }.font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.94))
+                        } else {
+                            Image(systemName: "chart.bar").accessibilityHidden(true)
+                            Text(agenda.rows.count == 1 ? "1 task" : "\(agenda.rows.count) tasks")
+                                .font(.subheadline.weight(.medium))
+                        }
                     }.frame(minHeight: 44)
                 }.buttonStyle(.plain).accessibilityHint("Open activity")
                 Spacer(minLength: 0)
@@ -277,12 +286,19 @@ struct CalmList: View {
                                            startPoint: .top, endPoint: .bottom)
                                 .frame(height: 72).offset(y: first-40)
                             desk.scene.shade.opacity(opaque || library.settings.contrast ? 1 : 0.72)
-                                .frame(height: max(0, size.size.height - first - 32)).offset(y: first+32)
+                                .frame(height: max(0, size.size.height - first - 32) + 200).offset(y: first+32)
                         }
                     }
                 }
             }
             .scrollIndicators(.hidden)
+            .mask {
+                VStack(spacing: 0) {
+                    Color.white
+                    LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: opaque ? 0 : 18)
+                }
+            }
             .refreshable { await library.sync() }
             .onChange(of: desk.jump) { _, id in
                 if let id {

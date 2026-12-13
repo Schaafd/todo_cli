@@ -81,7 +81,7 @@ struct CalmHero: View {
             if desk.project != nil && desk.lens != .open {
                 Text(desk.lens.title).font(.headline).foregroundStyle(Color.cream)
             }
-            if height >= 198 && library.settings.quotes && !type.isAccessibilitySize { QuoteLine() }
+            if height >= (wide ? 145 : 198) && library.settings.quotes && !type.isAccessibilitySize { QuoteLine() }
             if !wide && !type.isAccessibilitySize {
                 Spacer(minLength: 0)
             }
@@ -208,7 +208,7 @@ struct SanctuaryView: View {
         if wide {
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
-                    Wordmark(narrow: size.width < 708)
+                    Wordmark(narrow: size.width < 640 || (size.width < 758 && (library.syncProblem != nil || library.review != nil)))
                     ScrollView {
                         CalmHero(height: min(212, size.height * 0.30), wide: true)
                             .padding(.horizontal, 21)
@@ -224,7 +224,7 @@ struct SanctuaryView: View {
                                 .font(.subheadline).tint(desk.scene.highlight).frame(minHeight: 44)
                         }.padding(.horizontal).padding(.bottom, 16)
                     }
-                    if desk.picking { BulkActions() } else { Dock(compact: size.width < 800) }
+                    if desk.picking { BulkActions() } else { Dock(compact: size.width < 686) }
                 }.frame(width: floor(size.width * 0.45))
                 VStack(spacing: 0) {
                     HStack {

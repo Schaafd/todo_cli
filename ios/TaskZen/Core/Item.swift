@@ -117,7 +117,19 @@ enum Day {
     }
 
     static func stamp(_ date: Date = .now) -> String {
-        date.ISO8601Format(.init(includingFractionalSeconds: true))
+        // Match datetime.isoformat() in the CLI. This avoids rewriting valid
+        // timestamps simply because Python spells UTC differently.
+        let value = date.ISO8601Format(.init(includingFractionalSeconds: true))
+        guard value.hasSuffix("Z"), let point = value.firstIndex(of: ".") else { return value }
+        let fraction = String(value[value.index(after: point)...].dropLast().prefix(6))
+            .padding(toLength: 6, withPad: "0", startingAt: 0)
+        return String(value[..<point]) + (fraction == "000000" ? "" : "." + fraction) + "+00:00"
+    }
+
+    static func sameInstant(_ first: String, _ second: String) -> Bool {
+        if first == second { return true }
+        guard let a = instant(first), let b = instant(second) else { return false }
+        return abs(a.timeIntervalSince(b)) < 0.000001
     }
 
     static func instant(_ stamp: String) -> Date? {

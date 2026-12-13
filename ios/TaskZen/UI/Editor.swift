@@ -216,6 +216,15 @@ struct Editor: View {
                 Button("Done") { field = nil }
             }
         }
+        .onKeyPress(phases: .down) { key in
+            guard key.modifiers.contains(.control) else { return .ignored }
+            switch key.key {
+            case "s": if !draft.task.title.trimmed.isEmpty { save() }
+            case "n": field = .child
+            default: return .ignored
+            }
+            return .handled
+        }
         .interactiveDismissDisabled(dirty)
         .onAppear { if original == nil && draft.task.title.isEmpty { field = .name } }
         .confirmationDialog("Discard your edits?", isPresented: $askDiscard, titleVisibility: .visible) {

@@ -5,6 +5,7 @@ import Darwin
 /// layout used by todo --config. No account credentials or private containers.
 struct DriveFiles: Sendable {
     var book = Book()
+    private(set) var hasDirectory = false
     var originals: [String: Data] = [:]
     private static let fm = FileManager.default
 
@@ -22,6 +23,7 @@ struct DriveFiles: Sendable {
               try directory.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else {
             throw ZenError("The projects folder must be a regular directory.")
         }
+        result.hasDirectory = true
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey,
                                          .ubiquitousItemDownloadingStatusKey, .ubiquitousItemHasUnresolvedConflictsKey]
         let files = try fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(keys))
@@ -59,7 +61,7 @@ struct DriveFiles: Sendable {
     /// Files providers, the byte comparison also catches uncoordinated edits.
     func apply(_ plan: DrivePlan, at root: URL) throws {
         guard plan.issues.isEmpty else { throw ZenError("Review the conflicting changes first.") }
-        guard !plan.updates.isEmpty else { return }
+        guard !plan.updates.isEmpty || !hasDirectory else { return }
         let lock = root.appendingPathComponent(".write.lock")
         let fd = open(lock.path, O_CREAT | O_RDWR | O_NOFOLLOW, 0o600)
         guard fd >= 0 else { throw ZenError("This folder isn’t writable. Choose a folder where you can save files.") }

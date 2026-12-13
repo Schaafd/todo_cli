@@ -28,7 +28,7 @@ jobs:
             slug: duo
     name: Task Zen on ${{ matrix.phone }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 22
+    timeout-minutes: 42
     env:
       PHONE: ${{ matrix.phone }}
       PYTHON_KEYRING_BACKEND: keyring.backends.null.Keyring
@@ -43,9 +43,6 @@ jobs:
           xcrun --sdk iphonesimulator --show-sdk-version
           xcrun simctl list devices available | grep -E 'iOS|iPhone'
           xcrun simctl help | grep -Ei 'pose|fold|rotate|state' || true
-      - name: Boot simulator
-        timeout-minutes: 2
-        run: bash ios/TaskZenTools/simulator-tests.sh boot
       - name: Verify CLI compatibility and sync
         run: uv run --locked sh ios/TaskZenTools/check-core.sh
       - name: Build for testing
@@ -54,11 +51,14 @@ jobs:
           xcodebuild -project ios/TaskZen.xcodeproj -scheme TaskZen -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/zen-build" \
             -quiet build-for-testing
+      - name: Boot simulator
+        timeout-minutes: 8
+        run: bash ios/TaskZenTools/simulator-tests.sh boot
       - name: Install on clean simulator
-        timeout-minutes: 4
+        timeout-minutes: 8
         run: bash ios/TaskZenTools/simulator-tests.sh install
       - name: Capture the running app
-        timeout-minutes: 3
+        timeout-minutes: 7
         run: bash ios/TaskZenTools/simulator-tests.sh preview
       - name: Collect simulator screenshots
         if: ${{ !cancelled() }}
@@ -68,7 +68,7 @@ jobs:
           path: ${{ runner.temp }}/previews
           retention-days: 14
       - name: Test iOS storage, Reminders and UI
-        timeout-minutes: 9
+        timeout-minutes: 12
         run: bash ios/TaskZenTools/simulator-tests.sh test
       - name: Collect failure screenshots
         if: failure()

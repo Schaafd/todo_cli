@@ -15,8 +15,16 @@ struct TaskZenApp: App {
         #else
         workspace = Library()
         #endif
+        let state = Desk(workspace)
+        #if DEBUG && targetEnvironment(simulator)
+        let flags = ProcessInfo.processInfo.arguments
+        if flags.contains("--zen-sample") && flags.contains("--zen-projects") {
+            state.showProjects = true
+            state.portal = true
+        }
+        #endif
         _library = StateObject(wrappedValue: workspace)
-        _desk = StateObject(wrappedValue: Desk(workspace))
+        _desk = StateObject(wrappedValue: state)
     }
 
     var body: some Scene {

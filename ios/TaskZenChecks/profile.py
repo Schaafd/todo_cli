@@ -35,11 +35,13 @@ with tempfile.TemporaryDirectory() as temp:
     zen("--config", "wrong.yaml", "info", expect=False)
     zen("backup", "create", "--name", "bridge")
     assert not (folder / "backups").exists() and not (folder / "config.yaml").exists()
-    subprocess.run([checker, "--bridge", folder], env=env, check=True)
+    subprocess.run([checker, "--bridge", folder, home / "phone"], env=env, check=True)
     tasks = json.loads(zen("list", "--all", "--limit", "0", "--json"))
     assert len(tasks) == 2
     assert any(t["text"] == "Paint the stairs" and t["completed"] and t["context"] == ["home"] for t in tasks)
     assert any(t["text"] == "Hang art" and t["project"] == "gallery" and t["pinned"] for t in tasks)
+    zen("edit", "2", "Hang the prints")
+    subprocess.run([checker, "--bridge-return", folder, home / "phone"], env=env, check=True)
     assert not source.exists()
 
     source.mkdir()

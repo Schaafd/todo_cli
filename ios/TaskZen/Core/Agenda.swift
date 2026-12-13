@@ -97,6 +97,10 @@ struct Agenda {
     var minutes = 0
     var spent = 0
     var completedToday = 0
+    private(set) var listDone = 0
+    private(set) var showsListProgress = false
+    var listTotal: Int { listDone + rows.count }
+    var listProgress: Double { Double(listDone) / Double(max(1, listTotal)) }
     var weekly = Array(repeating: 0, count: 7)
     var open: Int { counts[.open, default: 0] }
     var done: Int { counts[.done, default: 0] }
@@ -104,6 +108,7 @@ struct Agenda {
 
     init(_ book: Book, lens: Lens, project: String?, order: Order, query: String, now: Date = .now) {
         today = Day.key(now)
+        showsListProgress = query.isEmpty && [.open, .today, .pinned, .week, .undated].contains(lens)
         let end = Day.shift(7, from: now)
         let days = (-6...0).map { Day.shift($0, from: now) }
         let matches: (Item) -> Bool
@@ -120,6 +125,16 @@ struct Agenda {
             for view in views { counts[view, default: 0] += 1 }
             if task.open { minutes += task.estimate ?? 0 }
             if !task.archived { spent += task.spent }
+            if showsListProgress && task.done && !task.archived {
+                switch lens {
+                case .open: listDone += 1
+                case .pinned where task.pinned: listDone += 1
+                case .today where task.due == today: listDone += 1
+                case .undated where task.due == nil: listDone += 1
+                case .week where (task.due ?? "") > today && (task.due ?? "~") <= end: listDone += 1
+                default: break
+                }
+            }
             if task.done && !task.archived, let date = Day.instant(task.text("completed_date")),
                let index = days.firstIndex(of: Day.key(date)) {
                 weekly[index] += 1

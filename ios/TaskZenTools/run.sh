@@ -32,5 +32,14 @@ xcrun simctl bootstatus "$id" -b
 xcodebuild -quiet -scheme TaskZen -project TaskZen.xcodeproj -configuration Debug \
     -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$derived" build
 xcrun simctl install "$id" "$derived/Build/Products/Debug-iphonesimulator/TaskZen.app"
-open "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$id"
+apps="$(xcode-select -p)/Applications"
+if [[ -d "$apps/Device Hub.app" ]]; then
+    open "$apps/Device Hub.app"
+elif [[ -d "$apps/DeviceHub.app" ]]; then
+    open "$apps/DeviceHub.app"
+elif [[ -d "$apps/Simulator.app" ]]; then
+    open "$apps/Simulator.app" --args -CurrentDeviceUDID "$id"
+else
+    echo "Open Device Hub from Xcode to view your simulator."
+fi
 xcrun simctl launch --terminate-running-process "$id" com.schaafd.TaskZen ${args[@]+"${args[@]}"}

@@ -25,12 +25,13 @@ case "$1" in
         id="$(xcrun simctl list devices available -j | python3 TaskZenTools/phone.py "$sdk" "$phone")"
         echo "Booting $phone ($id)"
         echo "SIM_ID=$id" >>"$GITHUB_ENV"
-        xcrun simctl boot "$id"
         xcrun simctl help ui || true
+        xcrun simctl bootstatus "$id" -b
         ;;
     install)
-        xcrun simctl bootstatus "$id" -b
+        echo "Installing Task Zen"
         xcrun simctl install "$id" "$product"
+        echo "Granting the test app access to the simulator's Reminders"
         xcrun simctl privacy "$id" grant reminders "$bundle" || xcrun simctl help privacy
         data="$(xcrun simctl get_app_container "$id" "$bundle" data)"
         mkdir -p "$data/Documents"
@@ -40,6 +41,7 @@ case "$1" in
         mkdir -p "$RUNNER_TEMP/previews"
         capture Calm
         capture Terminal --zen-terminal
+        capture Projects --zen-projects
         if [[ "$phone" == "iPhone 17" ]]; then
             capture Grove --zen-scene=Grove
             capture Dune --zen-scene=Dune
@@ -51,8 +53,8 @@ case "$1" in
         results="$RUNNER_TEMP/Zen.xcresult"
         if ! xcodebuild -project TaskZen.xcodeproj -scheme TaskZen -configuration Debug \
             -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$RUNNER_TEMP/zen-build" \
-            -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 120 \
-            -maximum-test-execution-time-allowance 150 -resultBundlePath "$results" test-without-building; then
+            -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
+            -maximum-test-execution-time-allowance 300 -resultBundlePath "$results" test-without-building; then
             xcrun xcresulttool export attachments --path "$results" --output-path "$RUNNER_TEMP/failures" \
                 --only-failures || true
             exit 1

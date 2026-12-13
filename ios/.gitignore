@@ -1,0 +1,6 @@
+# Local Xcode state and test output
+xcuserdata/
+*.xcuserstate
+*.xcresult/
+DerivedData/
+*.xcarchive/

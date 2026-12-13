@@ -1,4 +1,10 @@
-# Todo CLI - iOS App
+# iOS apps
+
+Use [Task Zen](TaskZenGuide/README.md) for iPhone and iPhone Duo. Open `TaskZen.xcodeproj` for the offline SwiftUI app, Calm and Terminal modes, iCloud Drive and Apple Reminders. The two projects have separate app identities and storage.
+
+## Original Todo CLI client
+
+The instructions below apply to `TodoCLI.xcodeproj`.
 
 A native SwiftUI iOS app for Todo CLI, featuring a flat material design with a heavy focus on quick access, quick add, and personalization.
 

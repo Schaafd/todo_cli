@@ -145,7 +145,7 @@ struct ReminderPlan: Sendable {
             if let item, let row {
                 let here = ReminderFields(item)
                 let there = row.fields
-                if pair != nil && pair?.created != item.text("created") {
+                if let pair, !Day.sameInstant(pair.created, item.text("created")) {
                     differences.collisions = ["Task ID reused"]
                 } else if here == there { fields = here }
                 else if let base = pair?.previous {

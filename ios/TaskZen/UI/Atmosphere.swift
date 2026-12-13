@@ -110,14 +110,15 @@ struct Scenery: View {
     private func landscape(_ scene: Sanctuary, in size: CGSize) -> some View {
         let darken = library.settings.contrast || contrast == .increased || opaque
         let wide = size.width > 0.74 * size.height
+        let bright = scene == .dune || scene == .grove
         return (wide ? scene.panorama : scene.art).resizable().scaledToFill()
-            .frame(width: size.width, height: size.height, alignment: .center)
+            .frame(width: max(0, size.width), height: max(0, size.height), alignment: .center)
             .clipped()
             .overlay {
                 LinearGradient(stops: [
                     .init(color: scene.shade.opacity(darken ? 0.90 : 0.46), location: 0),
-                    .init(color: scene.shade.opacity(darken ? 0.82 : 0.40), location: 0.245),
-                    .init(color: .clear, location: wide ? 0.37 : 0.34),
+                    .init(color: scene.shade.opacity(darken ? 0.86 : bright ? 0.55 : 0.43), location: 0.27),
+                    .init(color: darken ? scene.shade.opacity(0.40) : .clear, location: wide ? 0.4 : 0.36),
                     .init(color: .clear, location: wide ? 0.55 : 0.40),
                     .init(color: scene.shade.opacity(darken ? 1 : 0.68), location: wide ? 0.72 : 0.52),
                     .init(color: scene.shade.opacity(darken ? 1 : 0.87), location: wide ? 0.88 : 0.72),
@@ -214,7 +215,8 @@ struct QuoteLine: View {
         } label: {
             Text(quote).font(.subheadline).multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.93))
                 .id(quote).transition(.opacity).frame(minHeight: 44)
-                .shadow(color: .black.opacity(0.65), radius: 6, y: 1)
+                .shadow(color: .black.opacity(0.90), radius: 3, y: 1)
+                .background(Capsule().fill(.black.opacity(0.16)).blur(radius: 13))
         }.buttonStyle(.plain).accessibilityHint("Show another reflection")
     }
 }

@@ -12,7 +12,7 @@ struct Terminal: View {
     var body: some View {
         VStack(spacing: 0) {
             lineOne
-            if !short { banner }
+            if !short && !type.isAccessibilitySize { banner }
             tabs
             if !desk.query.isEmpty { FilterStrip() }
             HStack(spacing: 0) {
@@ -62,7 +62,8 @@ struct Terminal: View {
                         Text(" ▀  ▀ ▀ ▀▀▀ ▀ ▀   ▀▀▀ ▀▀▀ ▀  ▀").foregroundStyle(Color.lilac)
                     }
                     .font(.system(size: size.width < 370 ? 10 : 12, weight: .regular, design: .monospaced))
-                    .lineLimit(1).minimumScaleFactor(0.8).accessibilityLabel("Task Zen")
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .accessibilityElement(children: .ignore).accessibilityLabel("Task Zen")
                     Spacer()
                     if !type.isAccessibilitySize && size.width > 325 {
                         VStack(spacing: 3) {
@@ -213,6 +214,7 @@ private struct TerminalRow: View {
     var item: Item
     var wide: Bool
     var today: String
+    @Environment(\.dynamicTypeSize) private var type
     private var selected: Bool { desk.selection == item.id }
 
     var body: some View {
@@ -226,25 +228,31 @@ private struct TerminalRow: View {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(item.title).font(.system(.callout, design: .monospaced))
-                            .foregroundStyle(.white).multilineTextAlignment(.leading).lineLimit(3).strikethrough(item.done)
+                            .foregroundStyle(.white).multilineTextAlignment(.leading).lineLimit(type.isAccessibilitySize ? nil : 3).strikethrough(item.done)
                         Spacer(minLength: 0)
                         if item.pinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(Color.sun) }
                         Text("P\(item.priority.rank)").foregroundStyle(item.priority.tint)
                     }
                     if !library.settings.compact {
-                        HStack(spacing: 8) {
-                            Text("\(item.id)").foregroundStyle(Color.dim)
-                            Text("#\(item.project)").lineLimit(1).foregroundStyle(Color.sky)
-                            if let due = item.due {
-                                Text(Day.short(due, now: desk.date))
-                                    .foregroundStyle(item.open && due < today ? Color.coral : Color.lilac).lineLimit(1)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) {
+                                Text("\(item.id)").foregroundStyle(Color.dim)
+                                Text("#\(item.project)").lineLimit(1).foregroundStyle(Color.sky)
+                                if let due = item.due {
+                                    Text(Day.short(due, now: desk.date))
+                                        .foregroundStyle(item.open && due < today ? Color.coral : Color.lilac).lineLimit(1)
+                                }
                             }
+                            Text("\(item.id) #\(item.project) \(item.due ?? "")")
+                                .foregroundStyle(Color.sky).multilineTextAlignment(.leading)
                         }.font(.system(.caption, design: .monospaced))
                     }
                 }.padding(.vertical, 10).padding(.trailing, 10).frame(minHeight: 45).contentShape(Rectangle())
             }
             .buttonStyle(.plain).contextMenu { ItemMenu(item: item) }
-            .accessibilityLabel("Task \(item.id), \(item.title), \(item.priority.label), \(item.status.label)")
+            .accessibilityLabel("Task \(item.id), \(item.title), \(item.priority.label), \(item.status.label), \(item.project)")
+            .accessibilityValue(item.due.map { "Due \(Day.short($0, now: desk.date))" } ?? "No due date")
+            .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityHint(wide && !selected ? "Select this row" : "Edit task")
             .accessibilityIdentifier("task-\(item.id)")
         }

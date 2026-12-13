@@ -131,7 +131,7 @@ struct Vault: Codable, Equatable {
             if let id = clock.taskID, minutes > 0 {
                 try edit("Focus time") { book in
                     var item = try book.item(id)
-                    guard item.text("created") == clock.created else {
+                    guard let created = clock.created, Day.sameInstant(item.text("created"), created) else {
                         throw ZenError("The original task changed. Discard this session or log the time manually.")
                     }
                     item.spent += minutes

@@ -20,6 +20,48 @@ struct SyncReview: Identifiable {
     let received: Int
     let sent: Int
     let linked: Int
+    let changes: [Change]
+
+    struct Change: Identifiable {
+        let id: Int
+        let task: Item
+        let incoming: Bool
+        let outgoing: Bool
+        let deleted: Bool
+
+        var direction: String {
+            if deleted { return incoming ? "Delete here" : "Delete there" }
+            if incoming && outgoing { return "Merge" }
+            if incoming { return "Receive" }
+            if outgoing { return "Send" }
+            return "Link"
+        }
+    }
+
+    static func drivePreview(local: Book, remote: Book, plan: DrivePlan) -> [Change] {
+        let conflicts = Set(plan.issues.map(\.id))
+        return Set(local.items.keys).union(remote.items.keys).subtracting(conflicts).sorted().compactMap { id in
+            let proposed = plan.merged.items[id]
+            let incoming = local.items[id] != proposed
+            let outgoing = remote.items[id] != proposed
+            guard incoming || outgoing, let row = proposed ?? local.items[id] ?? remote.items[id] else { return nil }
+            return Change(id: id, task: row, incoming: incoming, outgoing: outgoing, deleted: proposed == nil)
+        }
+    }
+
+    static func reminderPreview(local: Book, route: Route, plan: ReminderPlan) -> [Change] {
+        let pending = Set(plan.operations.map(\.id))
+        let conflicts = Set(plan.issues.map(\.id))
+        let ids = pending.union(plan.route.links.keys).subtracting(conflicts)
+        return ids.sorted().compactMap { id in
+            let proposed = plan.merged.items[id]
+            let incoming = proposed.map(ReminderFields.init) != local.items[id].map(ReminderFields.init)
+            let outgoing = pending.contains(id)
+            guard incoming || outgoing || route.links[id] == nil, let row = proposed ?? local.items[id] else { return nil }
+            return Change(id: id, task: row, incoming: incoming, outgoing: outgoing, deleted: proposed == nil)
+        }
+    }
+
     var title: String {
         switch source {
         case let .drive(connection, _): return connection.folder
@@ -49,6 +91,8 @@ final class Library: ObservableObject {
     let reminders = Reminders()
     private var disk: VaultDisk?
     private var scheduled: Task<Void, Never>?
+    private var focusAlarm: Task<Void, Never>?
+    private var stalledSession: FocusSession?
     private var busyWriting = false
     private var queued = false
     private var generation = 0
@@ -87,8 +131,10 @@ final class Library: ObservableObject {
         next.preferences.assignLandscapes(to: projects)
         try disk?.persist(next)
         let changed = vault.book != next.book || vault.routes != next.routes || vault.drive != next.drive
+        let sessionChanged = vault.session != next.session
         if changed { generation += 1 }
         vault = next
+        if sessionChanged { stalledSession = nil; scheduleFocus() }
     }
 
     @discardableResult
@@ -148,6 +194,8 @@ final class Library: ObservableObject {
             syncMessage = nil
             blocked = nil
             vault = result
+            stalledSession = nil
+            scheduleFocus()
             generation += 1
             inform("Restored locally. Sync is disconnected.")
         } catch { self.error = error.localizedDescription }
@@ -155,6 +203,7 @@ final class Library: ObservableObject {
 
     func setActive(_ active: Bool) {
         self.active = active
+        scheduleFocus()
         if active { scheduleSync(delay: 0.3) } else { scheduled?.cancel() }
     }
 
@@ -169,9 +218,22 @@ final class Library: ObservableObject {
         }
     }
 
+    private func scheduleFocus() {
+        focusAlarm?.cancel()
+        guard active, let session = vault.session, session.end != nil, stalledSession != session else { return }
+        let seconds = session.left(at: .now)
+        focusAlarm = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(seconds)) }
+            catch { return }
+            guard let self, self.active, self.vault.session == session else { return }
+            self.pulse()
+        }
+    }
+
     func pulse() {
-        if vault.session?.left(at: .now) == 0, !busyWriting {
+        if let session = vault.session, session.left(at: .now) == 0, !busyWriting, stalledSession != session {
             if change({ try $0.endFocus(record: true) }) { inform("Focus session complete") }
+            else { stalledSession = session }  // Keep the session and avoid repeating an error on every tick.
         }
         if connected && active && !working && review == nil && Date.now.timeIntervalSince(lastAttempt) > 45 {
             scheduleSync(delay: 0)
@@ -271,7 +333,8 @@ final class Library: ObservableObject {
         guard generation == version else { queued = true; return }
         if initial || !plan.issues.isEmpty {
             review = SyncReview(source: .drive(link, files), local: local, newConnection: initial,
-                                issues: plan.issues, received: plan.received, sent: plan.sent, linked: 0)
+                                issues: plan.issues, received: plan.received, sent: plan.sent, linked: 0,
+                                changes: SyncReview.drivePreview(local: local, remote: files.book, plan: plan))
         } else if plan.merged != local || plan.merged != link.baseline || !plan.updates.isEmpty {
             try await saveDrive(link, files: files, plan: plan)
         }
@@ -282,8 +345,9 @@ final class Library: ObservableObject {
         busyWriting = true
         defer { busyWriting = false }
         try await Task.detached(priority: .userInitiated) {
-            try link.coordinated(write: !plan.updates.isEmpty) { url in
-                if plan.updates.isEmpty {
+            let write = !plan.updates.isEmpty || !files.hasDirectory
+            try link.coordinated(write: write) { url in
+                if !write {
                     guard try DriveFiles.read(at: url).originals == files.originals else {
                         throw ZenError("The folder changed. Review this sync again.")
                     }
@@ -305,7 +369,8 @@ final class Library: ObservableObject {
         let plan = try ReminderPlan.make(book: book, route: route, rows: rows)
         if initial || !plan.issues.isEmpty {
             review = SyncReview(source: .list(route, rows), local: book, newConnection: initial,
-                                issues: plan.issues, received: plan.received, sent: plan.sent, linked: plan.linked)
+                                issues: plan.issues, received: plan.received, sent: plan.sent, linked: plan.linked,
+                                changes: SyncReview.reminderPreview(local: book, route: route, plan: plan))
         } else if !plan.operations.isEmpty || plan.merged != book || plan.route != route {
             try await saveList(plan, rows: rows)
         }

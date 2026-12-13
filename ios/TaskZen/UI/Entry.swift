@@ -5,6 +5,7 @@ struct QuickEntry: View {
     @EnvironmentObject private var library: Library
     @Environment(\.dismiss) private var dismiss
     @State private var input = ""
+    @Environment(\.dynamicTypeSize) private var type
     @State private var literal = false
     @State private var submitted = false
     @FocusState private var focused: Bool
@@ -49,15 +50,16 @@ struct QuickEntry: View {
                     }
                 }
                 Divider()
-                HStack {
+                let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                layout {
                     Button("Full editor") {
                         if input.trimmed.isEmpty { desk.replacePanel(with: .editor(nil, nil)) }
                         else if let task = try? preview.get() { desk.replacePanel(with: .editor(nil, task)) }
                         else { library.error = "Check the preview, or switch off recognition to use the literal title." }
                     }.frame(minHeight: 44)
-                    Spacer()
+                    if !type.isAccessibilitySize { Spacer() }
                     Toggle("Recognize fields", isOn: Binding(get: { !literal }, set: { literal = !$0 }))
-                        .font(.footnote).fixedSize()
+                        .font(.footnote).fixedSize(horizontal: !type.isAccessibilitySize, vertical: true)
                 }
             }.padding(20)
         }

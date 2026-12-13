@@ -9,7 +9,7 @@ final class FlowTests: XCTestCase {
 
     @MainActor private func enter(_ app: XCUIApplication, _ text: String, inField id: String,
                                  file: StaticString = #filePath, line: UInt = #line) {
-        let field = app.descendants(matching: .any).matching(identifier: id).firstMatch
+        let field = app.textFields[id].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 8), "Can't find \(id)", file: file, line: line)
         field.tap()
         field.typeText(text)
@@ -62,5 +62,20 @@ final class FlowTests: XCTestCase {
         tap(app, "apply-search")
         XCTAssertTrue(app.buttons["task-10"].waitForExistence(timeout: 6))
         XCTAssertFalse(app.buttons["task-7"].exists)
+    }
+
+    @MainActor
+    func testLargeTextCanReachBothModes() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--zen-sample", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        XCTAssertTrue(app.buttons["quick"].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.buttons["quick"].isHittable)
+        tap(app, "mode")
+        XCTAssertTrue(app.buttons["terminal-view-2"].waitForExistence(timeout: 8))
+        tap(app, "mode")
+        XCTAssertTrue(app.buttons["portals"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["portals"].isHittable)
     }
 }

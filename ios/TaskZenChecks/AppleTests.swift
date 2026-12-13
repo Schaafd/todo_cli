@@ -24,6 +24,7 @@ final class AppleTests: XCTestCase {
         await library.connectFolder(folder)
         let proposal = try XCTUnwrap(library.review, library.syncProblem ?? "Missing Drive preview")
         XCTAssertEqual(proposal.sent, 1)
+        XCTAssertEqual(proposal.changes.map(\.direction), ["Send"])
         XCTAssertTrue(try DriveFiles.read(at: folder).originals.isEmpty)
         await library.confirm([:])
         XCTAssertNil(library.syncProblem)
@@ -130,10 +131,17 @@ final class AppleTests: XCTestCase {
             local.notes = ["One", "Two"]
             try book.save(local)
         })
+        let folder = try scratch()
+        await library.connectFolder(folder)
+        await library.confirm([:])
+        XCTAssertNotNil(library.vault.drive)
         await library.connectList(list, project: "studio")
         XCTAssertEqual(library.review?.received, 1, library.syncProblem ?? "Preview")
         XCTAssertEqual(library.review?.sent, 1)
+        XCTAssertEqual(library.review?.changes.map(\.direction), ["Send", "Receive"])
         await library.confirm([:])
+        await library.sync()
+        XCTAssertEqual(try DriveFiles.read(at: folder).book.items[2]?.title, "Outside")
         let route = try XCTUnwrap(library.vault.routes.first, library.syncProblem ?? "Missing route")
         let inside = try XCTUnwrap(route.links[1]?.identifier)
         XCTAssertEqual(library.book.items[2]?.title, "Outside")
@@ -148,6 +156,15 @@ final class AppleTests: XCTestCase {
         edit.title = "Updated in Reminders"
         edit.isCompleted = true
         try other.save(edit, commit: true)
+        // Simulate a CLI save between phone checks. The phone should merge
+        // it with the other reminder's edit and deliver both changes.
+        let external = try DriveFiles.read(at: folder)
+        var desktop = external.book
+        var original = try desktop.item(1)
+        original.title = "Changed in Markdown"
+        original.setStrings("tags", ["keep-this"])
+        try desktop.save(original)
+        try external.apply(DrivePlan.make(base: external.book, local: desktop, remote: external.book), at: folder)
         XCTAssertTrue(library.edit("Done") { try $0.toggle(1) })
         await library.sync()
         XCTAssertNil(library.syncProblem)
@@ -157,10 +174,16 @@ final class AppleTests: XCTestCase {
         other.reset()
         let completed = try XCTUnwrap(other.calendarItem(withIdentifier: inside) as? EKReminder)
         XCTAssertTrue(completed.isCompleted)
+        XCTAssertEqual(completed.title, "Changed in Markdown")
+        let exchanged = try DriveFiles.read(at: folder)
+        XCTAssertEqual(exchanged.book.items[2]?.title, "Updated in Reminders")
+        XCTAssertEqual(exchanged.book.items[2]?.done, true)
         completed.isCompleted = false
         try other.save(completed, commit: true)
         await library.sync()
         XCTAssertEqual(library.book.items[1]?.done, false)
+        XCTAssertEqual(try DriveFiles.read(at: folder).book.items[1]?.done, false)
+        XCTAssertEqual(library.book.items[1]?.strings("tags"), ["keep-this"])
         let rows = try await library.reminders.read(route)
         XCTAssertEqual(rows.count, 2)
         try other.remove(completed, commit: true)
@@ -175,6 +198,9 @@ final class AppleTests: XCTestCase {
         await library.confirm([2: .here])
         let empty = try await library.reminders.read(route)
         XCTAssertTrue(empty.isEmpty)
+        await library.sync()
+        XCTAssertNil(library.syncProblem)
+        XCTAssertTrue(try DriveFiles.read(at: folder).book.items.isEmpty)
     }
     #endif
 }
