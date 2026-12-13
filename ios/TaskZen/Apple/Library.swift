@@ -54,6 +54,7 @@ final class Library: ObservableObject {
     private var generation = 0
     private var lastAttempt = Date.distantPast
     private var active = true
+    var revision: Int { generation }
     var book: Book { vault.book }
     var settings: Preferences { vault.preferences }
     var connected: Bool { vault.drive != nil || vault.routes.contains { !$0.paused } }
@@ -83,8 +84,8 @@ final class Library: ObservableObject {
         guard blocked == nil else { throw ZenError("Recover the local workspace before making changes.") }
         try disk?.persist(next)
         let changed = vault.book != next.book || vault.routes != next.routes || vault.drive != next.drive
-        vault = next
         if changed { generation += 1 }
+        vault = next
     }
 
     @discardableResult

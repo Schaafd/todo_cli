@@ -1,0 +1,287 @@
+import SwiftUI
+
+struct Panel: Identifiable {
+    enum Kind {
+        case editor(Item?, Item?)
+        case details(Int)
+        case settings, sync, search, quick, command, focus, help, insights, sound, project
+    }
+    let id = UUID()
+    let kind: Kind
+    init(_ kind: Kind) { self.kind = kind }
+}
+
+struct Pulse: Identifiable, Equatable {
+    let id = UUID()
+    var point: CGPoint
+}
+
+@MainActor
+final class Desk: ObservableObject {
+    let library: Library
+    let sound = Sound()
+    @Published var lens: Lens
+    @Published var project: String?
+    @Published var query = ""
+    @Published var selection: Int?
+    @Published var panel: Panel?
+    @Published var portal = false
+    @Published var deletion: Item?
+    @Published var pulse: Pulse?
+    @Published var jump: Int?
+    @Published var date = Date.now
+    @Published var quoteOffset = 0
+    @Published var sceneOrigin = UnitPoint.center
+    @Published var previousScene: Sanctuary?
+    @Published var reveal: Double = 1
+    @Published var picking = false
+    @Published var picked: Set<Int> = []
+    var reduceMotion = false
+    private var sceneTask: Task<Void, Never>?
+    private var lastAgenda: (version: Int, lens: Lens, project: String?, order: Order, query: String, today: String, result: Agenda)?
+
+    init(_ library: Library) {
+        self.library = library
+        lens = library.settings.lastLens
+        if let saved = library.settings.lastProject, library.book.pages[saved] != nil { project = saved }
+        selection = agenda.rows.first?.id
+    }
+
+    var scene: Sanctuary { library.settings.scene(for: project) }
+    var terminal: Bool { library.settings.mode == .terminal }
+    var currentName: String { project.map(library.book.label) ?? lens.title }
+    var agenda: Agenda {
+        let order = library.settings.order
+        let today = Day.key(date)
+        if let lastAgenda, lastAgenda.version == library.revision, lastAgenda.lens == lens,
+           lastAgenda.project == project, lastAgenda.order == order, lastAgenda.query == query,
+           lastAgenda.today == today { return lastAgenda.result }
+        let result = Agenda(library.book, lens: lens, project: project, order: order, query: query, now: date)
+        lastAgenda = (library.revision, lens, project, order, query, today, result)
+        return result
+    }
+
+    func show(_ kind: Panel.Kind) { panel = Panel(kind) }
+
+    func choose(_ view: Lens, project name: String? = nil, filter: String = "", origin: UnitPoint = .center) {
+        let old = scene
+        project = name
+        lens = view
+        query = filter
+        picking = false
+        picked = []
+        selection = agenda.rows.first?.id
+        jump = nil
+        if portal { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.24)) { portal = false } }
+        transition(from: old, origin: origin)
+    }
+
+    func transition(from old: Sanctuary, origin: UnitPoint = .center) {
+        sound.follow(scene, volume: library.settings.volume)
+        guard !reduceMotion && !terminal && old != scene else { return }
+        sceneTask?.cancel()
+        previousScene = old
+        sceneOrigin = origin
+        reveal = 0
+        sceneTask = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(24))
+                withAnimation(.easeInOut(duration: 0.78)) { self?.reveal = 1 }
+                try await Task.sleep(for: .seconds(0.84))
+                self?.previousScene = nil
+            } catch {}
+        }
+    }
+
+    func rotate(_ offset: Int) {
+        let views = Lens.dashboard
+        let index = views.firstIndex(of: lens) ?? 0
+        choose(views[(index + offset + views.count) % views.count], project: project)
+    }
+
+    func selectFirst() {
+        selection = agenda.rows.first?.id
+        jump = selection
+    }
+
+    func move(_ delta: Int, absolute: Bool = false) {
+        let rows = agenda.rows
+        guard !rows.isEmpty else { selection = nil; return }
+        let start = absolute ? 0 : rows.firstIndex(where: { $0.id == selection }) ?? 0
+        let position = min(max(0, start + delta), rows.count - 1)
+        selection = rows[position].id
+        jump = selection
+    }
+
+    func reconcileSelection() {
+        if let project, library.book.pages[project] == nil { self.project = nil }
+        if !agenda.rows.contains(where: { $0.id == selection }) { selection = agenda.rows.first?.id }
+        picked.formIntersection(agenda.rows.map(\.id))
+    }
+
+    func toggleMode() {
+        library.preference(\.mode, terminal ? .calm : .terminal)
+        if selection == nil { selectFirst() }
+    }
+
+    func cycleSort() {
+        let order = library.settings.order.next
+        library.preference(\.order, order)
+        selectFirst()
+        library.inform("Sorted by \(order.label.lowercased())")
+    }
+
+    func complete(at point: CGPoint? = nil) {
+        sound.complete(library.settings)
+        if library.settings.ripples && !reduceMotion {
+            pulse = Pulse(point: point ?? .zero)
+        }
+    }
+
+    func toggle(_ item: Item, at point: CGPoint? = nil) {
+        let index = agenda.rows.firstIndex { $0.id == item.id }
+        guard library.edit(item.done ? "Reopened" : "Completed", { book in
+            guard book.items[item.id] == item else { throw ZenError("This task changed. Open it again.") }
+            try book.toggle(item.id)
+        }) else { return }
+        if !item.done { complete(at: point) }
+        if let index, !agenda.rows.isEmpty { selection = agenda.rows[min(index, agenda.rows.count - 1)].id }
+        else { reconcileSelection() }
+    }
+
+    func pin(_ item: Item) {
+        if library.edit(item.pinned ? "Unpinned" : "Pinned", { book in
+            var draft = try book.item(item.id)
+            draft.pinned.toggle()
+            try book.save(draft)
+        }) {
+            selection = item.id
+            reconcileSelection()
+            jump = selection
+        }
+    }
+
+    func remove(_ item: Item) {
+        _ = library.edit("Deleted task") { book in
+            guard book.items[item.id] == item else { throw ZenError("Task changed before deletion. Review it again.") }
+            try book.delete(item.id)
+        }
+        reconcileSelection()
+    }
+
+    func add(_ item: Item) -> Bool {
+        var saved = item
+        saved.id = library.book.next
+        if library.edit("Added to \(library.book.label(saved.project))", { book in try book.save(saved) }) {
+            revealItem(saved.id)
+            return true
+        }
+        return false
+    }
+
+    func revealItem(_ id: Int) {
+        guard let item = library.book.items[id] else { return }
+        if !agenda.rows.contains(where: { $0.id == id }) {
+            choose(item.archived ? .archived : item.done ? .done : item.open ? .open : .cancelled, project: item.project)
+        }
+        selection = id
+        jump = id
+    }
+
+    func draft(_ input: String, literal: Bool = false) throws -> Item {
+        var item: Item
+        let name = project ?? "inbox"
+        if literal { item = Item(try input.checkedTitle(), id: library.book.next, project: name) }
+        else { item = try Capture.parse(input, id: library.book.next, project: name) }
+        if lens == .today && item.due == nil { item.due = Day.key() }
+        if lens == .pinned { item.pinned = true }
+        if lens == .inProgress { item.status = .inProgress }
+        if lens == .blocked { item.status = .blocked }
+        if RepeatRule.next(item.recurrence, after: .now) != nil { item.setCustom("zenManagedRepeat", .flag(true)) }
+        return item
+    }
+
+    func openEditor(_ item: Item? = nil) { show(.editor(item, nil)) }
+
+    // Replacing a dismissed sheet on the next presentation cycle avoids
+    // presenting a second controller while UIKit is dismissing the first.
+    func replacePanel(with next: Panel.Kind) {
+        panel = nil
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(380))
+            if self?.panel == nil { self?.show(next) }
+        }
+    }
+
+    func saveView() {
+        guard library.settings.lastLens != lens || library.settings.lastProject != project else { return }
+        library.change {
+            $0.preferences.lastLens = lens
+            $0.preferences.lastProject = project
+        }
+    }
+
+    func key(_ press: KeyPress) -> KeyPress.Result {
+        guard panel == nil, deletion == nil else { return .ignored }
+        let input = press.characters
+        if press.key == .escape {
+            if portal { portal = false }
+            else if picking { picking = false; picked = [] }
+            else if !query.isEmpty { query = ""; selectFirst() }
+            else if project != nil { choose(.open) }
+            else { return .ignored }
+            return .handled
+        }
+        guard !portal else { return .ignored }
+        if press.modifiers.contains(.command) || press.modifiers.contains(.control) {
+            switch input.lowercased() {
+            case "f": show(.search)
+            case "z": library.undo()
+            case "n": openEditor()
+            case "k": show(.command)
+            default: return .ignored
+            }
+            return .handled
+        }
+        if let value = Int(input), Lens.dashboard.contains(where: { $0.rawValue == value }), let lens = Lens(rawValue: value) {
+            choose(lens, project: project)
+            return .handled
+        }
+        switch press.key {
+        case .upArrow, "k": move(-1)
+        case .downArrow, "j": move(1)
+        case .leftArrow, "h": rotate(-1)
+        case .rightArrow, "l": rotate(1)
+        case .home: move(0, absolute: true)
+        case .end: move(agenda.rows.count, absolute: true)
+        case .pageUp: move(-7)
+        case .pageDown: move(7)
+        default:
+            switch input {
+            case "g", "G": move(input == "G" || press.modifiers.contains(.shift) ? agenda.rows.count : 0, absolute: true)
+            case "a": show(.quick)
+            case "n": openEditor()
+            case "/": show(.search)
+            case "u": library.undo()
+            case "s": cycleSort()
+            case "?": show(.help)
+            case ":": show(.command)
+            case "r": Task { await library.sync() }
+            case "m": toggleMode()
+            case "v": portal = true
+            case "q": if terminal { toggleMode() }
+            default:
+                guard let id = selection, let item = library.book.items[id] else { return .ignored }
+                switch press.key {
+                case "e", .return: openEditor(item)
+                case "i": show(.details(id))
+                case "p": pin(item)
+                case .space, "x": toggle(item)
+                case .delete, .deleteForward, "d": deletion = item
+                default: return .ignored
+                }
+            }
+        }
+        return .handled
+    }
+}

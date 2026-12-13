@@ -16,9 +16,9 @@ concurrency:
 
 jobs:
   apple:
-    name: Swift and Markdown
+    name: Task Zen for iPhone and Duo
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       PYTHON_KEYRING_BACKEND: keyring.backends.null.Keyring
     steps:
@@ -31,9 +31,40 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphonesimulator --show-sdk-version
           xcrun simctl list devices available | grep -E 'iOS|iPhone'
+          xcrun simctl help | grep -Ei 'pose|fold|rotate|state' || true
       - name: Verify CLI compatibility and sync
         run: uv run --locked sh ios/TaskZenTools/check-core.sh
-      - name: Check the iOS deployment target
+      - name: Build for testing
+        id: build
         run: |
-          xcrun swiftc -target arm64-apple-ios17.0-simulator -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
-            -swift-version 5 -warnings-as-errors -typecheck ios/TaskZen/Core/*.swift ios/TaskZen/Apple/*.swift
+          xcodebuild -project ios/TaskZen.xcodeproj -scheme TaskZen -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/zen-build" \
+            -quiet build-for-testing
+      - name: Test iPhone
+        run: bash ios/TaskZenTools/simulator-tests.sh "iPhone 17"
+      - name: Test iPhone Duo
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: bash ios/TaskZenTools/simulator-tests.sh "iPhone Duo"
+      - name: Build unsigned Release for devices
+        if: ${{ !cancelled() }}
+        run: |
+          xcodebuild -project ios/TaskZen.xcodeproj -scheme TaskZen -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/zen-release" \
+            -quiet CODE_SIGNING_ALLOWED=NO build
+      - name: Collect simulator screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: task-zen-previews
+          path: ${{ runner.temp }}/previews
+          retention-days: 14
+      - name: Package the simulator app
+        run: |
+          ditto -c -k --keepParent "$RUNNER_TEMP/zen-build/Build/Products/Debug-iphonesimulator/TaskZen.app" \
+            "$RUNNER_TEMP/TaskZen-simulator.zip"
+      - name: Share the simulator build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: task-zen-simulator
+          path: ${{ runner.temp }}/TaskZen-simulator.zip
+          retention-days: 14

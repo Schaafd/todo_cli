@@ -1,0 +1,180 @@
+import XCTest
+import AVFAudio
+import EventKit
+import UIKit
+@testable import TaskZen
+
+final class AppleTests: XCTestCase {
+    private func scratch() throws -> URL {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        return root
+    }
+
+    @MainActor
+    func testOfflineFilesReviewRestoreAndExternalEdit() async throws {
+        let temp = try scratch()
+        let folder = temp.appendingPathComponent("Drive", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let disk = VaultDisk(directory: temp.appendingPathComponent("Local"))
+        let library = Library(disk: disk)
+        library.setActive(false)
+        XCTAssertTrue(library.edit("Add") { try $0.save(Item("Match the light", id: 1, project: "studio")) })
+        await library.connectFolder(folder)
+        let proposal = try XCTUnwrap(library.review, library.syncProblem ?? "Missing Drive preview")
+        XCTAssertEqual(proposal.sent, 1)
+        XCTAssertTrue(try DriveFiles.read(at: folder).originals.isEmpty)
+        await library.confirm([:])
+        XCTAssertNil(library.syncProblem)
+        let page = folder.appendingPathComponent("projects/studio.md")
+        let original = try String(contentsOf: page, encoding: .utf8)
+        try original.replacingOccurrences(of: "Match the light", with: "Choose a lens")
+            .write(to: page, atomically: true, encoding: .utf8)
+        let restored = Library(disk: disk)
+        restored.setActive(false)
+        XCTAssertTrue(restored.connected)
+        await restored.sync()
+        XCTAssertNil(restored.syncProblem)
+        XCTAssertEqual(restored.book.items[1]?.title, "Choose a lens")
+        XCTAssertTrue(restored.edit("Complete") { try $0.toggle(1) })
+        await restored.sync()
+        XCTAssertEqual(try DriveFiles.read(at: folder).book.items[1]?.done, true)
+        let updated = try String(contentsOf: page, encoding: .utf8)
+        try updated.replacingOccurrences(of: "Choose a lens", with: "Pack the tripod")
+            .write(to: page, atomically: true, encoding: .utf8)
+        XCTAssertTrue(restored.edit("Rename") { book in
+            var item = try book.item(1)
+            item.title = "Pack the bag"
+            try book.save(item)
+        })
+        await restored.sync()
+        XCTAssertEqual(restored.review?.issues.map(\.id), [1])
+        XCTAssertEqual(try DriveFiles.read(at: folder).book.items[1]?.title, "Pack the tripod")
+        await restored.confirm([1: .here])
+        XCTAssertNil(restored.syncProblem)
+        XCTAssertEqual(try DriveFiles.read(at: folder).book.items[1]?.title, "Pack the bag")
+        restored.saveSnapshot()
+        XCTAssertTrue(restored.edit("Reopen") { try $0.toggle(1) })
+        restored.restore(previous: false)
+        XCTAssertFalse(restored.connected)
+        XCTAssertEqual(restored.book.items[1]?.done, true)
+    }
+
+    @MainActor
+    func testAssetsInTheAppBundle() throws {
+        for scene in Sanctuary.allCases {
+            for suffix in [".jpg", "Wide.jpg"] {
+                let art = try XCTUnwrap(UIImage(named: scene.rawValue + suffix))
+                XCTAssertGreaterThanOrEqual(art.size.width * art.scale, 850)
+            }
+            let song = try AVAudioPlayer(contentsOf: XCTUnwrap(Bundle.main.url(forResource: scene.rawValue, withExtension: "m4a")))
+            XCTAssertGreaterThan(song.duration, 60)
+        }
+        let chime = try AVAudioPlayer(contentsOf: XCTUnwrap(Bundle.main.url(forResource: "Bloom", withExtension: "wav")))
+        XCTAssertGreaterThan(chime.duration, 0.3)
+        XCTAssertLessThan(chime.duration, 6)
+    }
+
+    @MainActor
+    func testModeSwitchKeepsSelectionAndTaskState() throws {
+        let library = Library(preview: Vault())
+        let desk = Desk(library)
+        XCTAssertTrue(desk.add(try desk.draft("Proof cover #studio due today [pin]")))
+        desk.choose(.today)
+        XCTAssertEqual(desk.selection, 1)
+        desk.toggleMode()
+        XCTAssertTrue(desk.terminal)
+        desk.choose(.pinned, project: "studio")
+        XCTAssertEqual(desk.agenda.rows.map(\.title), ["Proof cover"])
+        desk.toggleMode()
+        XCTAssertFalse(desk.terminal)
+        XCTAssertEqual(desk.selection, 1)
+        library.undo()
+        desk.reconcileSelection()
+        XCTAssertNil(desk.selection)
+    }
+
+    #if targetEnvironment(simulator)
+    /// Only the disposable CI simulator has this marker and the pre-granted
+    /// permission. Only a fresh local calendar is created, read and removed.
+    @MainActor
+    func testEventKitRoundTripInIsolatedCalendar() async throws {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: docs.appendingPathComponent("task-zen-ci").path),
+                          "Requires a disposable CI simulator")
+        let library = Library(preview: Vault())
+        library.setActive(false)
+        guard library.reminders.authorized else { return XCTFail("CI did not grant Reminders access") }
+        let other = EKEventStore()
+        let calendar = EKCalendar(for: .reminder, eventStore: other)
+        calendar.title = "Zen test \(UUID().uuidString)"
+        calendar.source = try XCTUnwrap(other.sources.first { $0.sourceType == .local })
+        try other.saveCalendar(calendar, commit: true)
+        let id = calendar.calendarIdentifier
+        defer {
+            if let list = other.calendar(withIdentifier: id) { try? other.removeCalendar(list, commit: true) }
+        }
+        let list = ReminderList(id: id, name: calendar.title, account: "Disposable simulator")
+        let seed = EKReminder(eventStore: other)
+        seed.calendar = calendar
+        seed.title = "Outside"
+        seed.notes = "Morning"
+        seed.priority = 9
+        try other.save(seed, commit: true)
+        let outside = seed.calendarItemIdentifier
+        XCTAssertTrue(library.edit("Add") { book in
+            var local = Item("Inside", id: 1, project: "studio")
+            local.due = "2030-01-02"
+            local.priority = .high
+            local.notes = ["One", "Two"]
+            try book.save(local)
+        })
+        await library.connectList(list, project: "studio")
+        XCTAssertEqual(library.review?.received, 1, library.syncProblem ?? "Preview")
+        XCTAssertEqual(library.review?.sent, 1)
+        await library.confirm([:])
+        let route = try XCTUnwrap(library.vault.routes.first, library.syncProblem ?? "Missing route")
+        let inside = try XCTUnwrap(route.links[1]?.identifier)
+        XCTAssertEqual(library.book.items[2]?.title, "Outside")
+        XCTAssertEqual(library.book.items[2]?.priority, .low)
+        other.reset()
+        let written = try XCTUnwrap(other.calendarItem(withIdentifier: inside) as? EKReminder)
+        XCTAssertEqual(written.title, "Inside")
+        XCTAssertEqual(written.notes, "One\nTwo")
+        XCTAssertEqual(written.dueDateComponents?.day, 2)
+        XCTAssertEqual(written.priority, 3)
+        let edit = try XCTUnwrap(other.calendarItem(withIdentifier: outside) as? EKReminder)
+        edit.title = "Updated in Reminders"
+        edit.isCompleted = true
+        try other.save(edit, commit: true)
+        XCTAssertTrue(library.edit("Done") { try $0.toggle(1) })
+        await library.sync()
+        XCTAssertNil(library.syncProblem)
+        XCTAssertNil(library.review)
+        XCTAssertEqual(library.book.items[2]?.done, true)
+        XCTAssertEqual(library.book.items[2]?.title, "Updated in Reminders")
+        other.reset()
+        let completed = try XCTUnwrap(other.calendarItem(withIdentifier: inside) as? EKReminder)
+        XCTAssertTrue(completed.isCompleted)
+        completed.isCompleted = false
+        try other.save(completed, commit: true)
+        await library.sync()
+        XCTAssertEqual(library.book.items[1]?.done, false)
+        let rows = try await library.reminders.read(route)
+        XCTAssertEqual(rows.count, 2)
+        try other.remove(completed, commit: true)
+        await library.sync()
+        XCTAssertEqual(library.review?.issues.map(\.id), [1])
+        XCTAssertNotNil(library.book.items[1])
+        await library.confirm([1: .there])
+        XCTAssertNil(library.book.items[1])
+        XCTAssertTrue(library.edit("Delete") { try $0.delete(2) })
+        await library.sync()
+        XCTAssertEqual(library.review?.issues.map(\.id), [2])
+        await library.confirm([2: .here])
+        let empty = try await library.reminders.read(route)
+        XCTAssertTrue(empty.isEmpty)
+    }
+    #endif
+}

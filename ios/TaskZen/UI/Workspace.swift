@@ -1,0 +1,198 @@
+import SwiftUI
+import Combine
+import EventKit
+import AVFAudio
+
+struct Workspace: View {
+    @EnvironmentObject private var desk: Desk
+    @EnvironmentObject private var library: Library
+    @EnvironmentObject private var sound: Sound
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.dynamicTypeSize) private var type
+    @FocusState private var keyboard: Bool
+    private let tick = Timer.publish(every: 15, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            let wide = widthClass == .regular && size.width >= 620 && size.height >= 456 && !type.isAccessibilitySize
+            ZStack(alignment: .bottom) {
+                if desk.terminal { Color.console.ignoresSafeArea() }
+                else { Scenery().ignoresSafeArea() }
+
+                if let reason = library.blocked {
+                    recovery(reason)
+                } else {
+                    content(size: size, wide: wide)
+                        .accessibilityHidden(desk.portal)
+                        .allowsHitTesting(!desk.portal)
+                    if let pulse = desk.pulse, !reduced {
+                        CompletionWave(pulse: pulse, color: desk.terminal ? Color.jade : desk.scene.highlight)
+                            .id(pulse.id)
+                            .task(id: pulse.id) {
+                                try? await Task.sleep(for: .milliseconds(1320))
+                                if desk.pulse?.id == pulse.id { desk.pulse = nil }
+                            }
+                    }
+                    if let message = library.notice, !desk.portal {
+                        toast(message).padding(.bottom, desk.terminal ? 106 : 80)
+                    }
+                    if desk.portal {
+                        Portals(size: size, projects: desk.project != nil)
+                            .transition(reduced ? .identity : .opacity.combined(with: .scale(scale: 0.98)))
+                    }
+                }
+            }
+            .coordinateSpace(name: "workspace")
+            .animation(reduced ? nil : .easeInOut(duration: 0.28), value: desk.portal)
+            .animation(reduced ? nil : .easeOut(duration: 0.25), value: library.notice?.id)
+        }
+        .background(Color.ink.ignoresSafeArea())
+        .foregroundStyle(.white)
+        .tint(desk.terminal ? Color.jade : desk.scene.highlight)
+        .preferredColorScheme(.dark)
+        .focusable(!desk.portal)
+        .focused($keyboard)
+        .focusEffectDisabled()
+        .onKeyPress(phases: [.down, .repeat]) { press in
+            if press.phase == .repeat && ![KeyEquivalent.upArrow, .downArrow, "j", "k"].contains(press.key) { return .handled }
+            return desk.key(press)
+        }
+        .sheet(item: $desk.panel, onDismiss: { keyboard = true }) { panel in
+            PanelHost(panel: panel)
+                .presentationDragIndicator(.visible)
+                .presentationBackground(.regularMaterial)
+                .preferredColorScheme(.dark)
+                .tint(desk.terminal ? Color.jade : desk.scene.highlight)
+                .modifier(ErrorPresenter(library: library))
+        }
+        .confirmationDialog("Delete this task?", isPresented: confirmingDeletion, titleVisibility: .visible,
+                            presenting: desk.deletion) { item in
+            Button("Delete task", role: .destructive) { desk.remove(item) }
+            Button("Cancel", role: .cancel) { desk.deletion = nil }
+        } message: { item in Text(item.title) }
+        .modifier(ErrorPresenter(library: library))
+        .onAppear {
+            keyboard = true
+            desk.reduceMotion = reduced
+            library.setActive(phase == .active)
+        }
+        .onChange(of: desk.portal) { _, showing in if !showing { keyboard = true } }
+        .onChange(of: reduced) { _, active in desk.reduceMotion = active }
+        .onChange(of: library.revision) { _, _ in desk.reconcileSelection() }
+        .onChange(of: phase) { _, state in
+            library.setActive(state == .active)
+            if state == .active { refreshDate(); library.pulse() }
+            if state == .background {
+                sound.stop()
+                desk.saveView()
+            }
+        }
+        .onReceive(tick) { _ in
+            if phase == .active { refreshDate(); library.pulse() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
+            if !library.vault.routes.isEmpty { library.scheduleSync() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in sound.stop() }
+    }
+
+    private func refreshDate() {
+        if Day.key() != Day.key(desk.date) { desk.date = .now; desk.reconcileSelection() }
+    }
+
+    private var confirmingDeletion: Binding<Bool> {
+        Binding(get: { desk.deletion != nil && desk.panel == nil },
+                set: { if !$0 { desk.deletion = nil } })
+    }
+
+    @ViewBuilder private func content(size: CGSize, wide: Bool) -> some View {
+        if desk.terminal {
+            Terminal(agenda: desk.agenda, size: size, wide: wide)
+        } else {
+            SanctuaryView(size: size, wide: wide, agenda: desk.agenda)
+        }
+    }
+
+    private func toast(_ message: Notice) -> some View {
+        HStack(spacing: 12) {
+            Text(message.text).lineLimit(2)
+            if message.offersUndo {
+                Button("Undo") { library.undo() }
+                    .fontWeight(.semibold).frame(minHeight: 44).accessibilityIdentifier("undo")
+            }
+            Button { library.notice = nil } label: {
+                Image(systemName: "xmark").font(.footnote).frame(minWidth: 34, minHeight: 44)
+            }.accessibilityLabel("Dismiss message")
+        }
+        .font(.subheadline).padding(.leading, 20).padding(.trailing, 7)
+        .background(Color.console, in: RoundedRectangle(cornerRadius: 24))
+        .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.20)))
+        .shadow(color: .black.opacity(0.3), radius: 14).padding(.horizontal, 12)
+        .id(message.id)
+        .onAppear { UIAccessibility.post(notification: .announcement, argument: message.text) }
+    }
+
+    private func recovery(_ reason: String) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Mark(size: 54)
+                Text("Your workspace is protected").font(.title)
+                Text("Task Zen couldn’t read the saved workspace. Editing and sync are paused. \(reason)")
+                if library.canRecover {
+                    Button("Recover previous version") { library.restore(previous: true) }
+                }
+                if library.canRestore {
+                    Button("Restore local snapshot") { library.restore(previous: false) }
+                }
+                Text("Recovery saves a copy of the current file and disconnects sync. If your phone is locked, unlock it and reopen Task Zen first.")
+                    .font(.footnote)
+            }.padding(26)
+        }.background(Color.ink)
+    }
+}
+
+private struct PanelHost: View {
+    @EnvironmentObject private var desk: Desk
+    @EnvironmentObject private var library: Library
+    @Environment(\.dismiss) private var dismiss
+    var panel: Panel
+    var body: some View {
+        NavigationStack {
+            switch panel.kind {
+            case .quick: QuickEntry()
+            case .editor(let original, let seed):
+                Editor(existing: original, starting: seed ?? starting, project: desk.project ?? "inbox", book: library.book)
+            case .command: CommandPrompt()
+            case .search: FindPanel(expression: desk.query)
+            case .project: NewProject()
+            default:
+                secondary.toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                }
+            }
+        }
+    }
+
+    private var starting: Item {
+        var task = Item("", id: library.book.next, project: desk.project ?? "inbox")
+        if desk.lens == .today { task.due = Day.key() }
+        if desk.lens == .pinned { task.pinned = true }
+        return task
+    }
+
+    @ViewBuilder private var secondary: some View {
+        switch panel.kind {
+        case .details(let id): DetailView(id: id)
+        case .settings: SettingsView()
+        case .sync: SyncView()
+        case .focus: FocusView()
+        case .help: ShortcutsView()
+        case .insights: Insights()
+        case .sound: SoundView()
+        default: EmptyView()
+        }
+    }
+}

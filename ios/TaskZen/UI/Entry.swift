@@ -1,0 +1,304 @@
+import SwiftUI
+
+struct QuickEntry: View {
+    @EnvironmentObject private var desk: Desk
+    @EnvironmentObject private var library: Library
+    @Environment(\.dismiss) private var dismiss
+    @State private var input = ""
+    @State private var literal = false
+    @FocusState private var focused: Bool
+
+    private var preview: Result<Item, Error> { Result { try desk.draft(input, literal: literal) } }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                TextField("What’s on your mind?", text: $input)
+                    .font(desk.terminal ? .system(.title3, design: .monospaced) : .title3)
+                    .focused($focused).submitLabel(.done).onSubmit { submit() }
+                    .autocorrectionDisabled().accessibilityIdentifier("capture")
+                    .padding(.horizontal, 16).frame(minHeight: 57)
+                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+                if !literal {
+                    ScrollView(.horizontal) {
+                        HStack {
+                            token("Today", "due today")
+                            token("Tomorrow", "due tomorrow")
+                            token("Pin", "[pin]")
+                            token("High", "~high")
+                            token("15 min", "est:15m")
+                            ForEach(library.book.projectNames.filter { !$0.contains(" ") }.prefix(10), id: \.self) {
+                                token("#" + $0, "#" + $0)
+                            }
+                        }
+                    }.scrollIndicators(.hidden)
+                }
+                if input.trimmed.isEmpty {
+                    Text(literal ? "Keep the words exactly as typed." : "Try “Buy seeds #garden due Friday ~high @errands”")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    switch preview {
+                    case let .success(task):
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(task.title).font(.headline)
+                            Text(details(task)).font(.subheadline).foregroundStyle(desk.scene.highlight)
+                        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+                    case let .failure(error):
+                        Text(error.localizedDescription).foregroundStyle(Color.sun).font(.callout)
+                    }
+                }
+                Divider()
+                HStack {
+                    Button("Full editor") {
+                        if input.trimmed.isEmpty { desk.replacePanel(with: .editor(nil, nil)) }
+                        else if let task = try? preview.get() { desk.replacePanel(with: .editor(nil, task)) }
+                        else { library.error = "Check the preview, or switch off recognition to use the literal title." }
+                    }.frame(minHeight: 44)
+                    Spacer()
+                    Toggle("Recognize fields", isOn: Binding(get: { !literal }, set: { literal = !$0 }))
+                        .font(.footnote).fixedSize()
+                }
+            }.padding(20)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle("Add task").navigationBarTitleDisplayMode(.inline)
+        .onAppear { focused = true }
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Add", action: submit).disabled((try? preview.get()) == nil)
+                    .keyboardShortcut(.defaultAction).accessibilityIdentifier("save-quick")
+            }
+        }
+    }
+
+    private func token(_ title: String, _ value: String) -> some View {
+        Button(title) {
+            if value.hasPrefix("due ") {
+                input = input.replacingOccurrences(of: #"(?i)\bdue (today|tomorrow)\b"#, with: "", options: .regularExpression)
+            } else if value.hasPrefix("#") {
+                input = input.replacingOccurrences(of: #"(?<!\S)#[^\s]+"#, with: "", options: .regularExpression)
+            }
+            input = (input.trimmed + " " + value).trimmed + " "
+            focused = true
+        }
+        .font(.subheadline).buttonStyle(.bordered).buttonBorderShape(.capsule).frame(minHeight: 44)
+    }
+
+    private func details(_ item: Item) -> String {
+        var parts = [library.book.label(item.project)]
+        if let due = item.due { parts.append(Day.short(due)) }
+        if item.pinned { parts.append("Pinned") }
+        if item.priority != .medium { parts.append(item.priority.label) }
+        if let minutes = item.estimate { parts.append("\(minutes) min") }
+        if !item.recurrence.isEmpty { parts.append(item.recurrence) }
+        parts += (item.strings("tags") + item.strings("context")).map { "@\($0)" }
+        parts += item.strings("assignees").map { "+\($0)" }
+        return parts.joined(separator: " · ")
+    }
+    private func submit() {
+        guard let value = try? preview.get() else { return }
+        if desk.add(value) { dismiss() }
+    }
+}
+
+struct FindPanel: View {
+    @EnvironmentObject private var desk: Desk
+    @EnvironmentObject private var library: Library
+    @Environment(\.dismiss) private var dismiss
+    @State private var expression: String
+    @State private var global = false
+    @State private var saveName = ""
+    @State private var saving = false
+    @FocusState private var focused: Bool
+
+    init(expression: String) { _expression = State(initialValue: expression) }
+
+    var body: some View {
+        let matches = Agenda(library.book, lens: global ? .everything : desk.lens, project: global ? nil : desk.project,
+                             order: library.settings.order, query: expression)
+        VStack(spacing: 8) {
+            HStack {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Title, note, @tag, is:open…", text: $expression)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().focused($focused)
+                    .onSubmit { if matches.problem == nil { apply() } }
+                    .accessibilityIdentifier("search-input")
+                if !expression.isEmpty { Button { expression = "" } label: { Image(systemName: "xmark.circle.fill") }
+                        .accessibilityLabel("Clear search").frame(width: 44, height: 44) }
+            }.frame(minHeight: 48).padding(.horizontal, 13)
+                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16)).padding(.horizontal)
+            Picker("Search in", selection: $global) {
+                Text("This view").tag(false)
+                Text("All projects").tag(true)
+            }.pickerStyle(.segmented).padding(.horizontal)
+            List {
+                if let problem = matches.problem {
+                    Text(problem).foregroundStyle(Color.sun)
+                }
+                if !library.vault.queries.isEmpty && expression.isEmpty {
+                    Section("Saved searches") {
+                        ForEach(library.vault.queries.keys.sorted(), id: \.self) { key in
+                            Button(key) {
+                                expression = library.vault.queries[key] ?? ""
+                                global = true
+                            }
+                        }
+                    }
+                }
+                Section {
+                    if matches.rows.isEmpty && matches.problem == nil { Text("No matches").foregroundStyle(.secondary) }
+                    ForEach(matches.rows) { item in
+                        Button {
+                            apply()
+                            desk.revealItem(item.id)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(item.title).foregroundStyle(.primary)
+                                Text("#\(item.id) · \(library.book.label(item.project)) · \(item.status.label)")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                } header: {
+                    HStack {
+                        Text("\(matches.rows.count) matches")
+                        Spacer()
+                        if !expression.trimmed.isEmpty && matches.problem == nil {
+                            Button("Save search") { saving = true }
+                        }
+                    }
+                }
+            }.listStyle(.plain).scrollDismissesKeyboard(.interactively)
+        }
+        .onAppear { focused = true }
+        .navigationTitle("Search").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Apply", action: apply).disabled(matches.problem != nil).accessibilityIdentifier("apply-search")
+            }
+        }
+        .alert("Save across all projects", isPresented: $saving) {
+            TextField("Search name", text: $saveName)
+            Button("Save") { library.change { $0.queries[saveName.trimmed] = expression } }
+                .disabled(saveName.trimmed.isEmpty || library.vault.queries[saveName.trimmed] != nil)
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Choose a new name. Find it again under Portals → Lists.") }
+    }
+
+    private func apply() {
+        desk.choose(global ? .everything : desk.lens, project: global ? nil : desk.project, filter: expression.trimmed)
+        dismiss()
+    }
+}
+
+struct CommandPrompt: View {
+    @EnvironmentObject private var desk: Desk
+    @EnvironmentObject private var library: Library
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State private var problem: String?
+    @FocusState private var focus: Bool
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 9) {
+                    Text("zen ❯").foregroundStyle(Color.jade).bold()
+                    TextField("command", text: $text)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled().focused($focus)
+                        .submitLabel(.go).onSubmit(execute).accessibilityIdentifier("command-input")
+                }.padding(.horizontal).frame(minHeight: 53).background(Color.console, in: RoundedRectangle(cornerRadius: 12))
+                if let problem { Text(problem).foregroundStyle(Color.coral) }
+                Text("Tap to edit, then run.").foregroundStyle(Color.dim).font(.footnote)
+                ForEach(examples, id: \.self) { command in
+                    Button { text = command; focus = true; problem = nil } label: {
+                        HStack {
+                            Text(command).multilineTextAlignment(.leading)
+                            Spacer()
+                            Image(systemName: "arrow.up.left")
+                        }.frame(minHeight: 39).contentShape(Rectangle())
+                    }.tint(Color.sky)
+                }
+            }.padding()
+        }
+        .font(.system(.callout, design: .monospaced))
+        .navigationTitle("Command").navigationBarTitleDisplayMode(.inline)
+        .onAppear { focus = true }
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Run", action: execute).disabled(text.trimmed.isEmpty).accessibilityIdentifier("run-command")
+            }
+        }
+    }
+
+    private var examples: [String] {
+        var options = ["add Plan a walk #weekend due Friday", "today", "search is:open (is:overdue OR due:today)"]
+        if let id = desk.selection { options.insert(contentsOf: ["done \(id)", "edit \(id)", "pin \(id)"], at: 1) }
+        return options + ["projects", "undo", "sync", "help"]
+    }
+
+    private func execute() {
+        do {
+            let command = try ConsoleCommand.parse(text)
+            switch command {
+            case .create(let title, let literal):
+                if desk.add(try desk.draft(title, literal: literal)) { dismiss() }
+            case .lens(let lens): desk.choose(lens); dismiss()
+            case .project(let project):
+                if project.isEmpty || project == "~" { desk.choose(.open) }
+                else {
+                    guard library.book.pages[project] != nil else { throw ZenError("Unknown project. Use projects to create one.") }
+                    desk.choose(.open, project: project)
+                }
+                dismiss()
+            case .search(let filter):
+                _ = try Query.compile(filter)
+                desk.choose(.everything, filter: filter)
+                dismiss()
+            case .rename(let id, let title):
+                if library.edit("Renamed task", { book in
+                    var task = try book.item(id)
+                    task.title = title
+                    try book.save(task)
+                }) { dismiss() }
+            case .action(let name, let value):
+                guard let id = value ?? desk.selection else { throw ZenError("Select a task or give its number.") }
+                let task = try library.book.item(id)
+                switch name {
+                case "show": desk.replacePanel(with: .details(id)); return
+                case "edit": desk.replacePanel(with: .editor(task, nil)); return
+                case "delete": desk.deletion = task
+                case "pin": desk.pin(task)
+                case "archive":
+                    library.edit("Archived") { book in
+                        var row = task
+                        row.archived = true
+                        try book.save(row)
+                    }
+                case "done", "reopen":
+                    if task.done == (name == "done") { throw ZenError("Task #\(id) is already \(task.status.label.lowercased()).") }
+                    desk.toggle(task)
+                default: throw ZenError("Unknown action.")
+                }
+                dismiss()
+            case .global(let name):
+                switch name {
+                case "undo": library.undo()
+                case "calm": library.preference(\.mode, .calm)
+                case "sort": desk.cycleSort()
+                case "projects": desk.portal = true
+                case "focus": desk.replacePanel(with: .focus); return
+                case "sound": desk.replacePanel(with: .sound); return
+                case "settings": desk.replacePanel(with: .settings); return
+                case "info": desk.replacePanel(with: .insights); return
+                case "sync": desk.replacePanel(with: .sync); return
+                default: desk.replacePanel(with: .help); return
+                }
+                dismiss()
+            }
+        } catch { problem = error.localizedDescription }
+    }
+}
