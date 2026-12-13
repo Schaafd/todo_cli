@@ -56,8 +56,7 @@ watch_poses() {
             Calm|Terminal)
                 # XCTest on 27.1 otherwise captures the inactive outer panel.
                 sleep 1
-                xcrun simctl io "$id" screenshot --display=3 "$marker.png"
-                check_display "$marker.png"
+                stable_frame "$marker.png" --display=3
                 ;;
             *) pose "$request" ;;
         esac
@@ -65,18 +64,41 @@ watch_poses() {
     done
 }
 
-# Reject blank (inactive) screens without depending on a specific pixel size.
-check_display() {
-    local sample="$RUNNER_TEMP/zen-display.bmp"
-    sips -z 64 64 -s format bmp "$1" --out "$sample" >/dev/null
-    python3 - "$sample" <<'PY'
+# Compare the center of consecutive frames. On a cold launch the system
+# status bar can be visible for several seconds before the app draws a row.
+stable_frame() {
+    local output="$1" i ready=0
+    shift
+    local sample="$RUNNER_TEMP/zen-frame.bmp" previous="$RUNNER_TEMP/zen-previous.bmp"
+    local thumb="$RUNNER_TEMP/zen-frame.png"
+    for ((i=1; i<=14; i++)); do
+        xcrun simctl io "$id" screenshot "$@" "$output"
+        sips -z 96 96 "$output" --out "$thumb" >/dev/null
+        sips -c 64 64 -s format bmp "$thumb" --out "$sample" >/dev/null
+        if ! has_content "$sample"; then
+            ready=0
+        elif ((ready)) && cmp -s "$sample" "$previous"; then
+            return 0
+        else
+            ready=1
+            mv "$sample" "$previous"
+        fi
+        sleep 1
+    done
+    echo "No stable app content on $phone for $(basename "$output")." >&2
+    return 1
+}
+
+# The launch color and inactive displays have only a handful of distinct
+# channel values. A cropped app frame includes text, icons or scenery.
+has_content() {
+    python3 - "$1" <<'PY'
 from pathlib import Path
 import sys
 
 bmp = Path(sys.argv[1]).read_bytes()
 start = int.from_bytes(bmp[10:14], 'little')
-if len(set(bmp[start:])) < 8:
-    raise SystemExit("Simulator captured a blank display")
+sys.exit(0 if bmp[:2] == b"BM" and len(set(bmp[start:])) >= 16 else 1)
 PY
 }
 
@@ -84,29 +106,15 @@ capture() {
     local name="$1"
     shift
     xcrun simctl launch --terminate-running-process "$id" "$bundle" --zen-sample "$@"
-    local output="$RUNNER_TEMP/previews/$phone-$name.png" i
-    local sample="$RUNNER_TEMP/zen-frame.bmp" previous="$RUNNER_TEMP/zen-previous.bmp"
-    local -a frame=(xcrun simctl io "$id" screenshot)
-    if [[ "$phone" == "iPhone Duo" ]]; then
-        if [[ "$name" == Inner-* ]]; then frame+=(--display=3)
-        else frame+=(--display=1); fi
-    fi
-    # A cold launch on a busy host can still be animating after three seconds.
-    # Compare the center of consecutive frames to ignore the status clock.
+    local output="$RUNNER_TEMP/previews/$phone-$name.png"
     sleep 5
-    for i in 1 2 3 4 5; do
-        "${frame[@]}" "$output"
-        sips -z 96 96 "$output" --out "$RUNNER_TEMP/zen-frame.png" >/dev/null
-        sips -c 64 64 -s format bmp "$RUNNER_TEMP/zen-frame.png" --out "$sample" >/dev/null
-        if [[ $i -gt 1 ]] && cmp -s "$sample" "$previous"; then
-            check_display "$output"
-            return
-        fi
-        mv "$sample" "$previous"
-        sleep 1
-    done
-    check_display "$output"
-    echo "The preview kept changing. Check $name in the screenshots."
+    if [[ "$phone" != "iPhone Duo" ]]; then
+        stable_frame "$output"
+    elif [[ "$name" == Inner-* ]]; then
+        stable_frame "$output" --display=3
+    else
+        stable_frame "$output" --display=1
+    fi
 }
 
 case "$1" in
