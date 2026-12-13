@@ -4,6 +4,14 @@ Effective December 13, 2026 · [Task Zen guide](README.md)
 
 Task Zen works without a Task Zen account. The app stores tasks, notes, preferences, search history you save, focus data, undo history and local snapshots in its own storage on your device. There is no developer-operated task server, advertising, analytics SDK or cross-app tracking. The app processes natural-language entry and batch splitting on the device.
 
+## Search, accounts and playback
+
+**Sign in with Apple is optional.** Apple authenticates you and provides an app-specific identifier. Task Zen requests no name or email. A device-only Keychain entry stores that identifier, the display name you choose and a Home list. Signing out keeps the profile with a one-way identifier match for a return visit. A different Apple Account replaces the saved profile. **Settings → Account → Delete profile** removes this local record. You can also [disconnect Task Zen in Apple’s settings](https://support.apple.com/en-us/102571). Your tasks, file connections and purchases stay separate. Anyone with access to the unlocked app can see the same tasks.
+
+**Siri and Shortcuts** can process spoken or typed requests. Apple handles speech and assistant processing under your device settings. Task Zen provides task titles, projects and task results to the actions you run. Other steps in a shortcut can use those results. Actions require device authentication. **Spotlight** indexing is optional and local to each device. It includes open task titles, project names, display numbers and match identifiers. Task notes are excluded. Turn off **Settings → Siri & Search → Show open tasks in Spotlight** to remove those entries.
+
+**Soundscapes** are bundled. If you enable playback while locked, iOS can show the mix title and artist in Now Playing. Task and project names stay out of playback information.
+
 ## What leaves the device
 
 | Feature you choose | What happens |
@@ -15,10 +23,16 @@ Task Zen works without a Task Zen account. The app stores tasks, notes, preferen
 
 Apple controls its own services and any diagnostics and feedback shared through TestFlight. See [Apple’s privacy policy](https://www.apple.com/legal/privacy/). If you choose a different Files provider, its privacy terms apply to that folder.
 
+## Mac companion and MCP
+
+[Task Zen Search](../../docs/TaskZenSearch.md) reads the selected local workspace. Services sends selected text to a draft for review. Mac indexing is separate from the iPhone setting. Disable it in the companion to remove its results. Spotlight may independently index files in your shared folder.
+
+The local MCP server starts on demand. Clients can read workspace data including notes and task history, and the full configuration permits changes. The server uses local pipes. Your chosen client may send results to its model provider. Review the client’s privacy settings and choose `--read-only` when write access is unnecessary.
+
 ## Your choices
 
 You can use the app offline. In **Sync & backup**, disconnect a folder or list to stop future exchanges. Turn off system permissions in iOS Settings. Disconnecting leaves the files and reminders already copied to those services in place.
 
-Deleting the app removes its local workspace and snapshots. Device backups, synced copies, CLI files, undo history on other devices and provider backups can remain. Remove copies from each location separately if you want them gone. Deleting Task Zen does not cancel a subscription. Manage your plan in **Settings → Apple Account → Subscriptions**.
+Before deleting the app, export important work and delete the optional profile if you want to clear its Keychain entry. Deleting the app removes its local workspace and snapshots. Device backups, synced copies, CLI files, undo history on other devices and provider backups can remain. Remove copies from each location separately if you want them gone. Deleting Task Zen does not cancel a subscription. Manage your plan in **Settings → Apple Account → Subscriptions**.
 
 For a privacy question, use the TestFlight feedback channel or [the project's issue tracker](https://github.com/Schaafd/todo_cli/issues). Issues are public. Leave out personal task details, account information and screenshots containing private data.

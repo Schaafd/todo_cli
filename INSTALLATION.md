@@ -36,6 +36,18 @@ In a checkout of `codex/task-zen`, use `./install.sh update` instead. On the Mac
 
 To remove both commands together, use `./install.sh uninstall` in this checkout or `uv tool uninstall todo-cli`. The installer leaves the iCloud folder, normal CLI data and local profiles in place. A previous beta symlink to this checkout upgrades automatically. The installer refuses to replace an unrelated executable.
 
+### Optional Mac search and local MCP
+
+The Task Zen channel includes the MCP server and source for a native Mac search window. Choose either the shared `todo-zen` profile or the regular `todo` profile. Start with [the integration guide](docs/TaskZenSearch.md).
+
+```sh
+todo-zen spotlight install       # macOS 14+ with recent Apple Command Line Tools
+todo-zen spotlight open          # search and add, even with indexing off
+todo-zen mcp --print-config      # copy this configuration into a trusted client
+```
+
+On other systems, use `todo mcp --print-config` with your local collection. Append `--read-only` for a client that only reads and previews. The server comes with the CLI and needs no separate download.
+
 ### What gets installed
 
 - Each user gets an isolated uv tool environment and a `todo` executable, normally under `~/.local/bin`. No administrator privileges, Git clone or manual environment activation are needed.
@@ -101,7 +113,11 @@ For a local checkout, update its files first and run `./install.sh update`. Use 
 
 Check `todo --version`, `todo info` and `todo doctor validate`. You can also run `./install.sh status` in the checkout. For updates use this installer so the source and locked dependencies stay together.
 
+If you use Task Zen, repeat the [Task Zen channel command](#task-zen-for-iphone-and-icloud-drive) for updates. Quit the Mac companion and run `todo-zen spotlight install` again after updating the CLI. Use `todo spotlight install` for Todo Search. A client using the same executable path picks up the new MCP tools on restart.
+
 ## Uninstall
+
+If you connected an assistant, remove the server entry in the client first. For the Codex example, use `codex mcp remove task-zen`. If you installed a search companion, quit it and run `todo-zen spotlight uninstall` or `todo spotlight uninstall` with the original profile before removing the CLI. This clears its index and app bundle. [Complete steps](docs/TaskZenSearch.md#remove-the-integrations)
 
 If you installed shell completion, remove its line from your shell profile and run `todo completion uninstall --shell zsh`, substituting `bash` or `fish` as appropriate. Then use any one of the following.
 

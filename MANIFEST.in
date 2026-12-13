@@ -1,6 +1,6 @@
 include LICENSE README.md INSTALLATION.md CHANGELOG.md WARP.md
 include install.sh completion_setup.sh uv.lock .python-version
-include docs/commands.md docs/analytics_guide.md docs/TERMINAL_REVIEW.md
+include docs/commands.md docs/TaskZenSearch.md docs/analytics_guide.md docs/TERMINAL_REVIEW.md
 include docs/performance_baseline.md docs/BIDIRECTIONAL_SYNC.md docs/CALENDAR_SYNC.md
 include docs/MULTI_APP_SYNC_OVERVIEW.md docs/APPLE_REMINDERS_SYNC.md
 include docs/troubleshooting-sync.md docs/PWA_SETUP.md docs/PROJECT_STATUS.md

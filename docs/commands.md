@@ -120,6 +120,8 @@ Use `daily`, `weekly` or `monthly` for a basic schedule. `--end-date YYYY-MM-DD`
 
 ## Use data in other tools
 
+The [Task Zen channel](../INSTALLATION.md#task-zen-for-iphone-and-icloud-drive) includes `todo mcp` and `todo spotlight`. Swap in `todo-zen` to work in the shared iCloud folder. Use `mcp --list-tools` to inspect available actions or `mcp --read-only --print-config` to connect a client without write tools. On a Mac, `spotlight install` builds the search window and Services command. [Setup, updates and removal](TaskZenSearch.md)
+
 ```sh
 todo list --all --limit 0 --json
 todo show 12 --json

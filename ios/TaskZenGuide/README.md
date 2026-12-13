@@ -1,6 +1,8 @@
 # Task Zen
 
-One workspace, two ways to use it. Start with a quiet landscape in Calm, or switch to Terminal for a numbered list, a command prompt and keyboard shortcuts. Both modes edit the same tasks. You can capture, search and finish tasks offline. Sync and Task Zen Plus are optional.
+One workspace, two ways to use it. Start with a quiet landscape in Calm, or switch to Terminal for a numbered list, a command prompt and keyboard shortcuts. Both modes edit the same tasks. You can capture, search and finish tasks offline. Sync, Sign in with Apple and Task Zen Plus are optional.
+
+[Try Siri or Spotlight](#siri-and-spotlight) · [Mix music and nature](#soundscapes) · [Your Apple profile](#optional-apple-profile) · [Search and MCP on desktop](../../docs/TaskZenSearch.md)
 
 [Install the beta](TestFlight.md) · [Capture and reminders](#capture-and-reminders) · [Boards](#lists-and-boards) · [Plus](#task-zen-plus) · [Try it on a Mac](#try-it-on-a-mac) · [Build for iPhone](#run-on-iphone) · [Prebuilt simulator app](#use-the-simulator-download) · [Connect the CLI](#share-projects-through-icloud-drive) · [Connect Reminders](#sync-with-apple-reminders) · [Keyboard guide](#use-a-keyboard) · [Recovery](#recover-a-workspace)
 
@@ -24,6 +26,10 @@ cd task-zen
 In Terminal, run the remaining commands from the extracted folder or the Git checkout. There are no Swift package downloads, backend, API keys or app account to set up. The older `TodoCLI.xcodeproj` is a separate client for a web server.
 
 ## Try it on a Mac
+
+To work with your **real** projects, install [Task Zen Search](../../docs/TaskZenSearch.md#mac-search) or run `todo-zen tui`. **⌘N** captures a task in the Mac app. Turn on Spotlight there to search open tasks from **⌘Space**. [Connect a local MCP client](../../docs/TaskZenSearch.md#local-mcp-server) for the same folder.
+
+### Explore an isolated preview
 
 With recent Apple Command Line Tools on a Mac, run this to build and open an interactive preview.
 
@@ -95,10 +101,36 @@ Captured on the outer and inner displays of the iPhone Duo simulator using examp
 2. Tap the circle to finish. A ripple, chime and haptic confirm completion. Tap **Undo** on the message or use **… → Undo**. Visit **Portals → Lists → Completed** to reopen older work.
 3. Tap a title to edit. Add notes, dates, a repeat schedule, dependencies or time estimates. With Plus, add subtasks. When the keyboard is open, tap **Subtask** to jump to the next subtask field. **Save** commits the parent and staged subtasks together. Touch and hold a row for details, focus, pin, archive or delete.
 4. Tap the heading or **Portals**. **Lists** has the dashboard views and saved searches. **Projects** has a landscape for each project. Choose **+** there to make an empty project. Within a project, the Lists tab offers both project-only and global views. Swipe the landscape horizontally to cycle lists.
-5. Tap the music note for the current score. **… → Scene & sound** changes the landscape, music and volume. From a project you can assign a separate scene. Tap the reflection to read another. Music stops when the app goes into the background.
+5. Tap the music note to play or pause. Hold it and choose **Soundscapes** to mix tracks. **… → Scene & sound** changes the landscape. From a project you can assign a separate scene. Tap the reflection to read another. Playback pauses when you leave unless you enable **Keep playing when locked**.
 6. Tap **Terminal** for the console. Tap **calm** or type `calm` at the prompt to return. The selected task, list and search carry across.
 
 Use the sliders beside the progress ring to sort, filter or select multiple tasks. Tap the progress ring for **Activity**, including a week of completions, time logged and suggestions that fit your time and energy. Activity dates use your local time zone. A task’s due date stays on the calendar day you chose when you travel.
+
+## Siri and Spotlight
+
+Open **… → Settings → Siri & Search**. Tap the Shortcuts link to browse actions or say one of these phrases to Siri. Task Zen opens in the foreground and requires an unlocked device. You can use the actions with Spotlight indexing off.
+
+| Say to Siri | What to expect |
+| --- | --- |
+| “Add a task in Task Zen” | When asked, say “Pay bills tomorrow at 4 pm”. Check the due date and the on-time alert. |
+| “Show today in Task Zen” | Opens Today. You can choose another list in Shortcuts. |
+| “Find tasks in Task Zen” | Enter a word, tag or filter to search across projects. |
+| “Open a project in Task Zen” | Pick a project and see its tasks. |
+| “Open a task in Task Zen” | Choose the task to see its details. |
+| “Complete a task in Task Zen” | Choose an open task. You can undo the change in Task Zen. |
+| “Start focus in Task Zen” | Starts 25 minutes. Customize the duration or task in Shortcuts. |
+
+In **Shortcuts**, create a shortcut, search for **Task Zen**, then choose an action. For a capture button, choose **Add a Task**, set the task to **Ask Each Time** and optionally select a project. Add the shortcut to your Home Screen, Control Center or a supported iPhone’s Action button. You can pass the result of **Find Tasks** to another action. [Apple’s Shortcuts guide](https://support.apple.com/guide/shortcuts/welcome/ios)
+
+For task results, turn on **Show open tasks in Spotlight**, swipe down from the middle of the Home Screen and search for a task title or project. Tap a result for details or continue your search in the app. Indexing includes open titles, project names and match information. Notes stay out of the index. Closed tasks leave it. If a result is stale, open **Siri & Search → Rebuild search index**. Turn off the switch to remove Task Zen’s entries from this device.
+
+## Optional Apple profile
+
+Open **… → Settings → Account** and choose **Sign in with Apple**. Choose your display name and a Home list, then **Save changes**. Open **… → Home** in Calm to jump to that list. The profile belongs to this device. Launch still returns to your last view.
+
+Apple verifies your identity. Task Zen requests no name or email. **Sign out** keeps the profile for a return visit. **Delete profile** removes the saved profile and identifier from this device’s Keychain. To also disconnect Apple, use [Apple’s Sign in with Apple settings](https://support.apple.com/en-us/102571).
+
+Everyone who can open Task Zen on this device can see the same workspace. A profile is optional personalization. Sign-in, sign-out and profile deletion leave tasks, Reminders connections, iCloud Drive and Plus purchases alone.
 
 ## Capture and reminders
 
@@ -164,6 +196,8 @@ The free iPhone app includes Calm and Terminal, lists, projects, the four Essent
 
 **Task Zen Plus** unlocks seven more background packs, adding and generating subtasks, and boards. Choose **… → Settings → Task Zen Plus**. US pricing is **$4.99 per month** or **$49.99 per year**, billed for the full period. The two plans unlock the same features. The initial subscription catalog is set up for the US storefront. Confirm the price and period in Apple's purchase sheet. [TestFlight purchases use Apple's sandbox](TestFlight.md#test-plus).
 
+Eligible US customers see **Start 7-day free trial**. Pick a plan and confirm the offer, renewal date and amount on Apple’s sheet. The full Plus feature set is available during the trial. It renews at the selected price unless cancelled. Both plans share [one introductory offer per eligible subscription group](https://developer.apple.com/help/app-store-connect/manage-subscriptions/set-up-introductory-offers-for-auto-renewable-subscriptions/). Switching plans or reinstalling does not reset eligibility. Check **Manage Subscription** to review the trial or cancel.
+
 To recover access on a new device, use **Restore Purchases** with the same Apple Account. Wait for **Restoring purchases…** to finish. If the purchase was recent and no plan appears, check your Apple Account’s subscriptions and try restoring again. You don’t need to buy the plan twice.
 
 A live subscription renews until cancelled through **Manage Subscription** or **Settings → Apple Account → Subscriptions**. Deleting the app does not cancel it. If access ends, tasks, relationships and manual order are retained. Existing subtasks still sync and can be edited and completed. Your premium scene assignments are saved and an available background appears until access returns. The standalone CLI continues to work independently.
@@ -176,7 +210,7 @@ Tap **Focus** and choose a task, or use **Open focus** to track time without a t
 
 Tap **Start focus**. You can put the timer away with **Done**, switch modes or leave the app. The clock keeps running. Open **Focus** to pause, resume or end the session. Ending early lets you log whole minutes or discard the time. A finished session appears in **Activity** the next time the app checks its clock. Minutes linked to a task appear in its details and sync with the CLI. **Activity → Focus on this device** shows the finished session count and keeps open focus minutes separate from task time.
 
-In **… → Settings**, adjust contrast, compact rows, reflections, chimes, haptics and ripples. Task Zen also follows iOS text size, Reduce Transparency and Reduce Motion. Sound follows Silent Mode. On a small screen or at larger text sizes some dock buttons use icons alone. VoiceOver announces each action and task state. Use the Actions rotor on a task in either mode to edit it, read details, pin it, start focus, archive it or ask to delete it.
+In **… → Settings**, adjust contrast, compact rows, reflections, chimes, haptics and ripples. Task Zen also follows iOS text size, Reduce Transparency and Reduce Motion. On iOS 26 and later, supported controls use Liquid Glass. Higher contrast and Reduce Transparency give controls a solid backing. On a small screen or at larger text sizes some dock buttons use icons alone. VoiceOver announces each action and task state. Use the Actions rotor on a task in either mode to edit it, read details, pin it, start focus, archive it or ask to delete it.
 
 ## Landscapes and music
 
@@ -215,7 +249,22 @@ From left to right, the iPhone simulator shows **Prism warp**, **Vortex** and **
 
 **Portal animation** is available in the scene picker and Settings. Try Prism warp for a colorful lens, Vortex for a turn, Tidal ripple for waves, Soft fade for a gentle transition or Off for instant changes. iOS Reduce Motion overrides this choice. The completion ripple has its own switch in Settings. Use **Higher contrast** to make tasks stand out over busy artwork.
 
-The scenes share four original instrumental loops. Play or pause with the music note. Switch projects while listening to hear the tracks fade into each other. Try [Stillwater](../TaskZen/Media/Tarn.m4a), [Cedar light](../TaskZen/Media/Grove.m4a), [Moon tide](../TaskZen/Media/Tide.m4a) or [Amber dunes](../TaskZen/Media/Dune.m4a). The [completion chime](../TaskZen/Media/Bloom.wav) works independently of the music.
+Prism takes 0.38 seconds, Vortex 0.42, Tidal ripple 0.46 and Soft fade 0.18. Tidal ripple spreads three broad crests across the outgoing view.
+
+## Soundscapes
+
+<img src="images/Soundscapes.jpg" width="300" alt="Gymnopédie No. 1 and rain playing together with separate levels and a sleep timer">
+
+Open **… → Soundscapes** or hold the music note and choose **Soundscapes**. All sounds play offline on the free plan.
+
+1. Pick **Classical → Gymnopédie No. 1**, then **Nature → Rain & distant thunder**. Tap a track to start it. Adjust each layer with its own slider. The minus button removes a layer.
+2. Try **Nature** on its own for Pacific swells, dawn birds, a stream, crickets or a fire. **Originals → Follow the scene** changes music with the landscape. Choosing a specific piece lets it continue across projects.
+3. Tap **Timer** for 15, 30, 45, 60 or 90 minutes. Turn on **Keep playing when locked** for background playback and Lock Screen controls. Playback pauses if you disconnect headphones.
+4. Under **Settings → When a task is done**, choose **Bloom**, **Drop** or **Bowl** and tap **Preview chime**. Turn on **Chime in Silent Mode** if you also want completion feedback when the phone is silenced. During a soundscape, chimes use the same media output.
+
+**No sound?** Start a track, press Volume Up and check the output shown under the track name. Check Bluetooth or AirPlay if you expected the phone speaker. Raise at least one layer’s slider. Previews and manually started mixes use media volume even in Silent Mode. If a call or a route change paused playback, tap Play.
+
+[Recording credits and sources](Sound.md) · [Sample classical music](../TaskZen/Media/Satie.m4a) · [Sample the coast](../TaskZen/Media/Coast.m4a) · [Sample the bowl](../TaskZen/Media/Bowl.wav)
 
 ## Share projects through iCloud Drive
 

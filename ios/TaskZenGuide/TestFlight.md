@@ -6,6 +6,15 @@ This beta is invitation only. You can test sync on an iPhone without Xcode, a ca
 2. On your iPhone, open the invitation for **Task Zen – Calm To-Do Lists**. Tap **View in TestFlight**, accept the invitation and tap **Install**. If you already accepted, open TestFlight, find Task Zen under Apps and tap **Update**. Keep the existing installation to preserve its local data.
 3. Open **Task Zen**. It starts with a local workspace. Each connection below has its own preview and confirmation.
 
+## Try the new controls
+
+1. **Sound** · In Calm, tap the music note. Press Volume Up and check the route in **… → Soundscapes**. Mix **Classical → Gymnopédie No. 1** with **Nature → Rain & distant thunder**. Remove the music layer to hear rain alone. Turn on **Keep playing when locked**, test the Lock Screen controls, then unplug headphones and check that playback pauses.
+2. **Completion** · In **… → Settings → When a task is done**, preview Bowl and Drop. Complete a disposable task with Silent Mode on and off. Try **Chime in Silent Mode** with the mix paused.
+3. **Motion** · Give two lists different scenes, choose **Tidal ripple** and switch quickly between them. Check the spaced waves, text clarity and fast taps. Try **Off** and iOS **Reduce Motion**. On iOS 26 or later, compare the glass controls with **Reduce Transparency** enabled and disabled.
+4. **Siri** · Say “Add a task in Task Zen”, then “Order jasmine tea tomorrow at 4 pm”. Try “Show today in Task Zen” and “Find tasks in Task Zen”. Check the task once in the app before continuing.
+5. **Search** · Under **… → Settings → Siri & Search**, enable Spotlight. From the Home Screen, search for `jasmine` and open the result. Rename it, then complete it. After indexing catches up, check that the old result is gone. Disable indexing to remove the remaining entries.
+6. **Account** · In **… → Settings → Account**, sign in with Apple. Save a name and Home list. Sign out and sign back in. Confirm the profile returns and that tasks and sync settings remain unchanged. **Delete profile** should remove only local personalization.
+
 ## Use an existing test project
 
 If the Task Zen folder and trial list are already set up, **skip creation**. The phone is the bridge between the Mac’s Markdown and Apple Reminders. Keep Task Zen open when testing. The first folder connection exchanges every project in both workspaces. A Reminders connection exchanges the entire selected project and list, including completed items. If the preview includes unexpected data, tap **Cancel review**.
@@ -36,7 +45,7 @@ If you have no test workspace, begin with an empty installation or a workspace c
 
 ## Test Plus
 
-Use **… → Settings → Task Zen Plus**. The US plans cost $4.99 monthly and $49.99 annually. Choose either plan and check the Apple confirmation sheet for the test environment. [Apple runs TestFlight purchases in the sandbox and accelerates renewals](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testing-subscriptions-and-in-app-purchases-in-testflight). A beta purchase does not buy a production subscription.
+Use **… → Settings → Task Zen Plus**. The US plans cost $4.99 monthly and $49.99 annually. Check both plan prices. Eligible US testers should see a seven-day offer on either plan. Confirm that Apple’s sheet shows the test environment, selected period and applicable offer. A trial is available once per eligible subscription group. Try **Restore Purchases** after relaunch. Switching plans should not start a second trial. [Apple runs TestFlight purchases in the sandbox and accelerates renewals](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testing-subscriptions-and-in-app-purchases-in-testflight). A beta purchase does not buy a production subscription.
 
 After the test purchase, check all three features.
 
@@ -52,6 +61,6 @@ Relaunch and check **Restore Purchases** if access is missing. If products do no
 - **No folder or list** — Check that iCloud Drive is on and the folder is writable. In iOS Settings, check Reminders access for Task Zen. Open **Sync & backup** to see the last exchange or any error.
 - **Send feedback** — In TestFlight, select Task Zen and use **Send Beta Feedback**. Include the device, iOS version, build, steps and what happened. Keep private tasks and account details out of screenshots.
 - **Update** — Tap **Update** in TestFlight. Apple makes each build available for [up to 90 days](https://testflight.apple.com/). Back up important projects before switching builds.
-- **Finish the trial** — In **Sync & backup**, choose **Disconnect list**, then **Disconnect folder**. Existing tasks, files and reminders stay in place. Remove the test copies separately if you want. Deleting the app also removes its local-only data and snapshots.
+- **Finish the sync test** — In **Sync & backup**, choose **Disconnect list**, then **Disconnect folder**. Existing tasks, files and reminders stay in place. Remove the test copies separately if you want. Deleting the app also removes its local-only data and snapshots.
 
 [Task Zen guide](README.md) · [Preparing an internal build](Testing.md#internal-testflight-builds)

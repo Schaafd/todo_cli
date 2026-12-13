@@ -28,7 +28,7 @@ In the dashboard, press `a`, type `Send proofs #press due tomorrow` and press En
 
 [Task Zen](ios/TaskZenGuide/README.md) opens these same Markdown projects on iPhone. Choose a landscape and a score in Calm mode or switch to the keyboard dashboard in Terminal mode. You can also pair a project with an Apple Reminders list. Both connections are optional.
 
-The free app includes timed reminders, natural-language batches and four backgrounds. [Task Zen Plus](ios/TaskZenGuide/README.md#task-zen-plus) adds seven scene packs, subtask creation and boards for $4.99/month or $49.99/year in the US. The CLI works independently of the iPhone subscription.
+The free app includes timed reminders, natural-language batches, four backgrounds, [offline soundscapes](ios/TaskZenGuide/README.md#soundscapes) and [Siri, Shortcuts and Spotlight](ios/TaskZenGuide/README.md#siri-and-spotlight). Sign in with Apple is optional. [Task Zen Plus](ios/TaskZenGuide/README.md#task-zen-plus) adds seven scene packs, subtask creation and boards. Eligible US customers can try either plan free for seven days, then pay $4.99/month or $49.99/year. The CLI works independently of the iPhone subscription.
 
 [See the app and listen](ios/TaskZenGuide/README.md) · [TestFlight for invited testers](ios/TaskZenGuide/TestFlight.md) · [Build in Xcode](ios/TaskZenGuide/README.md#run-on-iphone) · [Share projects through iCloud Drive](ios/TaskZenGuide/README.md#share-projects-through-icloud-drive) · [Try the Mac preview](ios/TaskZenGuide/README.md#try-it-on-a-mac)
 
@@ -51,6 +51,19 @@ todo-zen --plain list
 Times follow the local clock. The dashboard shows an asterisk next to a time with an alert. Use `e` to change the due day, time or reminder. The shared dashboard refreshes every 15 seconds while idle. Press `r` for an immediate reload. Task Zen schedules alerts after it receives the change. [How timed tasks and Reminders work](ios/TaskZenGuide/README.md#share-projects-through-icloud-drive)
 
 Prefer a browser on the same Mac? Run `todo-zen web start` and open [the local dashboard](http://127.0.0.1:8000). Edit a task to set its day, time and alert. **Board** shows the five Task Zen columns and their manual order. Return to **Tasks** to reload changes. Keep the server on the default loopback address and press Ctrl+C to stop it. Task Zen on iPhone handles Apple Reminders and notification delivery.
+
+### Use Mac search or a local assistant
+
+With the Task Zen beta installed and a folder selected, try either option. [Setup, permissions and removal](docs/TaskZenSearch.md)
+
+| I want to… | Run |
+| --- | --- |
+| Search on a Mac | `todo-zen spotlight install`, then `todo-zen spotlight open` |
+| Use the shared workspace with an MCP client | `todo-zen mcp --print-config` |
+| Let a client read and preview only | `todo-zen mcp --read-only --print-config` |
+| See the complete tool list | `todo-zen mcp --list-tools` |
+
+Use `todo` in place of `todo-zen` for the ordinary local profile. The Mac companion can put open tasks in Spotlight when you choose. MCP runs on demand over standard input and output. The full configuration permits task changes.
 
 ## Your workspace
 

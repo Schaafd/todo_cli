@@ -24,6 +24,9 @@ The [Actions workflow](https://github.com/Schaafd/todo_cli/actions/workflows/tas
 | Data and navigation | Create, edit and undo tasks. Keep a chosen reminder through relaunch, review a batch, recover a draft from a locked upgrade and add a subtask with the keyboard. Try project selection, commands, large text and switching modes with a paused focus session. |
 | Drag and tap | In the free workspace, drag the third row above the second in both Calm and Terminal. Tap the handle and move the row down. On a Plus board, reorder a card, tap to edit and move a card to an offscreen column. Check cancellation when a task changes during a drag. |
 | Search | Check that editing a task, changing a query or scope, or reaching a timed deferral invalidates earlier results. |
+| Sound | Decode all 19 assets and check duration and signal. Exercise playback, solo layers, stale requests, session modes, chimes and the sleep timer. Confirm speaker volume and Silent Mode on a physical device. |
+| Account | Exercise sign-in state, revocation, return visits, device-only Keychain access and sample isolation. Use a physical device for Apple’s sign-in sheet. |
+| Shortcuts and Spotlight | Exercise seven App Intents, task identity, search continuation, opt-in, edits and deletion during an index update. Try voice recognition on a device. |
 | Downloads | The `task-zen-phone-layouts` and `task-zen-layouts` artifacts include the timed composer, batch review, sample Plus screen and both boards at the largest text size. Purchases are disabled in these examples. The Duo job also builds an unsigned device release and packages a Debug simulator app. |
 
 The Duo exposes two displays. The workflow folds or opens the simulator and captures the active panel in each pose. The UI test opens the simulator, changes selection and mode, and folds it back with an unsaved edit. CI captures the active inner display during the test, rejects blank frames and verifies the saved title and selection on the outer display. Separately, a layout test renders the same workspace at compact, narrow and regular sizes in both modes with different text sizes. The `task-zen-layouts` artifact contains the test attachments.
@@ -45,6 +48,12 @@ The [native XCTest hinge control](https://developer.apple.com/documentation/xcui
 | [Task movement](../TaskZen/UI/TaskMovement.swift), [Task order](../TaskZen/Core/TaskOrder.swift) | Grip and card gestures, visible drop targets and manual ranking. Drag data stays in the current workspace |
 | [Plus](../TaskZen/Apple/PlusStore.swift), [Membership](../TaskZen/UI/Membership.swift) | Verified StoreKit access, purchase, restore and management |
 | [Core tests](../TaskZenChecks/ZenCheck.swift), [iOS tests](../TaskZenChecks/AppleTests.swift), [UI tests](../TaskZenChecks/FlowTests.swift) | Checks for parsing, disk safety, reconciliation, audio resources and complete user actions |
+
+### Desktop entry points
+
+Run `uv run --locked pytest tests/test_mcp_server.py tests/test_spotlight.py` for the stdio client, read-only tool list, shared edits, undo, stale-result guards and data limits. On macOS, `TASK_ZEN_TEST_INDEX=1 uv run --locked python scripts/check_install.py` builds a separate search companion for a temporary profile, sends synthetic titles to the system index, checks the result count after completion and removes the entries before uninstall. Leave that environment variable unset to skip actual indexing.
+
+The [Mac companion](../../src/todo_cli/macos/TaskZenSearch.swift) and [MCP server](../../src/todo_cli/cli/mcp_server.py) use the same [workspace operations](../../src/todo_cli/application/task_tools.py). [User setup](../../docs/TaskZenSearch.md)
 
 ## Data contract
 
@@ -80,7 +89,7 @@ The EventKit integration test requires a disposable simulator. The hosted workfl
 
 `TaskZenTests` contains [Plus.storekit](../TaskZenChecks/Plus.storekit). A local `SKTestSession` tests both subscriptions with the app’s transaction listener running. The test catalog is excluded from the release archive. No switch in a device build grants access.
 
-- **Both devices** check purchase, restore, expiration and restore after expiration. A pending approval, a cancelled purchase or an expired history must leave Plus locked. A second checkout and a simultaneous restore cannot interrupt a purchase.
+- **Both devices** check that each plan starts with one free week for an eligible customer. Buying the monthly plan consumes group eligibility for the yearly plan. The tests check purchase, restore, expiration and restore after expiration. A pending approval, a cancelled purchase or an expired history must leave Plus locked. A second checkout and a simultaneous restore cannot interrupt a purchase.
 - **The iPhone 17** buys each plan in the active app scene. The headless tests prefer a runtime outside iOS 26.3 through 26.5 because those simulators can reject the catalog from the command line ([Apple issue FB22237318](https://developer.apple.com/forums/thread/826971)).
 - **The hosted Duo** hangs presenting checkout on iOS 27.1 and 27.2. The test exercises [StoreKit’s outside-the-app purchase](https://developer.apple.com/documentation/storekittest/sktestsession/buyproduct(identifier:options:)) for each plan. It waits for the transaction listener to grant access without forcing a refresh.
 
@@ -100,15 +109,15 @@ The official bundle uses `com.schaafd.TaskZen.plus.monthly` and `com.schaafd.Tas
 
 The public repository contains source and test fixtures. A private TestFlight invitation is separate. The release job uses [Apple cloud signing](https://developer.apple.com/help/account/certificates/cloud-managed-certificates/) and limits the upload to internal testing. It cannot submit an App Store release or invite testers.
 
-1. Run `python3 -B -m unittest discover -s ios/TestFlight` locally. The tests use a temporary key and intercept the Xcode export. A push changing the release scripts or workflow on `codex/task-zen` performs an unsigned archive check by default.
+1. Run `python3 -B -m unittest discover -s ios/TestFlight` locally. The tests use a temporary key and intercept the Xcode export. A push changing the release scripts or workflow on `codex/task-zen` performs a credential-free archive check by default.
 2. Require a successful [Task Zen run](https://github.com/Schaafd/todo_cli/actions/workflows/task-zen.yml) on the same app source, project, CLI and tests. Inspect the [source check](../TestFlight/verified-source.sh) before changing its exceptions.
 3. Protect the GitHub environment `task-zen-testflight` with a required owner review, no admin bypass and only the branch `codex/task-zen`. The sole owner must be able to review their own deployment. Keep the environment empty between releases.
-4. Update the beta testing notes in `ios/TestFlight` and include `[task-zen-internal]` in the owner’s release commit message. Push to the iOS branch. This requests a deployment after an unsigned device archive and the source check pass.
+4. Update the beta testing notes in `ios/TestFlight` and include `[task-zen-internal]` in the owner’s release commit message. Push to the iOS branch. This requests a deployment after the device archive and source checks pass.
 5. Review the pending deployment. Verify the exact commit, workflow, dependencies and branch tip. Supply `ASC_KEY_ID`, `ASC_ISSUER_ID` and the original contents of `ASC_PRIVATE_KEY` as temporary **environment** secrets only for an authorized upload. Never put them in the source tree, commit, command arguments, logs or artifacts. [GitHub reads environment secrets when the job starts](https://docs.github.com/en/actions/reference/security/secrets#when-github-actions-reads-secrets).
 6. Approve only that run. The job rebuilds the archive on a fresh hosted runner, checks the branch tip again and exports through Xcode. Remove all three environment secrets after the attempt, including on failure. Verify the environment is empty.
 7. Check the build in App Store Connect after Apple processes it. Add only the intended build to the private group, review **What to Test** and check that the build is available to the intended tester. Leave automatic distribution off. If an upload ends with an uncertain result, check the build list before retrying.
 
-The [archive check](../TestFlight/release.py) inspects the app ID, platform, build number, privacy manifest, Reminders permission string, export declaration and media. Reassess privacy and export compliance when the app’s APIs, dependencies or cryptography change. The folder picker grants access to a chosen iCloud Drive folder. The app has no CloudKit database or private iCloud container to deploy.
+The [archive check](../TestFlight/release.py) inspects the app ID, platform, build number, privacy manifest, Reminders permission string, export declaration, audio background mode, all 19 sound files, visual assets and all seven App Intents in the compiled metadata. The archive is built without Apple credentials. A local ad hoc signature carries the Sign in with Apple capability into Xcode’s cloud signing step. The check reads back the signature and requires only the expected Default entitlement. Reassess privacy and export compliance when the app’s APIs, dependencies or cryptography change. The folder picker grants access to a chosen iCloud Drive folder. The app has no CloudKit database or private iCloud container to deploy.
 
 ## Physical device checklist
 

@@ -5,6 +5,20 @@ All notable changes to the Todo CLI project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Task Zen 1.2 · iPhone and iPhone Duo beta
+
+- Switch views faster with three widely spaced tidal crests and smoother refraction. Use native Liquid Glass controls on iOS 26 and newer, with accessible fallbacks.
+- Play offline music in Silent Mode, blend six classical recordings or four original scores with six nature tracks, set a sleep timer and choose from three completion chimes. [Recording credits](ios/TaskZenGuide/Sound.md)
+- Use seven Siri and Shortcuts actions. Turn on Spotlight to search open tasks by title or project, open a result or continue searching in the app.
+- Create an optional on-device profile with Sign in with Apple. Pick a display name and Home list, sign out or delete the profile independently of task data.
+- Eligible US customers can try Plus free for seven days on either plan. StoreKit checks eligibility across the subscription group. [Beta testing guide](ios/TaskZenGuide/TestFlight.md)
+
+## [0.5.0] - Task Zen beta
+
+- [Connect a local MCP client](docs/TaskZenSearch.md#local-mcp-server) to `todo` or `todo-zen` over stdio. Choose read-only access or enable task changes, including reversible batches, nested subtasks and board ordering.
+- Install [Task Zen Search](docs/TaskZenSearch.md#mac-search) on macOS 14 or newer. Capture selected text, search by title or project and complete tasks. Spotlight indexing is optional.
+- Keep child IDs in a consistent order when reloading projects, so moving or undoing subtask edits works across platforms.
+
 ## Task Zen 1.1 · iPhone and iPhone Duo beta
 
 - Switch projects and lists with Prism warp, Vortex, Tidal ripple, Soft fade or Off. Choose a scene for each list or project. Reduce Motion takes precedence.

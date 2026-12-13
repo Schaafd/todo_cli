@@ -1,6 +1,6 @@
 # Task Zen artwork
 
-Original assets generated with the built-in Image Gen tool. The app bundles the four original scenes, their wider compositions and six square scenes as JPEGs and uses a 1024-pixel PNG in its icon catalog. No app code fetches media from a server. The prompts below document the production inputs.
+Original assets generated with the built-in Image Gen tool. The app bundles the four original scenes, their wider compositions and six square scenes as JPEGs and uses a 1024-pixel PNG in its icon catalog. The Mac companion uses [the same icon in ICNS format](../../src/todo_cli/macos/Zen.icns). No app code fetches media from a server. See [audio sources and credits](Sound.md) for the separate recording licenses. The prompts below document the production inputs.
 
 ## [Icon](../TaskZen/Assets.xcassets/AppIcon.appiconset/Zen.png)
 
