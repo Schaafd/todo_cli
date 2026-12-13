@@ -94,14 +94,22 @@ struct ReorderActions: View {
 struct ReorderHandle: View {
     let item: Item
     @EnvironmentObject private var desk: Desk
+    @State private var options = false
     var body: some View {
-        Menu { ReorderActions(item: item) } label: {
+        // A menu would also claim the long press used to start a drag.
+        Button { options = true } label: {
             Image(systemName: "line.3.horizontal").foregroundStyle(Color.dim)
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .draggable(desk.token(item)) { DragPreview(item: item) }
         .accessibilityLabel("Reorder \(item.title)").accessibilityActions { ReorderActions(item: item) }
         .accessibilityHint("Drag, or choose a move action.")
+        .accessibilityIdentifier("reorder-\(item.id)")
+        .confirmationDialog("Reorder task", isPresented: $options, titleVisibility: .visible) {
+            ReorderActions(item: item)
+            Button("Cancel", role: .cancel) {}
+        }
     }
 }
 

@@ -51,12 +51,75 @@ final class FlowTests: XCTestCase {
         let blocked = app.buttons["column-blocked"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 8))
         XCTAssertTrue(blocked.isHittable)
-        card.press(forDuration: 0.85, thenDragTo: blocked)
+        let before = blocked.value as? String ?? "unknown"
+        // On a compact display this is a very short trip. Let the drag
+        // lift and the target highlight before the finger releases.
+        card.press(forDuration: 1.0, thenDragTo: blocked, withVelocity: .slow, thenHoldForDuration: 0.75)
         let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "2 tasks"), object: blocked)
-        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 8), .completed)
+        if XCTWaiter.wait(for: [moved], timeout: 8) != .completed {
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "Board after dragging to Blocked"
+            add(shot)
+            let after = blocked.value as? String ?? "unknown"
+            XCTFail("Blocked changed from \(before) to \(after), expected 2 tasks. \(app.debugDescription)")
+            return
+        }
         tap(app, "board")
         XCTAssertTrue(app.buttons["task-1"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["task-1"].label.localizedCaseInsensitiveContains("Blocked"))
+    }
+
+    @MainActor
+    func testManualListDragChangesOrder() async throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        app.launchArguments = ["--zen-sample", "--zen-manual", "--zen-free"]
+        app.launch()
+        let grip = app.buttons["reorder-3"].firstMatch
+        let first = app.buttons["task-1"].firstMatch
+        let second = app.buttons["task-2"].firstMatch
+        let third = app.buttons["task-3"].firstMatch
+        XCTAssertTrue(grip.waitForExistence(timeout: 8))
+        XCTAssertTrue(grip.isHittable && first.isHittable)
+        XCTAssertGreaterThan(third.frame.midY, second.frame.midY)
+        grip.press(forDuration: 1.0, thenDragTo: first, withVelocity: .slow, thenHoldForDuration: 0.75)
+        // Either half of the first row puts the third row above the second.
+        let end = ContinuousClock.now.advanced(by: .seconds(8))
+        repeat {
+            if third.exists && second.exists && third.frame.midY < second.frame.midY { return }
+            try await Task.sleep(for: .milliseconds(200))
+        } while ContinuousClock.now < end
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "List after dragging row three onto row one"
+        add(shot)
+        XCTFail("Manual order did not change. \(app.debugDescription)")
+    }
+
+    @MainActor
+    func testNaturalTimeAndEarlierReminderPersist() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        app.launchArguments = ["--zen-blank", "--zen-reset", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        tap(app, "quick")
+        enter(app, "Pay all my bills tomorrow at 4 pm", inField: "capture")
+        let reminder = app.buttons["reminder-offset"].firstMatch
+        XCTAssertTrue(reminder.waitForExistence(timeout: 8))
+        XCTAssertTrue([reminder.label, reminder.value as? String ?? ""].joined().contains("On time"))
+        reminder.tap()
+        tap(app, "30 minutes before")
+        tap(app, "save-quick")
+        let task = app.buttons["task-1"]
+        XCTAssertTrue(task.waitForExistence(timeout: 8))
+        app.terminate()
+        app.launchArguments = ["--zen-blank", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(task.waitForExistence(timeout: 8))
+        for expected in ["Pay all my bills", "Tomorrow", "4:00", "30 minutes before"] {
+            XCTAssertTrue(task.label.localizedCaseInsensitiveContains(expected), task.label)
+        }
     }
 
     @MainActor

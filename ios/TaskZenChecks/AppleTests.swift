@@ -4,6 +4,8 @@ import Metal
 import EventKit
 import UIKit
 import SwiftUI
+import CoreTransferable
+import UniformTypeIdentifiers
 #if targetEnvironment(simulator)
 import StoreKitTest
 import StoreKit
@@ -284,6 +286,23 @@ final class AppleTests: XCTestCase {
             XCTAssertFalse(store.unlocked)
             session.clearTransactions()
         }
+    }
+
+    func testCardTransferIsLocalAndRoundTrips() async throws {
+        let token = TaskDrag(session: UUID(), revision: 42, task: 3, board: true)
+        let provider = NSItemProvider()
+        provider.register(token)
+        XCTAssertTrue(TaskDrag.exportedContentTypes(visibility: .all).isEmpty)
+        XCTAssertEqual(provider.registeredTypeIdentifiers, ["com.schaafd.taskzen.card"])
+        let received: TaskDrag = try await withCheckedThrowingContinuation { continuation in
+            _ = provider.loadTransferable(type: TaskDrag.self) { result in
+                continuation.resume(with: result)
+            }
+        }
+        XCTAssertEqual(received.session, token.session)
+        XCTAssertEqual(received.task, token.task)
+        XCTAssertEqual(received.revision, token.revision)
+        XCTAssertEqual(received.board, token.board)
     }
 
     @MainActor

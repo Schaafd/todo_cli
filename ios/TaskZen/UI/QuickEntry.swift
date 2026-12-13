@@ -192,8 +192,10 @@ struct QuickEntry: View {
                     reminder = value.map(CommandFields.Alert.set) ?? .clear
                 }))
                 .pickerStyle(.menu)
-                .frame(minHeight: 44)
+                .frame(maxWidth: type.isAccessibilitySize ? .infinity : nil, minHeight: 44, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if let fire = task.alertInstant { AlertPreview(fire: fire, alerts: library.alerts) }
         }
         .padding(.horizontal, 14).padding(.vertical, 10)

@@ -271,17 +271,25 @@ private struct TerminalRow: View {
 
     private var metadata: some View {
         let deadline = item.deadline(now: desk.date) ?? ""
-        let fallback = String(item.id) + " #" + item.project + " " + deadline
+        let dueColor = item.open && (item.due ?? "~") < today ? Color.coral : Color.lilac
         return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                Text(String(item.id)).foregroundStyle(Color.dim)
-                Text("#\(item.project)").lineLimit(1).foregroundStyle(Color.sky)
-                if let due = item.due {
-                    Text(deadline).foregroundStyle(item.open && due < today ? Color.coral : Color.lilac)
+            if !type.isAccessibilitySize {
+                HStack(spacing: 8) {
+                    Text(String(item.id)).foregroundStyle(Color.dim)
+                    Text("#\(item.project)").foregroundStyle(Color.sky)
+                    if item.due != nil { Text(deadline).foregroundStyle(dueColor) }
+                    if item.alertLead != nil { Image(systemName: "bell").foregroundStyle(Color.sun) }
+                }.fixedSize(horizontal: true, vertical: false)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(String(item.id)) · #\(item.project)").foregroundStyle(Color.sky)
+                if item.due != nil {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(deadline).foregroundStyle(dueColor)
+                        if item.alertLead != nil { Image(systemName: "bell").foregroundStyle(Color.sun) }
+                    }
                 }
-                if item.alertLead != nil { Image(systemName: "bell").foregroundStyle(Color.sun) }
-            }.fixedSize(horizontal: true, vertical: false)
-            Text(fallback).foregroundStyle(Color.sky).multilineTextAlignment(.leading)
+            }.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         }.font(.system(.caption, design: .monospaced))
     }
 

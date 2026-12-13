@@ -47,6 +47,9 @@ enum SimulatorFixture {
             let slug = args.first(where: { $0.hasPrefix("--zen-scene=") })?.dropFirst("--zen-scene=".count)
             sample.preferences.landscape = slug.flatMap { Sanctuary(rawValue: String($0)) } ?? .tarn
             sample.preferences.lastLens = .today
+            if args.contains("--zen-manual") { sample.preferences.order = .manual }
+            if args.contains("--zen-vortex") { sample.preferences.portalStyle = .vortex }
+            if args.contains("--zen-ripple") { sample.preferences.portalStyle = .ripple }
             if args.contains("--zen-board") {
                 sample.preferences.board = true
                 sample.book.items[2]?.setStatus(.inProgress, now: now)

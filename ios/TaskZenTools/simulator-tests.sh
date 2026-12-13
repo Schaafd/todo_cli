@@ -154,6 +154,8 @@ case "$1" in
             capture Egret --zen-scene=Egret
             capture Waves --zen-scene=wave
             capture Portal --zen-transition
+            capture Vortex --zen-transition --zen-vortex
+            capture Ripple --zen-transition --zen-ripple
         else
             pose 180
             capture Inner-Calm

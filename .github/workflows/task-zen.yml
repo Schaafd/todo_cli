@@ -68,7 +68,7 @@ jobs:
         timeout-minutes: 8
         run: bash ios/TaskZenTools/simulator-tests.sh install
       - name: Capture the running app
-        timeout-minutes: 9
+        timeout-minutes: 14
         run: bash ios/TaskZenTools/simulator-tests.sh preview
       - name: Collect simulator screenshots
         if: ${{ !cancelled() }}

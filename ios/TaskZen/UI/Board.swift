@@ -48,7 +48,8 @@ struct BoardView: View {
             HStack(spacing: 6) {
                 ForEach(StateOfTask.columns, id: \.self) { status in
                     StatusTarget(status: status, count: agenda.columns[status, default: []].count,
-                                 active: status == visible, compact: !wide || type.isAccessibilitySize) {
+                                 active: status == visible, inline: wide && size.width >= 740 && type <= .xLarge,
+                                 captioned: !compact && size.width >= 345 && type <= .xxLarge) {
                         go(to: status)
                     }
                 }
@@ -138,23 +139,34 @@ private struct StatusTarget: View {
     let status: StateOfTask
     let count: Int
     let active: Bool
-    let compact: Bool
+    let inline: Bool
+    let captioned: Bool
     let go: () -> Void
 
     var body: some View {
+        let stacked = captioned && !inline
+        let shape = RoundedRectangle(cornerRadius: stacked ? 15 : 24, style: .continuous)
         Button(action: go) {
-            HStack(spacing: 5) {
-                Image(systemName: status.symbol).font(.system(size: 16, weight: .medium))
-                if !compact { Text(status.boardName).lineLimit(1) }
-                Text("\(count)").monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-            }.font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44)
-                .foregroundStyle(hovered || active ? Color.ink : status.accent)
-                .background(hovered || active ? status.accent : Color.ink.opacity(0.89), in: Capsule())
-                .overlay(Capsule().strokeBorder(hovered ? Color.white : status.accent.opacity(0.49),
-                                               lineWidth: hovered ? 3 : 0.8))
-                .contentShape(Rectangle())
+            VStack(spacing: 3) {
+                HStack(spacing: 5) {
+                    Image(systemName: status.symbol).font(.system(size: 16, weight: .medium))
+                    if inline { Text(status.boardName).lineLimit(1).minimumScaleFactor(0.8) }
+                    Text("\(count)").monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                }.font(.subheadline.weight(.medium))
+                if stacked {
+                    Text(status == .inProgress ? "Doing" : status.boardName)
+                        .font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.78)
+                        .padding(.horizontal, 3)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: stacked ? 55 : 44)
+            .foregroundStyle(hovered || active ? Color.ink : status.accent)
+            .background(hovered || active ? status.accent : Color.ink.opacity(0.89), in: shape)
+            .overlay(shape.strokeBorder(hovered ? Color.white : status.accent.opacity(0.49),
+                                        lineWidth: hovered ? 3 : 0.8))
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).accessibilityLabel(status.boardName).accessibilityValue("\(count) tasks")
+        .buttonStyle(.plain).accessibilityLabel(status.boardName).accessibilityValue(count == 1 ? "1 task" : "\(count) tasks")
         .accessibilityHint("Show column or drop a task here").accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityIdentifier("column-" + status.rawValue)
         .accessibilityShowsLargeContentViewer { Label(status.boardName, systemImage: status.symbol) }
@@ -271,6 +283,9 @@ private struct BoardCard: View {
                 }.padding(.vertical, 13).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                     .multilineTextAlignment(.leading).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("task-\(item.id)")
+                // The text owns the drag. The checkmark and overflow menu
+                // are separate controls with their own long-press behavior.
+                .draggable(desk.token(item)) { DragPreview(item: item) }
                 .accessibilityHint("Edit task. Drag to a status or choose a move action.")
                 .accessibilityActions { moves }
             Menu {
@@ -286,7 +301,6 @@ private struct BoardCard: View {
             .overlay(RoundedRectangle(cornerRadius: 16)
                 .strokeBorder(active ? item.status.accent : Color.white.opacity(0.15), lineWidth: active ? 1.4 : 0.6))
             .contentShape(Rectangle())
-            .draggable(desk.token(item)) { DragPreview(item: item) }
             .modifier(RowDestination(item: item))
     }
 

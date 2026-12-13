@@ -94,7 +94,7 @@ struct CalmRow: View {
         } else if let clock = item.dueInstant {
             bits.insert(clock.formatted(date: .omitted, time: .shortened), at: 0)
         }
-        if let lead = item.alertLead, lead != .onTime { bits.append(lead.title) }
+        if let lead = item.alertLead, lead != .onTime { bits.append("Reminder · " + lead.title) }
         if type.isAccessibilitySize && item.pinned { bits.append("Pinned") }
         if item.priority.rank < 3 { bits.append(item.priority.rawValue.capitalized) }
         return bits.joined(separator: "  ·  ")
@@ -131,6 +131,7 @@ struct CalmRow: View {
                     if let lead = item.alertLead {
                         Image(systemName: "bell.fill").font(.caption).foregroundStyle(desk.scene.highlight)
                             .accessibilityLabel("Reminder · " + lead.title)
+                            .accessibilityHidden(lead != .onTime)
                     }
                     if item.pinned && !type.isAccessibilitySize {
                         Image(systemName: "pin.fill").font(.footnote).foregroundStyle(Color.sun).rotationEffect(.degrees(24))
