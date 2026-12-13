@@ -1,5 +1,6 @@
 import XCTest
 import AVFAudio
+import AuthenticationServices
 import Metal
 import EventKit
 import UIKit
@@ -10,7 +11,102 @@ import StoreKit
 #endif
 @testable import TaskZen
 
+private actor MemoryProfileStore: ProfileStorage {
+    private var value: ProfileRecord?
+    func read() -> ProfileRecord? { value }
+    func write(_ entry: ProfileRecord?) { value = entry }
+}
+
 final class AppleTests: XCTestCase {
+    @MainActor
+    func testAppleProfileIsLocalOptionalAndBoundToTheCorrectUser() async throws {
+        let storage = MemoryProfileStore()
+        let apple = ASAuthorizationAppleIDProvider()
+        let account = AppleAccount(enabled: true, storage: storage) { _ in .authorized }
+        let invalid = apple.createRequest()
+        account.prepare(invalid)
+        XCTAssertNotNil(invalid.state)
+        XCTAssertTrue(invalid.requestedScopes?.isEmpty ?? true)
+        await account.accept(subject: "first", state: "mismatched")
+        await account.accept(subject: "first", state: invalid.state)
+        XCTAssertNil(account.profile, "Reject both a state mismatch and a replay.")
+        XCTAssertFalse(account.hasSavedProfile)
+        let request = apple.createRequest()
+        account.prepare(request)
+        await account.accept(subject: "first", state: request.state)
+        XCTAssertEqual(account.profile, Profile())
+        await account.update(Profile(name: "  Sea\n  Glass ", home: .pinned))
+        let profile = Profile(name: "Sea Glass", home: .pinned)
+        XCTAssertEqual(account.profile, profile)
+        let restarted = AppleAccount(enabled: true, storage: storage) { _ in .authorized }
+        await restarted.refresh()
+        XCTAssertEqual(restarted.profile, profile)
+        await restarted.signOut()
+        await restarted.refresh()
+        XCTAssertNil(restarted.profile)
+        let cached = await storage.read()
+        XCTAssertNil(cached?.subject)
+        XCTAssertEqual(cached?.profile, profile)
+        let returning = apple.createRequest()
+        restarted.prepare(returning)
+        await restarted.accept(subject: "first", state: returning.state)
+        XCTAssertEqual(restarted.profile, profile)
+        await restarted.signOut()
+        let different = apple.createRequest()
+        restarted.prepare(different)
+        await restarted.accept(subject: "second", state: different.state)
+        XCTAssertEqual(restarted.profile, Profile())
+        await restarted.remove()
+        let removed = await storage.read()
+        XCTAssertNil(removed)
+        XCTAssertFalse(restarted.hasSavedProfile)
+    }
+
+    @MainActor
+    func testAppleProfileVerificationOfflineRevocationAndPreviewIsolation() async {
+        let storage = MemoryProfileStore()
+        let saved = ProfileRecord(subject: "example", saved: nil)
+        await storage.write(saved)
+        let preview = AppleAccount(enabled: false, storage: storage) { _ in .authorized }
+        await preview.refresh()
+        await preview.remove(revoked: true)
+        XCTAssertNil(preview.profile)
+        let offline = AppleAccount(enabled: true, storage: storage) { _ in throw URLError(.notConnectedToInternet) }
+        await offline.refresh()
+        XCTAssertNil(offline.profile)
+        XCTAssertNotNil(offline.message)
+        let retained = await storage.read()
+        XCTAssertEqual(retained, saved)
+        let revoked = AppleAccount(enabled: true, storage: storage) { _ in .revoked }
+        await revoked.refresh()
+        XCTAssertNil(revoked.profile)
+        let empty = await storage.read()
+        XCTAssertNil(empty)
+        let request = ASAuthorizationAppleIDProvider().createRequest()
+        revoked.prepare(request)
+        await revoked.remove(revoked: true)
+        await revoked.accept(subject: "example", state: request.state)
+        XCTAssertFalse(revoked.hasSavedProfile)
+    }
+
+    @MainActor
+    func testPrivateKeychainRoundTrip() async throws {
+        let storage = ProfileKeychain(service: "com.schaafd.TaskZenTests." + UUID().uuidString)
+        addTeardownBlock { try await storage.write(nil) }
+        let record = ProfileRecord(subject: "fixture", saved: nil)
+        try await storage.write(record)
+        let restored = try await storage.read()
+        XCTAssertEqual(restored, record)
+        var signedOut = record
+        signedOut.subject = nil
+        try await storage.write(signedOut)
+        let preserved = try await storage.read()
+        XCTAssertEqual(preserved, signedOut)
+        try await storage.write(nil)
+        let deleted = try await storage.read()
+        XCTAssertNil(deleted)
+    }
+
     private func scratch() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

@@ -396,6 +396,21 @@ final class FlowTests: XCTestCase {
     }
 
     @MainActor
+    func testAccountIsOptionalAndIsolatedInSample() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        app.launchArguments = ["--zen-sample", "--zen-free", "-AppleLanguages", "(en)"]
+        app.launch()
+        XCTAssertTrue(app.buttons["task-1"].waitForExistence(timeout: 8))
+        tap(app, "more")
+        tap(app, "Settings")
+        tap(app, "account-settings")
+        XCTAssertTrue(app.navigationBars["Account"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.descendants(matching: .any)["sample-account"].firstMatch.waitForExistence(timeout: 6))
+    }
+
+    @MainActor
     func testLargeTextCanReachBothModes() {
         continueAfterFailure = false
         let app = XCUIApplication()

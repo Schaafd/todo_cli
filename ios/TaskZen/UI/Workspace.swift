@@ -2,6 +2,7 @@ import SwiftUI
 import Combine
 import EventKit
 import AVFAudio
+import AuthenticationServices
 
 struct Workspace: View {
     @EnvironmentObject private var desk: Desk
@@ -111,6 +112,12 @@ struct Workspace: View {
             desk.reconcileSelection()
         }
         .onChange(of: library.revision) { _, _ in desk.reconcileSelection() }
+        .task(id: phase) {
+            if phase == .active { await desk.account.refresh() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ASAuthorizationAppleIDProvider.credentialRevokedNotification)) { _ in
+            Task { await desk.account.remove(revoked: true) }
+        }
         .onChange(of: phase) { _, state in
             library.setActive(state == .active)
             if state == .active { desk.refreshDate(); library.pulse() }

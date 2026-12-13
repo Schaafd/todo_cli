@@ -79,6 +79,8 @@
 		D203D5B9FBCED8D2825E44DE /* TaskOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 583FF57EF5F8A7410E31FACA /* TaskOrder.swift */; };
 		0E02FD97CA57B20DA1B29195 /* TaskMovement.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95832BC895BFFD54ECA15AC /* TaskMovement.swift */; };
 		AB4AF13A9F8679A5C0682256 /* Board.swift in Sources */ = {isa = PBXBuildFile; fileRef = A046B038D8B80E5208AB98CC /* Board.swift */; };
+		D24F007C67B7418E5715C524 /* AppleAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = C967B2418A59E002F791F152 /* AppleAccount.swift */; };
+		DF90E638FE1682AA96945F95 /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83EEEF252B8960ABB5CBA389 /* AccountView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -173,6 +175,9 @@
 		583FF57EF5F8A7410E31FACA /* TaskOrder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskOrder.swift; sourceTree = "<group>"; };
 		C95832BC895BFFD54ECA15AC /* TaskMovement.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskMovement.swift; sourceTree = "<group>"; };
 		A046B038D8B80E5208AB98CC /* Board.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Board.swift; sourceTree = "<group>"; };
+		C967B2418A59E002F791F152 /* AppleAccount.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppleAccount.swift; sourceTree = "<group>"; };
+		83EEEF252B8960ABB5CBA389 /* AccountView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
+		71443C32B656449759ABF1DA /* TaskZen.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = TaskZen.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -227,6 +232,7 @@
 		5FE9B48921A4117539B41C9B /* Apple */ = {
 			isa = PBXGroup;
 			children = (
+				C967B2418A59E002F791F152 /* AppleAccount.swift */,
 				5C695467DB8CE49405F99A93 /* TaskAlerts.swift */,
 				29C5DE83DEAFC698A48F2D6B /* PlusStore.swift */,
 				9CE5798C8B121ADA5FA7C4CD /* Library.swift */,
@@ -282,6 +288,7 @@
 		9A61A68BC49D6C79D54C0917 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				83EEEF252B8960ABB5CBA389 /* AccountView.swift */,
 				BD1CB0A5D101A205A0F739AB /* ReminderControls.swift */,
 				CD3C11C19A2616D6D434E0E1 /* Membership.swift */,
 				A7295BF3B8F0401E18F81B6F /* SceneArt.swift */,
@@ -350,6 +357,7 @@
 		DDCC78912AAD9FFC85E03AE5 /* TaskZen */ = {
 			isa = PBXGroup;
 			children = (
+				71443C32B656449759ABF1DA /* TaskZen.entitlements */,
 				8713D27B4DB21B2849B3DE52 /* Core */,
 				5FE9B48921A4117539B41C9B /* Apple */,
 				9A61A68BC49D6C79D54C0917 /* UI */,
@@ -549,6 +557,8 @@
 				16B6A3692C43603E89B5592A /* Library.swift in Sources */,
 				1A49F58C4C6C63E8520FFBA9 /* Reminders.swift in Sources */,
 				679A96577CDE062FE1E7D103 /* SimulatorFixture.swift in Sources */,
+				D24F007C67B7418E5715C524 /* AppleAccount.swift in Sources */,
+				DF90E638FE1682AA96945F95 /* AccountView.swift in Sources */,
 				0B3BE12158D08EC68F9F967E /* Sound.swift in Sources */,
 				AC9A8C0B5BCEE204AF4CAEC5 /* TaskZenApp.swift in Sources */,
 				2F1417D2DD10178E8E86281A /* ReminderControls.swift in Sources */,
@@ -604,7 +614,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.schaafd.TaskZenTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -745,7 +755,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.schaafd.TaskZenUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -767,10 +777,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
+				CODE_SIGN_ENTITLEMENTS = TaskZen/TaskZen.entitlements;
 				INFOPLIST_FILE = TaskZenInfo.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.schaafd.TaskZen;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -791,7 +802,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.schaafd.TaskZenTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -812,10 +823,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
+				CODE_SIGN_ENTITLEMENTS = TaskZen/TaskZen.entitlements;
 				INFOPLIST_FILE = TaskZenInfo.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.schaafd.TaskZen;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -834,7 +846,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.schaafd.TaskZenUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;

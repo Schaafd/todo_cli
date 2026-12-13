@@ -24,6 +24,7 @@ struct Pulse: Identifiable, Equatable {
 final class Desk: ObservableObject {
     let library: Library
     let sound = Sound()
+    let account: AppleAccount
     let dragSession = UUID()
     @Published var lens: Lens
     @Published var project: String?
@@ -54,6 +55,12 @@ final class Desk: ObservableObject {
 
     init(_ library: Library) {
         self.library = library
+        #if DEBUG && targetEnvironment(simulator)
+        let testing = ProcessInfo.processInfo.arguments.contains("--zen-blank")
+        #else
+        let testing = false
+        #endif
+        account = AppleAccount(enabled: !library.isPreview && !testing)
         lens = library.settings.lastLens
         if let saved = library.settings.lastProject, library.book.pages[saved] != nil { project = saved }
         selection = agenda.rows.first?.id

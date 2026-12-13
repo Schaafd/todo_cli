@@ -31,6 +31,7 @@ struct Wordmark: View {
                 Button("Change scene and sound") { desk.show(.sound) }
             }.accessibilityIdentifier("music")
             Menu {
+                ProfileShortcut(account: desk.account)
                 Button { desk.show(.sound) } label: { Label("Scene & sound", systemImage: "photo") }
                 Button { desk.show(.insights) } label: { Label("Activity", systemImage: "chart.bar") }
                 Button { desk.show(.sync) } label: { Label("Sync & backup", systemImage: "icloud") }

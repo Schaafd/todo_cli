@@ -33,6 +33,7 @@ struct SettingsView: View {
                 NavigationLink { Insights() } label: { Label("Activity", systemImage: "chart.bar") }
             }
             Section {
+                AccountLink(account: desk.account)
                 NavigationLink { Membership(store: library.plus) } label: {
                     HStack {
                         Label("Task Zen Plus", systemImage: "sparkles")
@@ -147,8 +148,12 @@ private struct PrivacyView: View {
     var body: some View {
         List {
             Section("On this device") {
-                Text("Tasks, settings, saved searches, time history, sync links and snapshots live inside the app. Task Zen has no login, analytics service or tracking SDK.")
-                Text("Removing the app removes its local data. Copy projects to a private Drive folder before uninstalling.")
+                Text("Tasks, settings, searches, focus history, sync links and snapshots live inside the app. Task Zen has no analytics or tracking SDK.")
+                Text("Copy projects to a private Drive folder before uninstalling. Delete your optional profile first if you want to remove it from this device’s Keychain.")
+            }
+            Section("Sign in with Apple") {
+                Text("Apple verifies your sign-in. Task Zen requests no name or email. This device’s Keychain holds an Apple identifier and your optional profile with a display name and favorite list.")
+                Text("Sign out to forget the identifier and keep a one-way match for your profile. Delete the profile in Settings → Account to remove both. The workspace stays on this device for anyone who can open Task Zen.")
             }
             Section("Files") {
                 Text("Only the folder you choose gets your project Markdown. It includes task metadata, project notes and opaque reminder match keys. Choose a private folder.")
