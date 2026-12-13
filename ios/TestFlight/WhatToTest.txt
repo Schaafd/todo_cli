@@ -1,21 +1,19 @@
-Task Zen 1.2
+Task Zen 1.3
 
-Update in place to keep your projects and sync connections. Here’s what changed and what to try on iPhone and iPhone Duo.
+Update in place to keep your tasks and sync connections.
 
-• Faster portals and Liquid Glass. In … → Scene & sound, give two lists different scenes and choose Tidal ripple. Switch quickly between them. Look for three wider waves, then complete a task. Try Off, Reduce Motion and larger text.
+Watch the water
+In Calm, open … → Settings → Portal animation. Choose Tidal ripple, set Speed to Natural and tap Preview transition. A drop falls, splashes and sends a wave across the screen. At Natural speed it takes 3.15 seconds from the fall to still water. Try Unhurried for a longer look or Brisk for quicker switches. Replay as often as you like. Changing speed saves your choice and leaves your tasks alone.
 
-• Sound that works in Silent Mode. Tap the music note, then open … → Soundscapes. Mix Gymnopédie No. 1 with Rain & distant thunder. Raise media volume and check the selected speaker or headphones. Try the sleep timer, Keep playing when locked, and Settings → When a task is done → Preview chime.
+Switch scenes
+Try Prism warp, Vortex and Soft fade. In … → Scene & sound → This list, set Today to Stillwater and Next 7 days to Moon tide. Both are free. Switch between them in Portals. Try scrolling or opening a task while the view is changing. On Duo, fold or unfold during a transition. Check that you land on the list you chose. In Terminal mode, switch between Today and All open. Titles should be visible immediately, with no overlaps or gaps.
 
-• Seven Siri and Shortcuts actions. Say “Add a task in Task Zen” and then “Order jasmine tea tomorrow at 4 pm.” Check the time and alert. Try finding it, opening a project and starting focus.
+Finish a task
+The checkmark should change immediately, with a shorter ripple where you tapped. Control this separately under Settings → When a task is done → Ripple. Off disables portal transitions. iOS Reduce Motion disables both effects.
 
-• Optional Spotlight search. In … → Settings → Siri & Search, turn on Show open tasks in Spotlight. Swipe down on the Home Screen, search for jasmine and open the result. Complete the task and check that it leaves search. Turning the switch off removes the app’s indexed titles.
+Check sync
+If you’re already connected, leave the pairing in place. Open … → Sync & backup and check the project name above your Reminders list. Use Sync now. When making a new connection, select both a project and a list. Review the names and expected changes before connecting. No project is preselected.
 
-• Optional Apple profile. In Settings → Account, sign in with Apple, choose a name and Home list, then sign out and back in. Sign-in personalizes this device. Your tasks and sync work without it.
+In a test project, complete a task on iPhone. After sync, check completed items in Reminders and press r then 9 in the terminal. Look for one copy and the same completion time.
 
-• Seven days of Plus for eligible US accounts, once across both plans. In Settings → Task Zen Plus, check the offer and renewal price on Apple’s sheet. US pricing is $4.99/month or $49.99/year. Try boards, subtasks, additional scenes and Restore Purchases. TestFlight purchases use Apple’s sandbox with accelerated renewals and no real charge.
-
-Three-way sync stays free. In … → Sync & backup, use Sync now if already connected. Otherwise review the iCloud Drive → Task Zen folder and pair project trial with Reminders list Task Zen Test. Connecting a folder includes all projects. Confirm only expected changes. Use one phone for this pairing.
-
-Edit a test title on the Mac, complete it on the phone and reopen it in Reminders. Sync after each step and press r in todo-zen tui. Check for one copy everywhere.
-
-Send feedback in TestFlight with the device, iOS version and steps. Please omit personal task and account details.
+Please send feedback through TestFlight with your device, iOS version, motion style and speed. Leave private task and account details out of recordings.
