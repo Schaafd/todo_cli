@@ -139,7 +139,7 @@ COMMAND_CATEGORIES = [
     ("Views and Planning", ["tui", "dashboard", "board", "recommend", "queries", "recurring"]),
     ("Organization", ["tag", "ctx", "dep"]),
     ("Focus and Notifications", ["focus", "notify"]),
-    ("Integrations", ["app-sync", "sync", "calendar", "ai", "voice", "web", "collab"]),
+    ("Integrations", ["mcp", "app-sync", "sync", "calendar", "ai", "voice", "web", "collab"]),
     ("Maintenance", ["info", "backup", "doctor", "theme", "completion"]),
     ("Advanced", ["analytics", "dashboard-mgr", "demo"]),
 ]
@@ -148,6 +148,7 @@ COMMAND_CATEGORIES = [
 # Root help and shell discovery should not start the web server, read credentials
 # or initialize analytics. Import a service only when its command is selected.
 LAZY_COMMANDS = {
+    "mcp": ("mcp_server", "mcp_command", "Connect a local MCP client over stdio."),
     "analytics": ("analytics_commands", "get_analytics_commands", "Review trends and completion data."),
     "app-sync": ("app_sync", "app_sync_group", "Manage external task providers."),
     "doctor": ("doctor", "doctor", "Diagnose local data and setup."),

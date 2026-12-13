@@ -11,6 +11,7 @@ import yaml
 HELP = """todo-zen --init                 Create an empty Task Zen folder in iCloud Drive
 todo-zen --copy-from ~/.todo    Copy project Markdown once into a NEW folder
 todo-zen tui                    Open the shared dashboard
+todo-zen mcp --print-config     Connect a local MCP client to this folder
 todo-zen info                   Check which folder is active
 todo-zen COMMAND ...            Use any todo command in that folder
 

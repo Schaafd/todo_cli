@@ -325,7 +325,9 @@ class ProjectMarkdownFormat:
         project.markdown_notes = "\n".join(notes).strip("\n") or project.markdown_notes
 
         todos_by_id = {todo.id: todo for todo in todos}
-        for todo in todos:
+        # The Markdown groups change as tasks are completed, moved or undone.
+        # Derive children in stable ID order, matching Task Zen's Book.children.
+        for todo in sorted((row for row in todos if row.parent_id is not None), key=lambda row: row.id):
             if todo.parent_id is not None and todo.parent_id in todos_by_id:
                 parent = todos_by_id[todo.parent_id]
                 if todo.id not in parent.children:
