@@ -144,7 +144,9 @@ Allow notifications when prompted or go to **… → Settings → Reminders**. T
   <img src="../../docs/images/task-zen/Waves.jpg" width="31%" alt="The same list with Indigo waves from Prints">
 </p>
 
-For a custom list order, choose **Sliders → Sort by → Manual**. Drag a row by its handle to the upper or lower half of another row. You can also tap the handle to move up or down. Choose another sort to see a different order without losing your arrangement.
+For a custom order, tap the sliders beside the progress ring and choose **Sort by → Manual**. In Terminal, tap the current sort until it reads **manual**. Both modes keep the same order.
+
+Hold the three-line handle until the task lifts. Drag to the upper or lower half of another row and release at the insertion line. To move one place, tap the handle and choose **Move up** or **Move down**. You can change the sort and come back to Manual without losing your arrangement.
 
 With Plus, tap the three-column button beside the list controls or type `board` in Terminal. Swipe sideways for **To do**, **In progress**, **Blocked**, **Done** and **Cancelled**. Tap a status at the top to jump to that column.
 
