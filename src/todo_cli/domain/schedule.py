@@ -40,8 +40,9 @@ DELAY = re.compile(
 TONIGHT = re.compile(r"(?<!\S)tonight[,.!]?(?=\s|$)", re.IGNORECASE)
 WEEKDAY = r"(?:next\s+)?(?:mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)"
 DATE = r"\d{4}-\d{2}-\d{2}"
-DAY = rf"(?:(?:the )?day after tomorrow|today|tomorrow|tmrw?|{WEEKDAY}|next\s+(?:week|month)|{DATE})"
-DAY_PART = re.compile(rf"(?<!\S)({DAY})\s+(morning|afternoon|evening)[,.!]?(?=\s|$)", re.IGNORECASE)
+DAY = rf"(?:(?:the )?day after tomorrow|today|yesterday|tomorrow|tmrw?|{WEEKDAY}|next\s+(?:week|month)|{DATE})"
+DAY_PART = re.compile(rf"(?<!\S)({DAY}|this)\s+(morning|afternoon|evening)[,.!]?(?=\s|$)", re.IGNORECASE)
+NAMED_DAY = re.compile(rf"(?<!\S)(?:{DAY}|tonight)[,.!]?(?=\s|$)", re.IGNORECASE)
 
 
 def parse_clock(text: str) -> str:
@@ -68,7 +69,15 @@ def extract_schedule(text: str) -> tuple[str, str | None, int | None]:
     """Strip a time before the legacy parser interprets 'at' as a scheduled day."""
     alarm = LEAD.search(text)
     minutes = None
-    if alarm and (alarm[2] or re.search(r"\b(?:remind|alert)\b", text, re.IGNORECASE) or CLOCK.search(text)):
+    # Leave ordinary titles like "Arrive at the station on time" alone.
+    if alarm and (
+        alarm[2]
+        or re.search(r"\b(?:remind|alert)\b", alarm[0], re.IGNORECASE)
+        or CLOCK.search(text)
+        or NAMED_DAY.search(text)
+        or DAY_PART.search(text)
+        or DELAY.search(text)
+    ):
         amount = int(alarm[1]) if alarm[1] and alarm[1].isdigit() else 1
         minutes = 0 if not alarm[2] else amount * {"m": 1, "h": 60, "d": 1440, "w": 10080}[alarm[2][0].lower()]
         if minutes not in PRESETS.values():
@@ -107,12 +116,16 @@ def extract_deadline(text: str, now: datetime | None = None) -> tuple[str, datet
             deadline = (now or datetime.now().astimezone()) + timedelta(days=amount * (7 if unit == "w" else 1))
         day = deadline.replace(hour=0, minute=0, second=0, microsecond=0)
         text = text[: delay.start()] + text[delay.end() :]
-    if not explicit_clock and day is None:
-        if TONIGHT.search(text):
+    if day is None:
+        if not explicit_clock and TONIGHT.search(text):
             clock = "19:00"
         elif part := DAY_PART.search(text):
-            clock = {"morning": "09:00", "afternoon": "14:00", "evening": "18:00"}[part[2].lower()]
-            text = text[: part.end(1)] + text[part.end() :]
+            # An explicit time wins, but "Friday morning at 8" still
+            # describes a single date. Leave "buy morning coffee" intact.
+            if not explicit_clock:
+                clock = {"morning": "09:00", "afternoon": "14:00", "evening": "18:00"}[part[2].lower()]
+            anchor = "today" if part[1].lower() == "this" else part[1]
+            text = text[: part.start()] + anchor + text[part.end() :]
     if clock is not None:
         lead = lead or 0
     return text.strip(), day, clock, lead

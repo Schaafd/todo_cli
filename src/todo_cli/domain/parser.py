@@ -414,18 +414,23 @@ class NaturalLanguageParser:
 
         working = text
 
-        # 1) Look for known relative keywords first (e.g., tomorrow, today, next week)
-        weekday = re.search(
-            rf"(?<!\S)(?:(?:on|by|for)\s+)?({WEEKDAY}|{DATE})[,.!]?\s*$", working, re.IGNORECASE
-        )
-        if weekday:
+        # A weekday or ISO day may come before the rest of the title.
+        # Ambiguous lowercase words need context ("on sun" or "Sun").
+        for weekday in re.finditer(
+            rf"(?<!\S)(?:(?:on|by|for)\s+)?({WEEKDAY}|{DATE})[,.!]?(?=\s|$)", working, re.IGNORECASE
+        ):
+            if weekday[1] in {"sat", "sun", "wed"} and weekday.start() == weekday.start(1):
+                continue
             day = self.date_parser.parse(weekday[1])
             if day:
-                return working[: weekday.start()].strip(), day
+                return (working[: weekday.start()] + working[weekday.end() :]).strip(), day
 
         keywords = sorted(self.date_parser.patterns.keys(), key=len, reverse=True)
         if keywords:
-            kw_pattern = re.compile(r"(?<!\S)(" + "|".join(re.escape(k) for k in keywords) + r")[,.!]?(?=\s|$)", re.I)
+            kw_pattern = re.compile(
+                r"(?<!\S)(?:(?:on|by|for)\s+)?(" + "|".join(re.escape(k) for k in keywords) + r")[,.!]?(?=\s|$)",
+                re.I,
+            )
             m = kw_pattern.search(working)
             if m:
                 phrase = m.group(1)

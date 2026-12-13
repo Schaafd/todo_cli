@@ -33,6 +33,12 @@ enum Capture {
                     consumed += 1
                 }
                 if let parsed = Day.natural(day, now: now) {
+                    // Leave "due Friday morning" together for SchedulePhrase.
+                    if key == "due_date", index + consumed < words.count,
+                       SchedulePhrase.isDayPart(words[index + consumed]) {
+                        title.append(word)
+                        continue
+                    }
                     task.setDay(key, parsed)
                     index += consumed
                     continue

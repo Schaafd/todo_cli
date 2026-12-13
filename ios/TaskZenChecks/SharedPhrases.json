@@ -26,5 +26,20 @@
   {"input": "Meet at the library tomorrow at 6 pm", "title": "Meet at the library", "day": "2026-12-13", "clock": "18:00", "minutes": 0},
   {"input": "Set up a meeting at work on Monday morning", "title": "Set up a meeting at work", "day": "2026-12-14", "clock": "09:00", "minutes": 0},
   {"input": "Pay bills due tomorrow along with tax forms", "title": "Pay bills along with tax forms", "day": "2026-12-13", "clock": null, "minutes": null},
-  {"input": "Prepare workshop the day after tomorrow afternoon", "title": "Prepare workshop", "day": "2026-12-14", "clock": "14:00", "minutes": 0}
+  {"input": "Prepare workshop the day after tomorrow afternoon", "title": "Prepare workshop", "day": "2026-12-14", "clock": "14:00", "minutes": 0},
+  {"input": "Call Mom on Tuesday at noon about the trip", "title": "Call Mom about the trip", "day": "2026-12-15", "clock": "12:00", "minutes": 0},
+  {"input": "On Friday at 4 pm pick up film", "title": "pick up film", "day": "2026-12-18", "clock": "16:00", "minutes": 0},
+  {"input": "Prepare on 2027-02-14 at noon for dinner", "title": "Prepare for dinner", "day": "2027-02-14", "clock": "12:00", "minutes": 0},
+  {"input": "Send by Monday morning at 8 am to Kai", "title": "Send to Kai", "day": "2026-12-14", "clock": "08:00", "minutes": 0},
+  {"input": "Pick up film this afternoon", "title": "Pick up film", "day": "2026-12-12", "clock": "14:00", "minutes": 0},
+  {"input": "This evening at 6:30 pm pay bills", "title": "pay bills", "day": "2026-12-12", "clock": "18:30", "minutes": 0},
+  {"input": "Pack lunch tomorrow on time", "title": "Pack lunch", "day": "2026-12-13", "clock": "09:00", "minutes": 0},
+  {"input": "Pack lunch 4pm on time", "title": "Pack lunch", "day": "2026-12-12", "clock": "16:00", "minutes": 0},
+  {"input": "Arrive at the station on time", "title": "Arrive at the station on time", "day": null, "clock": null, "minutes": null},
+  {"input": "Buy morning coffee tomorrow", "title": "Buy morning coffee", "day": "2026-12-13", "clock": null, "minutes": null},
+  {"input": "Call tomorrow morning at 10 am", "title": "Call", "day": "2026-12-13", "clock": "10:00", "minutes": 0},
+  {"input": "Check on the sun in the garden tomorrow", "title": "Check on the sun in the garden", "day": "2026-12-13", "clock": null, "minutes": null},
+  {"input": "Send invoices yesterday", "title": "Send invoices", "day": "2026-12-11", "clock": null, "minutes": null},
+  {"input": "Send on Tuesday reminder notes", "title": "Send reminder notes", "day": "2026-12-15", "clock": null, "minutes": null},
+  {"input": "Pay for supplies for tomorrow with Jo", "title": "Pay for supplies with Jo", "day": "2026-12-13", "clock": null, "minutes": null}
 ]

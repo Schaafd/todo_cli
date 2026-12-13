@@ -109,10 +109,12 @@ Use the sliders beside the progress ring to sort, filter or select multiple task
 | `Pay all my bills tomorrow at 4 pm` | Pay all my bills, due tomorrow at 4 PM with an alert at 4 PM |
 | `Call Kai tomorrow at 4 pm, remind me 30 minutes before` | A 4 PM deadline and a 3:30 PM alert |
 | `Book train on Friday at noon a day before` | A Friday noon deadline and a Thursday noon alert |
+| `On Friday at 4 pm pick up film` | Pick up film, due Friday at 4 PM |
+| `Buy stamps this afternoon` | Buy stamps, due today at 2 PM |
 | `Stretch in 45 minutes` | An alert and deadline 45 minutes from now |
 | `Read #studio @print due Friday ~high [pin]` | A pinned high-priority task in Studio, tagged print, with a due day |
 
-A time by itself uses its next occurrence. A day by itself has no automatic alarm. Morning, afternoon and evening on a date mean 9 AM, 2 PM and 6 PM. Tonight means 7 PM unless you include a time. The [terminal commands](../../docs/commands.md) also understand delays like `in 45 minutes` and dates like `the day after tomorrow`. Review the preview when a word like “Friday” belongs in a title. Turn off **Recognize fields** to keep the words literally.
+A time by itself uses its next occurrence. A day by itself has no automatic alarm. If you ask for an alert without specifying a time, the default due time is 9 AM. Morning, afternoon and evening on a date mean 9 AM, 2 PM and 6 PM. Tonight means 7 PM unless you include a time. The [terminal commands](../../docs/commands.md) also understand delays like `in 45 minutes` and dates like `the day after tomorrow`. Review the preview when a word like “Friday” belongs in a title. Turn off **Recognize fields** to keep the words literally.
 
 When a time appears in **Single**, use **Remind me** below the preview to adjust the alert. For a saved task, open it, pick a due date, turn on **Due time** and choose **Remind me**. Options include Off, On time, 5, 15 or 30 minutes, 1 or 2 hours, 1 or 2 days and 1 week before. Day and week presets keep the wall time across daylight saving changes. A time in the past won't produce a late alert. Remove the time to clear its alert.
 

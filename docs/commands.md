@@ -30,13 +30,14 @@ For the [Task Zen beta](../INSTALLATION.md#task-zen-for-iphone-and-icloud-drive)
 
 ```sh
 todo-zen add "Pay all my bills tomorrow at 4 pm" -p home
+todo-zen add "On Friday at noon call Sam about the trip"
 todo-zen quick "Call Sam" --due Friday --at "4 pm" --remind 30m
 todo-zen edit 12 --at 16:30 --remind 1d
 todo-zen edit 12 --remind none
 todo-zen list --sort manual
 ```
 
-Replace `12` with an existing ID. A time without a day uses its next occurrence. Try `Call Sam in 45 minutes` or `Order prints the day after tomorrow at noon`. On a named day, `morning` means 9 AM, `afternoon` means 2 PM and `evening` means 6 PM. `Tonight` means 7 PM unless you include a time. For words you want to keep in the title, use `todo-zen quick "Read Tomorrow"`.
+Replace `12` with an existing ID. A time without a day uses its next occurrence. Try `Call Sam in 45 minutes` or `Order prints the day after tomorrow at noon`. On a named day, `morning` means 9 AM, `afternoon` means 2 PM and `evening` means 6 PM. `Tonight` means 7 PM unless you include a time. You can also use `this afternoon` for 2 PM today. Dates can go before, within or after the title. An explicit time wins over a phrase like `Monday morning`. For words you want to keep in the title, use `todo-zen quick "Read Tomorrow"`.
 
 Supported values for `--remind` are `on-time`, `5m`, `15m`, `30m`, `1h`, `2h`, `1d`, `2d`, `1w` and `none`. `--at none` clears both the time and alert. The CLI writes this information to the project. [Task Zen or Apple Reminders delivers the alert](../ios/TaskZenGuide/README.md#capture-and-reminders) after sync. Use `s` in the dashboard to reach Manual, then Shift+↑ or Shift+↓ to reorder tasks. Press `u` to undo.
 
