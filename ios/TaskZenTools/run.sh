@@ -27,6 +27,7 @@ fi
 sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
 id="$(xcrun simctl list devices available -j | xcrun python3 TaskZenTools/phone.py "$sdk" "$name")"
 derived="$HOME/Library/Developer/Xcode/DerivedData/TaskZen-Simulator"
+bash TaskZenTools/metal.sh
 echo "Building Task Zen for $id"
 xcrun simctl bootstatus "$id" -b
 xcodebuild -quiet -scheme TaskZen -project TaskZen.xcodeproj -configuration Debug \

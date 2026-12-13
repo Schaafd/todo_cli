@@ -99,7 +99,7 @@ final class Desk: ObservableObject {
 
     func choose(_ view: Lens, project name: String? = nil, filter: String = "", origin: UnitPoint = .center) {
         let old = scene
-        let traveling = portal && (project != name || lens != view)
+        let traveling = project != name || lens != view || query != filter
         keyboardSelection = false
         project = name
         lens = view
@@ -108,14 +108,15 @@ final class Desk: ObservableObject {
         picked = []
         selection = agenda.rows.first?.id
         jump = nil
-        if portal { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.24)) { portal = false } }
+        if portal { withAnimation(motion == .off ? nil : .easeOut(duration: 0.24)) { portal = false } }
         transition(from: old, origin: origin, traveling: traveling)
     }
 
     func transition(from old: Sanctuary, origin: UnitPoint = .center, traveling: Bool = false) {
         sound.follow(scene, volume: library.settings.volume)
         sceneTask?.cancel()
-        guard !reduceMotion && !terminal && (old != scene || traveling) else {
+        let duration = motion.duration
+        guard duration > 0 && (old != scene || traveling) else {
             previousScene = nil
             reveal = 1
             return
@@ -126,8 +127,10 @@ final class Desk: ObservableObject {
         sceneTask = Task { [weak self] in
             do {
                 try await Task.sleep(for: .milliseconds(24))
-                withAnimation(.easeInOut(duration: 0.78)) { self?.reveal = 1 }
-                try await Task.sleep(for: .seconds(0.84))
+                try Task.checkCancellation()
+                withAnimation(.easeInOut(duration: duration)) { self?.reveal = 1 }
+                try await Task.sleep(for: .seconds(duration + 0.06))
+                try Task.checkCancellation()
                 self?.previousScene = nil
             } catch {}
         }
@@ -162,7 +165,9 @@ final class Desk: ObservableObject {
 
     func toggleMode() {
         if picking { picking = false; picked = [] }
+        let before = library.settings.mode
         library.preference(\.mode, terminal ? .calm : .terminal)
+        if before != library.settings.mode { transition(from: scene, traveling: true) }
         if selection == nil { selectFirst() }
     }
 

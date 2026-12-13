@@ -30,6 +30,7 @@ struct Workspace: View {
                     recovery(reason)
                 } else {
                     content(size: size, wide: wide)
+                        .opacity(desk.previousScene != nil && desk.motion == .dissolve ? desk.reveal : 1)
                         .accessibilityHidden(desk.portal)
                         .allowsHitTesting(!desk.portal)
                     if let pulse = desk.pulse, !reduced {
@@ -41,12 +42,14 @@ struct Workspace: View {
                     }
                     if desk.portal {
                         Portals(size: size, projects: desk.showProjects || desk.project != nil)
-                            .transition(reduced ? .identity : .opacity.combined(with: .scale(scale: 0.98)))
+                            .transition(desk.motion == .off ? .identity : .opacity.combined(with: .scale(scale: 0.98)))
                     }
                 }
             }
             .coordinateSpace(name: "workspace")
-            .animation(reduced ? nil : .easeInOut(duration: 0.28), value: desk.portal)
+            .modifier(PortalPass(style: desk.motion, active: desk.previousScene != nil,
+                                 origin: desk.sceneOrigin, size: size, amount: desk.reveal))
+            .animation(desk.motion == .off ? nil : .easeInOut(duration: 0.28), value: desk.portal)
             .animation(reduced ? nil : .easeInOut(duration: 0.30), value: library.notice?.id)
         }
         // The keyboard belongs to a presented editor. Keep the workspace
@@ -88,8 +91,10 @@ struct Workspace: View {
         .onChange(of: desk.portal) { _, showing in if !showing { keyboard = true } }
         .onChange(of: reduced) { _, active in
             desk.reduceMotion = active
-            if active { desk.pulse = nil; desk.previousScene = nil }
+            if active { desk.pulse = nil; desk.transition(from: desk.scene) }
         }
+        .onChange(of: library.settings.portalStyle) { _, _ in desk.transition(from: desk.scene) }
+        .onChange(of: library.hasPlus) { _, _ in desk.transition(from: desk.scene) }
         .onChange(of: library.revision) { _, _ in desk.reconcileSelection() }
         .onChange(of: phase) { _, state in
             library.setActive(state == .active)

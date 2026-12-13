@@ -150,11 +150,15 @@ case "$1" in
             capture Grove --zen-scene=Grove
             capture Dune --zen-scene=Dune
             capture Tide --zen-scene=Tide
+            capture Egret --zen-scene=Egret
+            capture Waves --zen-scene=wave
+            capture Portal --zen-scene=Aurora --zen-transition
         else
             pose 180
             capture Inner-Calm
             capture Inner-Terminal --zen-terminal
             capture Inner-Projects --zen-projects
+            capture Inner-Aurora --zen-scene=Aurora
             pose 0
         fi
         xcrun simctl terminate "$id" "$bundle"

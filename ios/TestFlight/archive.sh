@@ -4,6 +4,7 @@ set -euo pipefail
 archive="${RUNNER_TEMP:?}/TaskZen.xcarchive"
 build="${GITHUB_RUN_NUMBER:?}.${GITHUB_RUN_ATTEMPT:?}"
 xcodebuild -version
+bash ios/TaskZenTools/metal.sh
 xcodebuild -help > "$RUNNER_TEMP/xcode-help.txt" 2>&1
 grep -Fq testFlightInternalTestingOnly "$RUNNER_TEMP/xcode-help.txt" || {
   echo "::error::This Xcode does not advertise internal-only distribution."

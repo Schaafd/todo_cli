@@ -14,7 +14,9 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section {
-                Picker("Mode", selection: library.binding(\.mode)) {
+                Picker("Mode", selection: Binding(get: { library.settings.mode }, set: {
+                    if $0 != library.settings.mode { desk.toggleMode() }
+                })) {
                     ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }.pickerStyle(.segmented)
                 NavigationLink { SoundView() } label: { Label("Scene & sound", systemImage: "photo") }

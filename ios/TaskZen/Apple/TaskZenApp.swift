@@ -30,6 +30,11 @@ struct TaskZenApp: App {
             state.showProjects = true
             state.portal = true
         }
+        if flags.contains("--zen-sample") && flags.contains("--zen-transition") {
+            state.previousScene = .tarn
+            state.sceneOrigin = .center
+            state.reveal = 0.46
+        }
         #endif
         _library = StateObject(wrappedValue: workspace)
         _desk = StateObject(wrappedValue: state)

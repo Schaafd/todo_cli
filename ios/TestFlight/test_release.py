@@ -74,15 +74,18 @@ class ReleaseTests(unittest.TestCase):
                 export.assert_not_called()
 
     def test_missing_music_or_extra_test_files_are_rejected(self):
-        for name in ["TaskZenTests.xctest", "workspace.md", "extra.p8", "test.p12"]:
+        for name in ["TaskZenTests.xctest", "workspace.md", "extra.p8", "test.p12", "Plus.storekit", "source.metal"]:
             with self.subTest(name=name):
                 (self.app / name).touch()
                 with self.assertRaises(SystemExit):
                     release.run(upload=False)
                 (self.app / name).unlink()
-        (self.app / "Tarn.m4a").unlink()
-        with self.assertRaises(SystemExit):
-            release.run(upload=False)
+        for name in ["Tarn.m4a", "default.metallib", "Waterlily.jpg"]:
+            with self.subTest(name=name):
+                (self.app / name).unlink()
+                with self.assertRaises(SystemExit):
+                    release.run(upload=False)
+                (self.app / name).write_bytes(b"fixture")
 
     def test_blocks_untrusted_sources_and_bad_credentials(self):
         for field in [

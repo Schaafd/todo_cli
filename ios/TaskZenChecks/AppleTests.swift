@@ -1,5 +1,6 @@
 import XCTest
 import AVFAudio
+import Metal
 import EventKit
 import UIKit
 import SwiftUI
@@ -81,6 +82,11 @@ final class AppleTests: XCTestCase {
 
     @MainActor
     func testAssetsInTheAppBundle() throws {
+        XCTAssertNotNil(Bundle.main.url(forResource: "default", withExtension: "metallib"))
+        if let device = MTLCreateSystemDefaultDevice() {
+            let shaders = try device.makeDefaultLibrary(bundle: .main)
+            XCTAssertTrue(shaders.functionNames.contains("zenPortal"), "Missing the portal shader")
+        }
         for scene in Sanctuary.allCases {
             if scene.photo {
                 for suffix in scene.premium ? [".jpg"] : [".jpg", "Wide.jpg"] {
@@ -94,6 +100,29 @@ final class AppleTests: XCTestCase {
         let chime = try AVAudioPlayer(contentsOf: XCTUnwrap(Bundle.main.url(forResource: "Bloom", withExtension: "wav")))
         XCTAssertGreaterThan(chime.duration, 0.3)
         XCTAssertLessThan(chime.duration, 6)
+    }
+
+    @MainActor
+    func testNavigationUsesPortalPreferencesAndRespectsReducedMotion() {
+        let library = Library(preview: Vault())
+        let desk = Desk(library)
+        library.preference(\.portalStyle, .vortex)
+        desk.choose(.today)
+        XCTAssertEqual(desk.previousScene, .tarn)
+        XCTAssertEqual(desk.reveal, 0)
+        library.preference(\.portalStyle, .off)
+        desk.choose(.pinned)
+        XCTAssertNil(desk.previousScene)
+        XCTAssertEqual(desk.reveal, 1)
+        library.preference(\.portalStyle, .prism)
+        desk.reduceMotion = true
+        desk.toggleMode()
+        XCTAssertNil(desk.previousScene)
+        XCTAssertEqual(desk.motion, .off)
+        desk.reduceMotion = false
+        desk.choose(.open)
+        XCTAssertEqual(desk.motion, .prism)
+        XCTAssertNotNil(desk.previousScene)
     }
 
     @MainActor

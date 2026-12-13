@@ -88,19 +88,13 @@ struct Scenery: View {
             ZStack {
                 if let old = desk.previousScene {
                     landscape(old, in: geo.size)
-                        .overlay(old.shade.opacity(0.26))
                 }
                 landscape(desk.scene, in: geo.size)
                     .mask {
                         if desk.previousScene == nil { Color.white }
+                        else if desk.motion == .dissolve { Color.white.opacity(desk.reveal) }
                         else { Aperture(origin: desk.sceneOrigin, amount: desk.reveal) }
                     }
-                if desk.previousScene != nil {
-                    Aperture(origin: desk.sceneOrigin, amount: desk.reveal)
-                        .stroke(desk.scene.highlight, lineWidth: 1.2)
-                        .opacity(0.75 * (1 - desk.reveal))
-                        .shadow(color: desk.scene.highlight, radius: 9)
-                }
             }
         }
         .accessibilityHidden(true).allowsHitTesting(false)

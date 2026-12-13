@@ -12,7 +12,10 @@ from pathlib import Path
 BUNDLE = "com.schaafd.TaskZen"
 REPOSITORY = "Schaafd/todo_cli"
 BRANCH = "refs/heads/codex/task-zen"
-MEDIA = ["Bloom.wav"] + [
+MEDIA = [
+    "Bloom.wav", "default.metallib", "Aurora.jpg", "Crane.jpg", "Egret.jpg",
+    "Fox.jpg", "Terraces.jpg", "Waterlily.jpg",
+] + [
     scene + ending for scene in ("Tarn", "Tide", "Grove", "Dune") for ending in (".jpg", "Wide.jpg", ".m4a")
 ]
 
@@ -42,7 +45,7 @@ def check_archive(archive, build):
     for name in ["Assets.car", *MEDIA]:
         if not (app / name).is_file() or not (app / name).stat().st_size:
             raise SystemExit(f"Missing resource {name}.")
-    forbidden = {".p8", ".p12", ".key", ".mobileprovision", ".xctest", ".storekit", ".md", ".swift"}
+    forbidden = {".p8", ".p12", ".key", ".mobileprovision", ".xctest", ".storekit", ".metal", ".md", ".swift"}
     if any(path.suffix.lower() in forbidden for path in app.rglob("*")):
         raise SystemExit("Unexpected test, signing or source files inside the app.")
     return info["CFBundleShortVersionString"]

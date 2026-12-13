@@ -50,6 +50,8 @@ jobs:
           else
             uv run --locked sh ios/TaskZenTools/check-core.sh
           fi
+      - name: Check the Metal compiler for portal transitions
+        run: bash ios/TaskZenTools/metal.sh
       - name: Build for testing
         id: build
         run: |

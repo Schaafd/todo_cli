@@ -73,6 +73,8 @@
 		9EDC48151E97CD4C994FDDA3 /* Scenes.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8DDD1CCA59F77B318294B5C /* Scenes.swift */; };
 		B70EE74793C9E35F5E6BEE24 /* SceneArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7295BF3B8F0401E18F81B6F /* SceneArt.swift */; };
 		58EFB462201F4D105318E83E /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F62DA0084E6771BB85F3A549 /* Studio.swift */; };
+		1D252A139EDF7F462FEA0A2A /* Portal.metal in Sources */ = {isa = PBXBuildFile; fileRef = D94908853EBA4AB7A9FEDE75 /* Portal.metal */; };
+		8E71974D1416E09C1D0F18A0 /* PortalPass.swift in Sources */ = {isa = PBXBuildFile; fileRef = E56017A814207C1D37AEC245 /* PortalPass.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -161,6 +163,8 @@
 		E8DDD1CCA59F77B318294B5C /* Scenes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Scenes.swift; sourceTree = "<group>"; };
 		A7295BF3B8F0401E18F81B6F /* SceneArt.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SceneArt.swift; sourceTree = "<group>"; };
 		F62DA0084E6771BB85F3A549 /* Studio.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
+		D94908853EBA4AB7A9FEDE75 /* Portal.metal */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.metal; path = Portal.metal; sourceTree = "<group>"; };
+		E56017A814207C1D37AEC245 /* PortalPass.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PortalPass.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -273,6 +277,8 @@
 				CD3C11C19A2616D6D434E0E1 /* Membership.swift */,
 				A7295BF3B8F0401E18F81B6F /* SceneArt.swift */,
 				F62DA0084E6771BB85F3A549 /* Studio.swift */,
+				D94908853EBA4AB7A9FEDE75 /* Portal.metal */,
+				E56017A814207C1D37AEC245 /* PortalPass.swift */,
 				1F021663DFF9FFC7BA54AB8E /* Atmosphere.swift */,
 				1DC32699322C70C8C6EBA11A /* CalmList.swift */,
 				CF724214387D10B37BEE5C1A /* Desk.swift */,
@@ -536,6 +542,8 @@
 				7C4A897A815E8F011B704635 /* Membership.swift in Sources */,
 				B70EE74793C9E35F5E6BEE24 /* SceneArt.swift in Sources */,
 				58EFB462201F4D105318E83E /* Studio.swift in Sources */,
+				1D252A139EDF7F462FEA0A2A /* Portal.metal in Sources */,
+				8E71974D1416E09C1D0F18A0 /* PortalPass.swift in Sources */,
 				3139BF7D8C68796046C63701 /* Atmosphere.swift in Sources */,
 				EEB87F370A31C13B18A418EC /* CalmList.swift in Sources */,
 				79707EEB4B95E717C1C96090 /* Desk.swift in Sources */,
@@ -580,7 +588,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.schaafd.TaskZenTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -721,7 +729,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.schaafd.TaskZenUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -746,7 +754,7 @@
 				INFOPLIST_FILE = TaskZenInfo.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.schaafd.TaskZen;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -767,7 +775,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.schaafd.TaskZenTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -791,7 +799,7 @@
 				INFOPLIST_FILE = TaskZenInfo.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.schaafd.TaskZen;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -810,7 +818,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.schaafd.TaskZenUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
