@@ -38,7 +38,13 @@ If you have no test workspace, begin with an empty installation or a workspace c
 
 Use **… → Settings → Task Zen Plus**. The US plans cost $4.99 monthly and $49.99 annually. Choose either plan and check the Apple confirmation sheet for the test environment. [Apple runs TestFlight purchases in the sandbox and accelerates renewals](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testing-subscriptions-and-in-app-purchases-in-testflight). A beta purchase does not buy a production subscription.
 
-Try a locked scene, create subtasks and move a card on a board. Relaunch and check **Restore Purchases** if access is missing. If products do not load, check your connection and storefront, then retry. You can still test all three sync paths for free.
+After the test purchase, check all three features.
+
+1. Choose **… → Scene & sound**. Give two lists different backgrounds, such as **Animals → White egret** and **Art → Water lilies**. Switch lists. Try **Prism warp**, then **Off**.
+2. Choose **+ → Subtasks**. Enter `Plan dinner: choose a menu, invite Sam, buy groceries`. Check the parent and three steps in Review, then save. Open the parent again and check the steps.
+3. Open the board. Hold a card’s title until it lifts and drag it to **Blocked** at the top. Return to the list to verify the new status.
+
+Relaunch and check **Restore Purchases** if access is missing. If products do not load, check your connection and US storefront, then retry. You can test all three sync paths for free. If the subscription expires, check that you can still open and complete the steps you made.
 
 ## Updates, troubleshooting and cleanup
 

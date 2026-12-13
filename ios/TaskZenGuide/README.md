@@ -102,6 +102,14 @@ Use the sliders beside the progress ring to sort, filter or select multiple task
 
 ## Capture and reminders
 
+<p>
+  <img src="images/Reminder.jpg" width="31%" alt="Pay all my bills due tomorrow at 4 PM. Changing Remind me to 30 minutes before shows an alert at 3:30 PM.">
+  <img src="images/Batch.jpg" width="31%" alt="Review tasks shows a timed task to buy stamps and a separate task to call Kai. Both can be edited before saving.">
+  <img src="images/Plus.jpg" width="31%" alt="The optional Task Zen Plus screen compares monthly and yearly plans for subtasks, backgrounds and boards.">
+</p>
+
+The first screen shows a reminder moved 30 minutes earlier. The second shows two tasks ready to add together. The last is the [Plus](#task-zen-plus) preview with example US prices. Purchases are disabled in these simulator examples.
+
 **Single** shows the title, destination, due time and alert before you tap **Add**. Try one example at a time.
 
 | What you type | What you get |
@@ -138,7 +146,13 @@ Allow notifications when prompted or go to **… → Settings → Reminders**. T
 
 For a custom list order, choose **Sliders → Sort by → Manual**. Drag a row by its handle to the upper or lower half of another row. You can also tap the handle to move up or down. Choose another sort to see a different order without losing your arrangement.
 
-With Plus, tap the three-column button beside the list controls or type `board` in Terminal. Swipe sideways for **To do**, **In progress**, **Blocked**, **Done** and **Cancelled**. Use the status buttons above the cards to jump to a column or drop a card on a status, even if the column is offscreen. Drag above or below a card to reorder. Tap **…** on a card or use VoiceOver actions for the same moves. Tap the list icon to switch back.
+With Plus, tap the three-column button beside the list controls or type `board` in Terminal. Swipe sideways for **To do**, **In progress**, **Blocked**, **Done** and **Cancelled**. Tap a status at the top to jump to that column.
+
+1. **Hold a card’s title** until it lifts. A quick tap opens the editor.
+2. Drag to a status at the top to move the card to that column, even if it’s offscreen. Release when the status lights up.
+3. To reorder, drag over the upper or lower half of another card. The line shows where the card will land.
+
+Tap **…** on a card or use VoiceOver actions for the same moves. Tap the list icon to switch back. At large text sizes, press and hold a status button to read its name.
 
 The board keeps your project, date, pins and search filters. Project and date boards include matching completed and cancelled tasks so you can bring them back. A status-specific view like Blocked only shows matching cards. When a move takes a task outside the filter, open **Portals → All open** or **All tasks** to find it. Moving to Done also runs your normal repeat rule. Use **Undo** for an accidental move.
 
