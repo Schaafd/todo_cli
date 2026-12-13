@@ -320,7 +320,8 @@ final class AppleTests: XCTestCase {
 
     func testCardTransferIsLocalAndRoundTrips() async throws {
         let token = TaskDrag(session: UUID(), revision: 42, task: 3, board: true)
-        let provider = token.provider()
+        let provider = NSItemProvider()
+        provider.register(token)
         // Only the visibility query requires 18.2. Exercise the actual
         // in-process provider round trip on every supported OS.
         if #available(iOS 18.2, *) {
@@ -353,17 +354,26 @@ final class AppleTests: XCTestCase {
         let desk = Desk(library)
         let centers: [StateOfTask: CGFloat] = [.pending: 48, .inProgress: 132, .blocked: 201,
                                               .completed: 276, .cancelled: 352]
-        let strip = StatusDrop(desk: desk, centers: centers, hovered: .constant(nil))
-        XCTAssertEqual(strip.target(at: 0), .pending)
-        XCTAssertEqual(strip.target(at: 90), .pending)
-        XCTAssertEqual(strip.target(at: 91), .inProgress)
-        XCTAssertEqual(strip.target(at: 402), .cancelled)
-        XCTAssertNil(strip.target(at: .nan))
-        let reversed = StatusDrop(desk: desk, centers: centers.mapValues { 402 - $0 }, hovered: .constant(nil))
-        XCTAssertEqual(reversed.target(at: 0), .cancelled)
-        XCTAssertEqual(reversed.target(at: 352), .pending)
+        var strip = BoardLayout()
+        strip.frames[.strip] = CGRect(x: 0, y: 0, width: 402, height: 64)
+        func target(_ x: CGFloat) -> StateOfTask? {
+            strip.target(at: CGPoint(x: x, y: 20))?.status
+        }
+        for (status, center) in centers {
+            strip.frames[.shortcut(status)] = CGRect(x: center - 30, y: 0, width: 60, height: 50)
+        }
+        XCTAssertEqual(target(0), .pending)
+        XCTAssertEqual(target(90), .pending)
+        XCTAssertEqual(target(91), .inProgress)
+        XCTAssertEqual(target(401), .cancelled)
+        XCTAssertNil(target(.nan))
+        for (status, center) in centers {
+            strip.frames[.shortcut(status)] = CGRect(x: 402 - center - 30, y: 0, width: 60, height: 50)
+        }
+        XCTAssertEqual(target(0), .cancelled)
+        XCTAssertEqual(target(352), .pending)
         let source = try library.book.item(1)
-        XCTAssertTrue(desk.accept([desk.token(source)], status: strip.target(at: 201)))
+        XCTAssertTrue(desk.accept([desk.token(source)], status: target(201)))
         XCTAssertEqual(desk.agenda.columns[.blocked]?.count, 2)
         XCTAssertTrue(try library.book.item(1).pinned)
         library.undo()

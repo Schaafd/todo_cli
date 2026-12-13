@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 extension StateOfTask {
     static let columns: [Self] = [.pending, .inProgress, .blocked, .completed, .cancelled]
@@ -88,5 +91,49 @@ extension Book {
             row.setCustom("zenOrder", .int((index + 1) * Item.orderSpace))
         }
         try save(row, now: now)
+    }
+}
+
+/// Frames share the board's coordinate system. A card may be laid out
+/// outside the clipped part of its column, so test its viewport first.
+struct BoardLayout {
+    enum Zone: Hashable {
+        case strip
+        case shortcut(StateOfTask)
+        case heading(StateOfTask)
+        case viewport(StateOfTask)
+        case card(StateOfTask, Int)
+    }
+    struct Landing: Equatable {
+        let status: StateOfTask
+        var beside: Int?
+        var after = false
+    }
+
+    var frames: [Zone: CGRect] = [:]
+
+    func target(at point: CGPoint) -> Landing? {
+        guard point.x.isFinite, point.y.isFinite else { return nil }
+        if frames[.strip]?.contains(point) == true {
+            // The spaces between buttons belong to the closest visible
+            // status. Measure real centers for wider labels and RTL.
+            let centers = StateOfTask.columns.compactMap { status -> (StateOfTask, CGFloat)? in
+                guard let rect = frames[.shortcut(status)], !rect.isEmpty else { return nil }
+                return (status, rect.midX)
+            }
+            let nearest = centers.min { (abs($0.1 - point.x), $0.1) < (abs($1.1 - point.x), $1.1) }
+            return nearest.map { Landing(status: $0.0) }
+        }
+        for status in StateOfTask.columns {
+            if frames[.heading(status)]?.contains(point) == true { return Landing(status: status) }
+            guard frames[.viewport(status)]?.contains(point) == true else { continue }
+            for (key, frame) in frames {
+                guard case let .card(column, id) = key, column == status,
+                      frame.insetBy(dx: -5, dy: -5).contains(point) else { continue }
+                return Landing(status: column, beside: id, after: point.y >= frame.midY)
+            }
+            return Landing(status: status)
+        }
+        return nil
     }
 }

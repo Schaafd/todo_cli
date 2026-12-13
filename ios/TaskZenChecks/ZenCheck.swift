@@ -112,6 +112,33 @@ enum ZenCheck {
     }
 
     static func boardChecks() throws {
+        var layout = BoardLayout()
+        func land(_ x: CGFloat, _ y: CGFloat) -> BoardLayout.Landing? {
+            layout.target(at: CGPoint(x: x, y: y))
+        }
+        layout.frames[.strip] = CGRect(x: 0, y: 60, width: 390, height: 55)
+        check(land(130, 65) == nil)
+        layout.frames[.shortcut(.blocked)] = CGRect(x: 50, y: 60, width: 90, height: 46)
+        layout.frames[.shortcut(.pending)] = CGRect(x: 148, y: 60, width: 90, height: 46)
+        check(land(144, 98)?.status == .blocked && land(145, 98)?.status == .pending)
+        check(land(150, 110)?.status == .pending && land(390, 90) == nil)
+        check(land(.infinity, 101) == nil && land(82, .nan) == nil)
+        layout.frames[.heading(.pending)] = CGRect(x: 12, y: 115, width: 170, height: 44)
+        layout.frames[.viewport(.pending)] = CGRect(x: 12, y: 159, width: 170, height: 315)
+        layout.frames[.viewport(.blocked)] = CGRect(x: 194, y: 159, width: 170, height: 315)
+        layout.frames[.card(.pending, 1)] = CGRect(x: 22, y: 134, width: 150, height: 90)
+        layout.frames[.card(.pending, 3)] = CGRect(x: 22, y: 234, width: 150, height: 90)
+        layout.frames[.card(.blocked, 4)] = CGRect(x: 204, y: 434, width: 150, height: 90)
+        check(land(90, 140) == .init(status: .pending))
+        check(land(90, 159) == .init(status: .pending, beside: 1))
+        check(land(90, 227) == .init(status: .pending, beside: 1, after: true))
+        check(land(90, 230) == .init(status: .pending, beside: 3))
+        check(land(90, 280) == .init(status: .pending, beside: 3, after: true))
+        check(land(90, 400) == .init(status: .pending))
+        check(land(188, 200) == nil && land(310, 140) == nil)
+        check(land(255, 450) == .init(status: .blocked, beside: 4))
+        check(land(255, 490) == nil && land(255, 200) == .init(status: .blocked))
+
         var vault = Vault()
         for i in 1...7 {
             var task = Item("Row \(i)", id: i, project: i == 7 ? "elsewhere" : "studio", now: now)

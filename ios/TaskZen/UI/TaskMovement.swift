@@ -14,12 +14,6 @@ struct TaskDrag: Codable, Transferable {
     static var transferRepresentation: some TransferRepresentation {
         CodableRepresentation(contentType: contentType).visibility(.ownProcess)
     }
-
-    func provider() -> NSItemProvider {
-        let provider = NSItemProvider()
-        provider.register(self)
-        return provider
-    }
 }
 
 extension Desk {
@@ -138,7 +132,7 @@ struct RowDestination: ViewModifier {
     @State private var height: CGFloat = 44
 
     @ViewBuilder func body(content: Content) -> some View {
-        if desk.board || (library.settings.order == .manual && !desk.picking) {
+        if !desk.board && library.settings.order == .manual && !desk.picking {
             content
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
                 .contentShape(Rectangle())
@@ -149,7 +143,7 @@ struct RowDestination: ViewModifier {
                     }
                 }
                 .dropDestination(for: TaskDrag.self) { tokens, location in
-                    desk.accept(tokens, status: desk.board ? item.status : nil, beside: item, after: location.y > height / 2)
+                    desk.accept(tokens, beside: item, after: location.y > height / 2)
                 } isTargeted: { hovered = $0 }
         } else { content }
     }

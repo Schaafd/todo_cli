@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 private extension StateOfTask {
     var boardName: String {
@@ -25,6 +26,7 @@ struct BoardView: View {
     @EnvironmentObject private var library: Library
     @Environment(\.dynamicTypeSize) private var type
     @State private var visible: StateOfTask?
+    @StateObject private var drag = BoardDrag()
     var agenda: Agenda
     var size: CGSize
     var wide: Bool
@@ -68,6 +70,14 @@ struct BoardView: View {
             }
             Dock(compact: compact || size.width < 360)
         }
+        .coordinateSpace(name: BoardDrag.space)
+        .environmentObject(drag)
+        .overlay {
+            if let item = drag.source { FloatingCard(item: item, pointer: drag.pointer) }
+        }
+        .onDisappear { drag.cancel() }
+        .onChange(of: size) { _, _ in drag.cancel() }
+        .onChange(of: library.revision) { _, _ in drag.cancel() }
         .fontDesign(desk.terminal ? .monospaced : nil)
         .background(LinearGradient(colors: [.black.opacity(0.18), .clear, .black.opacity(0.42)],
                                    startPoint: .top, endPoint: .bottom).ignoresSafeArea())
@@ -126,13 +136,121 @@ struct BoardView: View {
     }
 }
 
-/// A single landing area covers the entire row, including the spaces
-/// between the buttons. Measure the actual positions for Dynamic Type and RTL.
+/// A press owns the gesture only once the finger has rested on the card.
+/// An immediate pan still belongs to the nested horizontal/vertical scrollers.
+@MainActor
+private final class BoardDrag: ObservableObject {
+    nonisolated static let space = "TaskZen.Board"
+    var layout = BoardLayout()
+    @Published private(set) var source: Item?
+    @Published private(set) var landing: BoardLayout.Landing?
+    private var token: TaskDrag?
+    let pointer = Pointer()
+
+    /// Only the floating preview needs to update on every touch sample.
+    final class Pointer: ObservableObject {
+        @Published var location = CGPoint.zero
+    }
+
+    func begin(_ item: Item, at point: CGPoint, desk: Desk) {
+        guard source == nil, desk.board, desk.library.book.items[item.id] == item else { return }
+        token = desk.token(item)
+        pointer.location = point
+        source = item
+        if desk.library.settings.haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+    }
+
+    func move(_ id: Int, to point: CGPoint) {
+        guard source?.id == id else { return }
+        pointer.location = point
+        let destination = layout.target(at: point)
+        let next = destination?.beside == id ? nil : destination
+        if landing != next { landing = next }
+    }
+
+    func finish(_ id: Int, at point: CGPoint, desk: Desk) {
+        guard let token, token.task == id else { return }
+        move(id, to: point)
+        defer { cancel() }
+        guard let landing else { return }
+        let row = landing.beside.flatMap { desk.library.book.items[$0] }
+        guard landing.beside == nil || row != nil else { return }
+        _ = desk.accept([token], status: landing.status, beside: row, after: landing.after)
+    }
+
+    func cancel() {
+        if source != nil { source = nil }
+        if landing != nil { landing = nil }
+        token = nil
+    }
+}
+
+private struct BoardZone: ViewModifier {
+    @EnvironmentObject private var drag: BoardDrag
+    let zone: BoardLayout.Zone
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(BoardDrag.space)) } action: {
+                drag.layout.frames[zone] = $0
+            }
+            .onDisappear { drag.layout.frames[zone] = nil }
+    }
+}
+
+private struct FloatingCard: View {
+    let item: Item
+    @ObservedObject var pointer: BoardDrag.Pointer
+
+    var body: some View {
+        GeometryReader { proxy in
+            let edge = min(145, proxy.size.width / 2)
+            DragPreview(item: item)
+                .shadow(color: .black.opacity(0.42), radius: 14, y: 6)
+                .position(x: min(proxy.size.width - edge, max(edge, pointer.location.x)),
+                          y: max(30, pointer.location.y - 62))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The recognizers live on the text area only. No window-wide gestures,
+/// changes to scrolling preferences or exported task data are needed.
+private struct CardTouch: UIViewRepresentable {
+    let tap: () -> Void
+    let press: (UIGestureRecognizer.State, CGPoint) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isAccessibilityElement = false
+        view.accessibilityElementsHidden = true
+        let hold = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.held(_:)))
+        hold.minimumPressDuration = 0.34
+        hold.allowableMovement = 13
+        let open = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped))
+        open.require(toFail: hold)
+        view.addGestureRecognizer(hold)
+        view.addGestureRecognizer(open)
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) { context.coordinator.surface = self }
+
+    @MainActor final class Coordinator: NSObject {
+        var surface: CardTouch
+        init(_ surface: CardTouch) { self.surface = surface }
+        @objc func tapped() { surface.tap() }
+        @objc func held(_ press: UILongPressGestureRecognizer) {
+            surface.press(press.state, press.location(in: press.view))
+        }
+    }
+}
+
 private struct StatusStrip: View {
-    @EnvironmentObject private var desk: Desk
-    @Namespace private var space
-    @State private var centers: [StateOfTask: CGFloat] = [:]
-    @State private var hovered: StateOfTask?
+    @EnvironmentObject private var drag: BoardDrag
     let columns: [StateOfTask: [Item]]
     let visible: StateOfTask?
     let compact: Bool
@@ -143,55 +261,13 @@ private struct StatusStrip: View {
     var body: some View {
         HStack(spacing: 6) {
             ForEach(StateOfTask.columns, id: \.self) { status in
-                StatusTarget(hovered: hovered == status, status: status, count: columns[status, default: []].count,
+                StatusTarget(hovered: drag.landing?.status == status, status: status, count: columns[status, default: []].count,
                              active: status == visible, inline: inline, captioned: captioned) { go(status) }
-                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(space)).midX } action: {
-                        centers[status] = $0
-                    }
+                    .modifier(BoardZone(zone: .shortcut(status)))
             }
         }
         .padding(.horizontal, 15).padding(.bottom, compact ? 5 : 12)
-        .coordinateSpace(name: space)
-        .contentShape(Rectangle())
-        .onDrop(of: [TaskDrag.contentType], delegate: StatusDrop(desk: desk, centers: centers, hovered: $hovered))
-    }
-}
-
-struct StatusDrop: DropDelegate {
-    let desk: Desk
-    let centers: [StateOfTask: CGFloat]
-    @Binding var hovered: StateOfTask?
-
-    func target(at x: CGFloat) -> StateOfTask? {
-        guard x.isFinite else { return nil }
-        // Break an exact tie consistently in visual order.
-        return centers.min { (abs($0.value - x), $0.value) < (abs($1.value - x), $1.value) }?.key
-    }
-
-    func dropEntered(info: DropInfo) { hovered = target(at: info.location.x) }
-    func dropExited(info: DropInfo) { hovered = nil }
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        let next = target(at: info.location.x)
-        if hovered != next { hovered = next }
-        return DropProposal(operation: next == nil ? .cancel : .move)
-    }
-
-    func performDrop(info: DropInfo) -> Bool {
-        hovered = nil
-        let providers = info.itemProviders(for: [TaskDrag.contentType])
-        guard providers.count == 1, let provider = providers.first, let status = target(at: info.location.x) else {
-            return false
-        }
-        _ = provider.loadTransferable(type: TaskDrag.self) { [weak desk] result in
-            Task { @MainActor in
-                guard let desk else { return }
-                switch result {
-                case .success(let token): _ = desk.accept([token], status: status)
-                case .failure: desk.library.inform("Couldn't move this card. Drag it again.")
-                }
-            }
-        }
-        return true
+        .modifier(BoardZone(zone: .strip))
     }
 }
 
@@ -239,7 +315,8 @@ private struct BoardColumn: View {
     @EnvironmentObject private var library: Library
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.colorSchemeContrast) private var contrast
-    @State private var hovered = false
+    @EnvironmentObject private var drag: BoardDrag
+    private var hovered: Bool { drag.landing?.status == status }
     let status: StateOfTask
     let items: [Item]
     let children: [Int: [Item]]
@@ -255,9 +332,7 @@ private struct BoardColumn: View {
             }.foregroundStyle(.white).padding(.horizontal, 17).frame(minHeight: compact ? 44 : 56)
                 .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                 .contentShape(Rectangle())
-                .dropDestination(for: TaskDrag.self) { tokens, _ in
-                    desk.accept(tokens, status: status)
-                } isTargeted: { hovered = $0 }
+                .modifier(BoardZone(zone: .heading(status)))
             ScrollViewReader { proxy in
                 ScrollView(.vertical, showsIndicators: false) {
                     LazyVStack(spacing: 10) {
@@ -279,11 +354,9 @@ private struct BoardColumn: View {
                             .strokeBorder(status.accent.opacity(hovered ? 1 : 0.36),
                                           style: StrokeStyle(lineWidth: 1, dash: [4, 5])))
                         .contentShape(Rectangle()).accessibilityHidden(true)
-                        .dropDestination(for: TaskDrag.self) { tokens, _ in
-                            desk.accept(tokens, status: status)
-                        } isTargeted: { hovered = $0 }
                     }.padding(.horizontal, 10).padding(.bottom, 14)
                 }
+                .modifier(BoardZone(zone: .viewport(status)))
                 .refreshable { await library.sync() }
                 .onChange(of: desk.jump, initial: true) { _, id in
                     guard let id, items.contains(where: { $0.id == id }) else { return }
@@ -306,6 +379,7 @@ private struct BoardColumn: View {
 }
 
 private struct BoardCard: View {
+    @EnvironmentObject private var drag: BoardDrag
     @EnvironmentObject private var desk: Desk
     @EnvironmentObject private var library: Library
     @Environment(\.dynamicTypeSize) private var type
@@ -326,25 +400,41 @@ private struct BoardCard: View {
         let active = desk.selection == item.id
         HStack(alignment: .top, spacing: 2) {
             CheckButton(item: item)
-            Button { desk.selection = item.id; desk.openEditor(item) } label: {
-                VStack(alignment: .leading, spacing: 8) {
-                    if item.pinned || item.priority.rank < 3 || item.alertLead != nil || item.parent != nil {
-                        indicators
+            VStack(alignment: .leading, spacing: 8) {
+                if item.pinned || item.priority.rank < 3 || item.alertLead != nil || item.parent != nil {
+                    indicators
+                }
+                Text(item.title).font(.body.weight(.medium)).foregroundStyle(Color.white)
+                    .strikethrough(item.done).lineLimit(type.isAccessibilitySize ? nil : 5)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !detail.isEmpty {
+                    Text(detail).font(.footnote)
+                        .foregroundStyle(item.open && (item.due ?? "~") < desk.agenda.today ? Color.sun : Color.white.opacity(0.8))
+                }
+            }.padding(.vertical, 13).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .multilineTextAlignment(.leading).contentShape(Rectangle())
+                .overlay {
+                    GeometryReader { geometry in
+                        let frame = geometry.frame(in: .named(BoardDrag.space))
+                        CardTouch(tap: open) { state, local in
+                            let point = CGPoint(x: frame.minX + local.x, y: frame.minY + local.y)
+                            switch state {
+                            case .began: drag.begin(item, at: point, desk: desk)
+                            case .changed: drag.move(item.id, to: point)
+                            case .ended: drag.finish(item.id, at: point, desk: desk)
+                            default:
+                                if drag.source?.id == item.id { drag.cancel() }
+                            }
+                        }
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .accessibilityHidden(true)
                     }
-                    Text(item.title).font(.body.weight(.medium)).foregroundStyle(Color.white)
-                        .strikethrough(item.done).lineLimit(type.isAccessibilitySize ? nil : 5)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !detail.isEmpty {
-                        Text(detail).font(.footnote)
-                            .foregroundStyle(item.open && (item.due ?? "~") < desk.agenda.today ? Color.sun : Color.white.opacity(0.8))
-                    }
-                }.padding(.vertical, 13).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                    .multilineTextAlignment(.leading).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityIdentifier("task-\(item.id)")
-                // The text owns the drag. The checkmark and overflow menu
-                // are separate controls with their own long-press behavior.
-                .onDrag { desk.token(item).provider() } preview: { DragPreview(item: item) }
-                .accessibilityHint("Edit task. Drag to a status or choose a move action.")
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("task-\(item.id)")
+                .accessibilityAction { open() }
+                .accessibilityHint("Edit task. Hold, then drag to a status or choose a move action.")
                 .accessibilityActions { moves }
             Menu {
                 Section("Move to") { moves }
@@ -359,7 +449,19 @@ private struct BoardCard: View {
             .overlay(RoundedRectangle(cornerRadius: 16)
                 .strokeBorder(active ? item.status.accent : Color.white.opacity(0.15), lineWidth: active ? 1.4 : 0.6))
             .contentShape(Rectangle())
-            .modifier(RowDestination(item: item))
+            .modifier(BoardZone(zone: .card(item.status, item.id)))
+            .opacity(drag.source?.id == item.id ? 0.48 : 1)
+            .overlay(alignment: drag.landing?.after == true ? .bottom : .top) {
+                if drag.landing?.beside == item.id {
+                    Capsule().fill(Color.jade).frame(height: 3).allowsHitTesting(false)
+                }
+            }
+            .onDisappear { if drag.source?.id == item.id { drag.cancel() } }
+    }
+
+    private func open() {
+        desk.selection = item.id
+        desk.openEditor(item)
     }
 
     private var moves: some View {

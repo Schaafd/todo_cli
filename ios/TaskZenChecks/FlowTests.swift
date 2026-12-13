@@ -80,6 +80,34 @@ final class FlowTests: XCTestCase {
     }
 
     @MainActor
+    func testBoardReorderAndTapToEdit() async throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        app.launchArguments = ["--zen-sample", "--zen-board", "-AppleLanguages", "(en)"]
+        app.launch()
+        let first = app.buttons["task-1"].firstMatch
+        let third = app.buttons["task-3"].firstMatch
+        XCTAssertTrue(third.waitForExistence(timeout: 8))
+        XCTAssertTrue(third.isHittable && first.isHittable)
+        XCTAssertGreaterThan(third.frame.midY, first.frame.midY)
+        let source = third.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let before = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.18))
+        source.press(forDuration: 0.7, thenDragTo: before, withVelocity: .slow, thenHoldForDuration: 0.4)
+        let end = ContinuousClock.now.advanced(by: .seconds(8))
+        repeat {
+            if third.exists && first.exists && third.frame.midY < first.frame.midY { break }
+            try await Task.sleep(for: .milliseconds(200))
+        } while ContinuousClock.now < end
+        XCTAssertLessThan(third.frame.midY, first.frame.midY)
+        XCTAssertFalse(app.textFields["edit-title"].exists)
+        third.tap()
+        let title = app.textFields["edit-title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 8))
+        XCTAssertEqual(title.value as? String, "Take the long way home")
+    }
+
+    @MainActor
     func testManualListDragChangesOrder() async throws {
         continueAfterFailure = false
         let app = XCUIApplication()
