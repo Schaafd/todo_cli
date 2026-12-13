@@ -6,6 +6,7 @@ This module provides a REST API and serves the PWA interface for the Todo CLI ap
 
 import json
 import os
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Any, Union
@@ -292,12 +293,12 @@ def get_query_engine():
 
 def todo_to_response(todo: Todo) -> TaskResponse:
     """Convert a Todo object to TaskResponse."""
-    context = todo.context[0] if isinstance(todo.context, list) and todo.context else todo.context or None
+    context = todo.context if isinstance(todo.context, str) else next(iter(todo.context or []), None)
     return TaskResponse(
         id=str(todo.id),
         title=todo.text,  # Use 'text' attribute
         description=todo.description or "",
-        priority=todo.priority.value if hasattr(todo.priority, 'value') else todo.priority,
+        priority=todo.priority.value if isinstance(todo.priority, Priority) else todo.priority,
         tags=todo.tags or [],
         context=context,
         status=todo.status.value,
@@ -408,13 +409,16 @@ def _task_fields(task: Todo, data: TaskCreateRequest | TaskUpdateRequest) -> Non
     if data.tags is not None:
         task.tags = validate_name_tokens(data.tags, field_name="tag")
     if data.context is not None:
-        task.context = validate_name_tokens([data.context], field_name="context") if data.context else []
+        # The PWA exposes the first context only. Never throw away the
+        # additional contexts created in the terminal or on the phone.
+        primary = validate_name_tokens([data.context], field_name="context") if data.context else []
+        task.context = primary + [name for name in task.context[1:] if name not in primary]
     try:
         update_schedule(task, data.model_dump(exclude_unset=True))
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
-    if isinstance(data, TaskUpdateRequest) and data.status is not None:
-        transitions = {
+    if isinstance(data, TaskUpdateRequest) and data.status is not None and task.status.value != data.status:
+        transitions: dict[TodoStatus, Callable[[], None]] = {
             TodoStatus.COMPLETED: task.complete,
             TodoStatus.BLOCKED: task.block,
             TodoStatus.IN_PROGRESS: task.start,

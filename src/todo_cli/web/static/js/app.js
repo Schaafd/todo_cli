@@ -232,7 +232,7 @@ class TodoApp {
             if (e.target.matches('.modal-close')) {
                 const modal = e.target.closest('.modal');
                 if (modal) {
-                    modal.classList.remove('show');
+                    ui.hideModal(modal.id);
                 }
             }
         });
@@ -240,7 +240,7 @@ class TodoApp {
         // Close modals when clicking outside
         document.addEventListener('click', (e) => {
             if (e.target.matches('.modal')) {
-                e.target.classList.remove('show');
+                ui.hideModal(e.target.id);
             }
         });
     }
@@ -350,6 +350,7 @@ class TodoApp {
             });
             document.getElementById('task-time').disabled = !task.due_date;
             document.getElementById('task-alert').disabled = !task.due_time;
+            this.originalTaskForm = ui.getFormData('task-edit-form');
             
             ui.showModal('task-edit-modal');
             
@@ -374,24 +375,30 @@ class TodoApp {
             const formData = ui.getFormData('task-edit-form');
             const taskId = document.getElementById('task-id').value;
             
-            const taskData = {
-                title: formData['task-title'],
-                description: formData['task-description'] || null,
-                priority: formData['task-priority'] || null,
-                tags: formData['task-tags'] ? formData['task-tags'].split(',').map(t => t.trim()) : [],
-                context: formData['task-context'] || null,
-                due_date: formData['task-due'] || null,
-                due_time: formData['task-time'] || null,
-                reminder_minutes: formData['task-time'] && formData['task-alert'] !== 'none'
-                    ? Number(formData['task-alert']) : null
-            };
+            // Only send what changed. A sync may have updated the rest
+            // of the task since the editor opened.
+            const changed = field => formData[field] !== this.originalTaskForm[field];
+            const taskData = {};
+            if (changed('task-title')) taskData.title = formData['task-title'];
+            if (changed('task-description')) taskData.description = formData['task-description'] || '';
+            if (changed('task-priority')) taskData.priority = formData['task-priority'] || null;
+            if (changed('task-tags')) {
+                taskData.tags = (formData['task-tags'] || '').split(',').map(tag => tag.trim()).filter(Boolean);
+            }
+            if (changed('task-context')) taskData.context = formData['task-context'] || '';
+            if (changed('task-due')) taskData.due_date = formData['task-due'] || null;
+            if (changed('task-time')) taskData.due_time = formData['task-time'] || null;
+            if (changed('task-time') || changed('task-alert')) {
+                taskData.reminder_minutes = formData['task-time'] && formData['task-alert'] !== 'none'
+                    ? Number(formData['task-alert']) : null;
+            }
 
-            await api.updateTask(taskId, taskData);
+            if (Object.keys(taskData).length) await api.updateTask(taskId, taskData);
             
             ui.hideModal('task-edit-modal');
             
             if (typeof notifications !== 'undefined') {
-                notifications.showOperationSuccess('Updated task', taskData.title);
+                notifications.showOperationSuccess('Updated task', formData['task-title']);
             } else {
                 ui.showSuccess('Task updated successfully');
             }

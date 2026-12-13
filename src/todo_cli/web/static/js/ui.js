@@ -58,27 +58,24 @@ class UIUtils {
     // Modal management
     showModal(modalId) {
         const modal = document.getElementById(modalId);
-        if (modal) {
-            modal.classList.add('show');
-            
-            // Focus first input if available
-            const firstInput = modal.querySelector('input, textarea, select');
-            if (firstInput) {
-                firstInput.focus();
-            }
-        }
+        if (!modal || document.querySelector('.modal.show')) return;
+        this.returnFocus = document.activeElement;
+        document.getElementById('app').inert = true;
+        modal.classList.add('show');
+        modal.querySelector('input:not([type="hidden"]), textarea, select')?.focus();
     }
 
     hideModal(modalId) {
         const modal = document.getElementById(modalId);
-        if (modal) {
-            modal.classList.remove('show');
-        }
+        if (!modal?.classList.contains('show')) return;
+        modal.classList.remove('show');
+        document.getElementById('app').inert = false;
+        this.returnFocus?.focus();
+        this.returnFocus = null;
     }
 
     hideAllModals() {
-        const modals = document.querySelectorAll('.modal.show');
-        modals.forEach(modal => modal.classList.remove('show'));
+        document.querySelectorAll('.modal.show').forEach(modal => this.hideModal(modal.id));
     }
 
     // View management
@@ -201,6 +198,10 @@ class UIUtils {
             </div>
         `;
 
+        const verb = task.status === 'completed' ? 'Reopen' : 'Complete';
+        taskElement.querySelector('.toggle-task').setAttribute('aria-label', verb + ' ' + task.title);
+        taskElement.querySelector('.edit-task').setAttribute('aria-label', 'Edit ' + task.title);
+        taskElement.querySelector('.delete-task').setAttribute('aria-label', 'Delete ' + task.title);
         return taskElement;
     }
 
@@ -250,6 +251,19 @@ class UIUtils {
                 <div class="task-tags">${tagsHtml}</div>
             </div>
         `;
+
+        taskElement.setAttribute('role', 'button');
+        taskElement.setAttribute('aria-label', 'Edit ' + task.title);
+        const summary = taskElement.querySelector('.board-task-meta');
+        summary.id = 'board-meta-' + task.id;
+        taskElement.setAttribute('aria-describedby', summary.id);
+        taskElement.tabIndex = 0;
+        taskElement.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                if (!event.repeat) taskElement.click();
+            }
+        });
 
         // Add click handler to edit task with error protection
         taskElement.addEventListener('click', () => {
@@ -337,6 +351,9 @@ class UIUtils {
                 if (form) {
                     e.preventDefault();
                     form.requestSubmit();
+                } else if (e.target.id === 'quick-capture-input') {
+                    e.preventDefault();
+                    if (!e.repeat) document.getElementById('quick-capture-save').click();
                 }
             }
         });

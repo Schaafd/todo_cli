@@ -377,6 +377,12 @@ body, html {
     transition: var(--transition);
 }
 
+.board-task:focus-visible,
+.task-actions button:focus-visible {
+    outline: 3px solid var(--accent-primary);
+    outline-offset: 3px;
+}
+
 .board-task:hover {
     border-color: var(--accent-primary);
     transform: translateY(-1px);

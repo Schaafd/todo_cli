@@ -26,11 +26,11 @@
         <header class="header">
             <h1 class="logo">Todo CLI</h1>
             <div class="header-actions">
-                <select id="context-select" class="context-select">
+                <select id="context-select" class="context-select" aria-label="Filter by context">
                     <option value="">All Contexts</option>
                 </select>
                 <button id="quick-capture" class="btn btn-primary">+ Quick Add</button>
-                <button id="menu-toggle" class="menu-toggle">☰</button>
+                <button id="menu-toggle" class="menu-toggle" aria-label="Toggle navigation" aria-controls="nav">☰</button>
             </div>
         </header>
 
@@ -52,8 +52,8 @@
                 <div class="view-header">
                     <h2>Tasks</h2>
                     <div class="filters">
-                        <input type="search" id="search-input" placeholder="Search tasks..." class="search-input">
-                        <select id="filter-status" class="filter-select">
+                        <input type="search" id="search-input" aria-label="Search tasks" placeholder="Search tasks..." class="search-input">
+                        <select id="filter-status" aria-label="Filter by status" class="filter-select">
                             <option value="">All Status</option>
                             <option value="pending">Pending</option>
                             <option value="completed">Completed</option>
@@ -132,16 +132,16 @@
     </div>
 
     <!-- Modals -->
-    <div id="quick-capture-modal" class="modal">
+    <div id="quick-capture-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="quick-capture-title">
         <div class="modal-content">
             <div class="modal-header">
-                <h3>Quick Capture</h3>
-                <button class="modal-close">&times;</button>
+                <h3 id="quick-capture-title">Quick Capture</h3>
+                <button class="modal-close" aria-label="Close">&times;</button>
             </div>
             <div class="modal-body">
                 <div class="quick-capture-input-wrapper" style="position: relative;">
-                    <textarea id="quick-capture-input" placeholder="Add a task..." class="quick-capture-input"></textarea>
-                    <button id="voice-input-btn" class="btn btn-icon" title="Voice input"
+                    <textarea id="quick-capture-input" aria-label="New task" placeholder="Add a task..." class="quick-capture-input"></textarea>
+                    <button id="voice-input-btn" class="btn btn-icon" title="Voice input" aria-label="Voice input"
                             style="position: absolute; right: 8px; top: 8px; background: none; border: none; cursor: pointer; font-size: 1.2em; opacity: 0.6;"
                             onclick="toggleVoiceInput()">&#127908;</button>
                 </div>
@@ -154,11 +154,11 @@
         </div>
     </div>
 
-    <div id="task-edit-modal" class="modal">
+    <div id="task-edit-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="task-edit-title">
         <div class="modal-content">
             <div class="modal-header">
                 <h3 id="task-edit-title">Edit Task</h3>
-                <button class="modal-close">&times;</button>
+                <button class="modal-close" aria-label="Close">&times;</button>
             </div>
             <div class="modal-body">
                 <form id="task-edit-form">
@@ -209,9 +209,9 @@
                         <input type="text" id="task-tags" name="task-tags" placeholder="work, urgent, project-x" class="form-input">
                     </div>
                     <div class="form-group">
-                        <label for="task-context">Context</label>
+                        <label for="task-context">First context</label>
                         <select id="task-context" name="task-context" class="form-select">
-                            <option value="">No Context</option>
+                            <option value="">None</option>
                         </select>
                     </div>
                     <div class="form-actions">
@@ -230,7 +230,7 @@
     </div>
 
     <!-- Toast Notifications -->
-    <div id="toast-container" class="toast-container"></div>
+    <div id="toast-container" class="toast-container" role="status" aria-live="polite"></div>
 
     <!-- Scripts -->
     <script src="/static/js/voice.js"></script>

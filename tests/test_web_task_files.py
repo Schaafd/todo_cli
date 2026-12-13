@@ -52,6 +52,29 @@ def test_web_task_ids_follow_cli_and_completion_is_consistent(shared_profile):
     assert [r["text"] for r in json.loads(run("list", "--json"))] == ["Print"]
 
 
+def test_web_edit_keeps_other_contexts_and_completion_history(shared_profile):
+    run, client, _ = shared_profile
+    run("add", "Send proofs @home @work @phone")
+    before = json.loads(run("show", "1", "--json"))
+    assert before["context"] == ["home", "work", "phone"]
+    edited = client.put("/api/tasks/1", json={"title": "Send final proofs", "context": "home"})
+    assert edited.status_code == 200 and edited.json()["context"] == "home"
+    assert json.loads(run("show", "1", "--json"))["context"] == before["context"]
+    changed = client.put("/api/tasks/1", json={"context": "office", "status": "completed"})
+    assert changed.json()["context"] == "office"
+    finished = json.loads(run("show", "1", "--json"))
+    assert finished["context"] == ["office", "work", "phone"] and finished["completed_date"]
+    # The web dropdown can change the first context, even to one already present.
+    client.put("/api/tasks/1", json={"context": "work", "status": "completed"})
+    repeated = json.loads(run("show", "1", "--json"))
+    assert repeated["completed_date"] == finished["completed_date"]
+    assert repeated["context"] == ["work", "phone"]
+    client.put("/api/tasks/1", json={"context": "", "status": "cancelled"})
+    reopened = json.loads(run("show", "1", "--json"))
+    assert reopened["context"] == ["phone"]
+    assert reopened["status"] == "cancelled" and not reopened["completed"] and not reopened["completed_date"]
+
+
 def test_shared_schedule_survives_legacy_web_edits_and_clear(shared_profile):
     run, client, storage = shared_profile
     run("add", "Plan tomorrow at 4 pm 30 minutes before")
