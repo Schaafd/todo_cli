@@ -14,7 +14,7 @@ due = datetime.fromisoformat("2027-03-14T00:05:00.001199+13:00")
 p = Project(
     name="study",
     display_name="Study room",
-    description="Notes and plans.",
+    description="Notes and plans.\n\n- [ ] This describes the project\n- [x] A second example, not a real task",
     markdown_notes="Keep these words.\n\n" + chr(96) * 3 + "md\n- [ ] An example\n" + chr(96) * 3,
     custom_fields={"flag": 1},
     created=stamp,
@@ -60,11 +60,27 @@ tasks = [
         project="study",
         text="Subtask",
         status=TodoStatus.IN_PROGRESS,
-        tags=["not one token"],
+        # ICU and Python classify combining marks, joiners and fractions
+        # differently. A disagreement can silently append tags to the title.
+        tags=["not one token", "cafe\u0301"],
+        context=["नमस्ते", "س\u200cت"],
+        assignees=["Chlo\u0308e"],
+        stakeholders=["Room_2½"],
+        effort="2½",
         created=stamp,
         modified=stamp,
     ),
-    Todo(id=9, text="Wait", project="study", status=TodoStatus.BLOCKED, depends_on=[4], created=stamp, modified=stamp),
+    Todo(
+        id=9,
+        text="Wait",
+        project="study",
+        status=TodoStatus.BLOCKED,
+        depends_on=[4],
+        tags=["PhaseⅢ", "2½"],
+        context=["x‿y"],
+        created=stamp,
+        modified=stamp,
+    ),
     Todo(
         id=11, text="Past", project="study", status=TodoStatus.CANCELLED, archived=True, created=stamp, modified=stamp
     ),
@@ -95,6 +111,7 @@ assert travel.stats["total_tasks"] == travel.stats["completed_tasks"] == 1
 assert travel.progress == 1 and rail[0].completed
 project, result = ProjectMarkdownFormat.from_markdown((folder / "study.md").read_text())
 assert project.display_name == p.display_name and project.custom_fields == p.custom_fields
+assert project.description == p.description
 assert project.markdown_notes == p.markdown_notes
 rows = {t.id: t.to_dict() for t in result}
 for task in tasks:

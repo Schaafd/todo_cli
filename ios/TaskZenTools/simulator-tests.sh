@@ -73,6 +73,9 @@ case "$1" in
     layouts)
         xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Zen.xcresult" \
             --output-path "$RUNNER_TEMP/layouts"
+        # Require the real display transition test in addition to the hosted layouts.
+        grep -q 'Duo-Open-Calm' "$RUNNER_TEMP/layouts/manifest.json"
+        grep -q 'Duo-Open-Terminal' "$RUNNER_TEMP/layouts/manifest.json"
         ;;
     *) exit 2 ;;
 esac

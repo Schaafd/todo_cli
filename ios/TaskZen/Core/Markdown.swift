@@ -92,9 +92,17 @@ struct ProjectPage: Codable, Equatable, Identifiable, Sendable {
 
 enum Markdown {
     private static let idPattern = try! NSRegularExpression(pattern: #"<!--\s*id\s*:\s*(\d+)\s*-->"#)
+    // Python re treats a word character as a letter, number or underscore.
+    // ICU \w also accepts combining marks and joiners and excludes fractions.
+    // The two readers must agree about when to use tokens vs JSON.
     private static let tokenPattern = try! NSRegularExpression(
-        pattern: #"(?<!\S)(?:[@+&*][\w.-]+|ctx:[\w.-]+|[%][\w:-]+|[!^]\d{4}-\d\d-\d\d|~(?:low|medium|high|critical)|\[PINNED\]|\(waiting: [^)]+\)|\(parent: \d+\))(?=\s|$)"#
+        pattern: #"(?<!\S)(?:[@+&*][\p{L}\p{N}_.-]+|ctx:[\p{L}\p{N}_.-]+|[%][\p{L}\p{N}_:-]+|[!^]\d{4}-\d\d-\d\d|~(?:low|medium|high|critical)|\[PINNED\]|\(waiting: [^)]+\)|\(parent: \d+\))(?=\s|$)"#
     )
+    private static func isToken(_ text: String) -> Bool {
+        let range = NSRange(text.startIndex..., in: text)
+        return tokenPattern.firstMatch(in: text, range: range)?.range == range
+    }
+
     private static let marker = "<!-- todo:"
     static let contexts: Set<String> = ["home", "office", "work", "computer", "phone", "online", "errands"]
 
@@ -106,7 +114,7 @@ enum Markdown {
         var meta = task.meta
         for (key, prefix) in [("tags", "@"), ("context", "ctx:"), ("assignees", "+"), ("stakeholders", "&")] {
             let values = task.strings(key)
-            if !values.isEmpty && values.allSatisfy({ !$0.isEmpty && $0.range(of: #"[^\w.-]"#, options: .regularExpression) == nil }) {
+            if !values.isEmpty && values.allSatisfy({ isToken(prefix + $0) }) {
                 parts += values.map { prefix + $0 }
                 meta[key] = nil
             }
@@ -115,8 +123,7 @@ enum Markdown {
         if let start = task.day("start_date") { parts.append("^" + start) }
         for (key, prefix) in [("effort", "*"), ("recurrence", "%")] {
             let token = prefix + task.text(key)
-            let range = NSRange(token.startIndex..., in: token)
-            if tokenPattern.firstMatch(in: token, range: range)?.range == range {
+            if isToken(token) {
                 parts.append(token)
                 meta[key] = nil
             }
@@ -145,19 +152,32 @@ enum Markdown {
             guard let end = lines.firstIndex(where: { $0 == "---" || $0 == "..." }) else {
                 throw ZenError("Unclosed project header in \(name).md.")
             }
-            for line in lines[..<end] {
-                if line.hasPrefix("name:"), let value = try yamlValue(line), value != name {
-                    throw ZenError("\(name).md declares a different project. Fix the name before syncing.")
-                }
-                if line.hasPrefix("display_name:"), let label = try yamlValue(line) { page.label = label }
-                if line.lowercased() == "archived: true" { page.archived = true }
+            let header = lines[..<end]
+            if let declared = try scalar("name", in: header), declared != name {
+                throw ZenError("\(name).md declares a different project. Fix the name before syncing.")
             }
+            if let label = try scalar("display_name", in: header) { page.label = label }
+            page.archived = header.contains { $0.lowercased() == "archived: true" }
             prose = ["---"] + Array(lines[...end])
             lines = lines.dropFirst(end - lines.startIndex + 1)
+
+            // The CLI repeats the front matter's title and description above
+            // the list. A checkbox in that description is prose, never a task.
+            var content = lines.drop(while: { $0.isEmpty })
+            if content.first == "# " + page.label {
+                content = content.dropFirst().drop(while: { $0.isEmpty })
+            }
+            if let description = try scalar("description", in: header) {
+                let prefix = description.components(separatedBy: "\n")
+                if content.starts(with: prefix) { content = content.dropFirst(prefix.count) }
+            }
+            prose.append(contentsOf: lines[..<content.startIndex])
+            lines = content
         }
         var rows: [Item] = []
-        let ns = raw as NSString
-        var next = idPattern.matches(in: raw, range: NSRange(location: 0, length: ns.length))
+        let body = lines.joined(separator: "\n")
+        let ns = body as NSString
+        var next = idPattern.matches(in: body, range: NSRange(location: 0, length: ns.length))
             .compactMap { Int(ns.substring(with: $0.range(at: 1))) }.max() ?? 0
         var fence: String?
         var followsTask = false
@@ -204,6 +224,39 @@ enum Markdown {
         while prose.last?.trimmed.isEmpty == true { prose.removeLast() }
         page.preface = prose.joined(separator: "\n")
         return (page, try rows.map { try $0.checked() })
+    }
+
+    /// Read just the scalars the CLI mirrors into project prose. Keep the
+    /// original YAML untouched when PyYAML wraps text across multiple lines.
+    private static func scalar(_ key: String, in header: ArraySlice<String>) throws -> String? {
+        guard let index = header.firstIndex(where: { $0.hasPrefix(key + ":") }) else { return nil }
+        var line = header[index]
+        let start = String(line.dropFirst(key.count + 1)).trimmed
+        let continuation = header[(index + 1)...].prefix { $0.isEmpty || $0.hasPrefix(" ") }
+        if start.hasPrefix("|") || start.hasPrefix(">") {
+            let indentation = continuation.first(where: { !$0.isEmpty })?.prefix(while: { $0 == " " }).count ?? 0
+            let parts = continuation.map { String($0.dropFirst(indentation)) }
+            if start.hasPrefix("|") { return parts.joined(separator: "\n").nonempty }
+            var text = ""
+            for part in parts {
+                if part.isEmpty { text += "\n"; continue }
+                if !text.isEmpty && !text.hasSuffix("\n") { text += " " }
+                text += part
+            }
+            return text.nonempty
+        }
+        var empty = 0
+        for part in continuation {
+            if part.isEmpty { empty += 1; continue }
+            if start.hasPrefix("\"") && line.hasSuffix("\\") && !line.hasSuffix("\\\\") {
+                line.removeLast()
+            } else {
+                line += empty > 0 ? String(repeating: "\n", count: empty) : " "
+            }
+            line += part.drop(while: { $0 == " " })
+            empty = 0
+        }
+        return try yamlValue(line)
     }
 
     private static func yamlValue(_ line: String) throws -> String? {

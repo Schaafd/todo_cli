@@ -87,6 +87,28 @@ enum ZenCheck {
         hike.notes = ["Bring rain gear"]
         try ProjectPage("weekend").markdown([hike]).write(to: root.appendingPathComponent("weekend.md"), atomically: true, encoding: .utf8)
 
+        let wrapped = """
+        ---
+        name: sample project with a long
+          name
+        display_name: A long and
+          descriptive title
+        description: |-
+          One example
+          - [ ] Example <!-- id:200 -->
+        ---
+        # A long and descriptive title
+
+        One example
+        - [ ] Example <!-- id:200 -->
+
+        - [ ] A real row
+        """
+        let (wrappedPage, proper) = try Markdown.read(wrapped, project: "sample project with a long name")
+        check(wrappedPage.label == "A long and descriptive title")
+        check(proper.count == 1 && proper.first?.id == 1 && proper.first?.title == "A real row")
+        let wrappedText = try wrappedPage.markdown(proper)
+        check(wrappedText.contains("One example\n- [ ] Example <!-- id:200 -->"))
         let (_, old) = try Markdown.read("- [ ] Mail @home <!-- id:7 -->\n  - Note: Keep this\n- [x] Film", project: "old")
         check(old[1].id == 8 && old[1].done)
         check(old[0].strings("context") == ["home"] && old[0].notes == ["Keep this"])
@@ -157,6 +179,7 @@ extension ZenCheck {
         here.items[1]?.title = "Call in an hour"
         let conflict = try DrivePlan.make(base: base, local: here, remote: there)
         check(conflict.issues.first?.fields == ["Title"] && conflict.updates.isEmpty)
+        check(conflict.issues[0].differences(inDrive: true).map(\.id) == ["Title", "Pinned"])
         let resolved = try DrivePlan.make(base: base, local: here, remote: there, decisions: [1: .there])
         check(resolved.merged == there)
         var missing = base
@@ -316,6 +339,7 @@ extension ZenCheck {
         edited.items[1]?.title = "Green tea"
         let conflict = try ReminderPlan.make(book: edited, route: linked, rows: [remote, incoming])
         check(conflict.issues.first?.fields == ["Title"])
+        check(conflict.issues[0].differences(inDrive: false).map(\.id) == ["Title", "Priority", "Completed"])
         let resolved = try ReminderPlan.make(book: edited, route: linked, rows: [remote, incoming], choices: [1: .there])
         check(resolved.issues.isEmpty && resolved.merged.items[1]?.title == "Jasmine tea")
         let missing = try ReminderPlan.make(book: savedBook, route: linked, rows: [remote])
@@ -460,14 +484,41 @@ extension ZenCheck {
         for (source, target) in [
             ("todo add Tea #home", ConsoleCommand.create("Tea #home", literal: false)),
             (":quick Tea #home", .create("Tea #home", literal: true)),
-            ("ls -p press", .project("press")), ("edit 1 Think", .rename(1, "Think")),
+            ("ls -p press", .lens(.open, project: "press")), ("edit 1 Think", .update(1, CommandFields(title: "Think"))),
+            ("edit 1 --priority high --due none", .update(1, CommandFields(priority: .high, due: .clear))),
+            ("edit 1 --text 'House paint' -p supplies", .update(1, CommandFields(title: "House paint", project: "supplies"))),
+            ("edit 1 -- --remove flag", .update(1, CommandFields(title: "--remove flag"))),
+            (": todo quick \"Tea #home\" --due 'next week' -p 'R & D' --dry-run",
+                .create("Tea #home", literal: true, fields: CommandFields(project: "R & D", due: .set("2026-12-19"), preview: true))),
+            ("add “Don't forget” —priority=critical --tag=tea -t bags -c home",
+                .create("Don't forget", literal: false, fields: CommandFields(priority: .critical, tags: ["tea", "bags"], contexts: ["home"]))),
+            ("quick -- --priority -p", .create("--priority -p", literal: true)),
+            ("quick \"--priority\" --project=\"Red Ink\"", .create("--priority", literal: true, fields: CommandFields(project: "Red Ink"))),
+            ("list -p 'R & D' --all --pinned --priority low --sort title",
+                .lens(.everything, project: "R & D", filter: "is:pinned priority:low", order: .title)),
+            ("list --status completed -t home", .lens(.everything, filter: "NOT is:archived status:completed (tag:home OR context:home)")),
+            ("ls --overdue", .lens(.overdue)), ("today -p yard", .lens(.today, project: "yard")),
+            ("cd 'Writing room'", .lens(.open, project: "Writing room")), ("project ~", .lens(.open)),
+            ("search 'is:open (due:today OR is:overdue)'", .search("is:open (due:today OR is:overdue)")),
+            ("complete 2 -p green", .action("done", 2, scope: "green")),
             ("x 12", .action("done", 12)), ("today", .lens(.today)), ("9", .lens(.done)),
             ("rm", .action("delete", nil)), ("?", .global("help")), ("search #home", .search("#home"))
         ] {
-            let parsed = try ConsoleCommand.parse(source)
+            let parsed = try ConsoleCommand.parse(source, now: now)
             check(parsed == target, source)
         }
-        for line in ["delete -1", "done 1 2", "pin 0", "add", "open junk"] {
+        var task = try Capture.parse("Read #folio @print due Tuesday ~low", id: 2, project: "studio", now: now)
+        let overrides = CommandFields(project: "press", priority: .high, due: .clear, tags: ["print", "fold"], contexts: ["home"])
+        task = try overrides.applying(to: task, editing: false)
+        check(task.project == "folio" && task.due == nil && task.title == "Read" && task.priority == .high)
+        check(task.strings("tags") == ["print", "fold"] && task.strings("context") == ["home"])
+        let changed = try CommandFields(project: "press", fromProject: "folio", due: .set("2027-01-01")).applying(to: task, editing: true)
+        check(changed.title == "Read" && changed.project == "press" && changed.due == "2027-01-01")
+        mustFail { _ = try CommandFields(fromProject: "other").applying(to: task, editing: true) }
+        for line in ["delete -1", "done 1 2", "pin 0", "add", "open junk", "list --today --overdue", "add --due",
+                     "edit 1 --due --priority high", "edit 1 --due 2027-13-15", "edit 1 --prority critical", "edit 1 ''",
+                     "edit 1 Name --text Different", "edit 1 --project ../x", "edit 1 --priority always", "cd 'unfinished",
+                     "add Title --tag 'a b'", "list -t 'OR 1'", "edit 1 --text=", "list --status nope", "ls --sort x"] {
             mustFail { _ = try ConsoleCommand.parse(line) }
         }
     }

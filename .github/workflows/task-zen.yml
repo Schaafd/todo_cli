@@ -2,9 +2,9 @@ name: Task Zen
 on:
   push:
     branches: [codex/task-zen, master]
-    paths: ['ios/TaskZen**', '.github/workflows/task-zen.yml', 'src/todo_cli/storage.py', 'src/todo_cli/domain/**']
+    paths: ['ios/TaskZen/**', 'ios/TaskZenChecks/**', 'ios/TaskZenTools/**', 'ios/TaskZen.xcodeproj/**', 'ios/TaskZenInfo.plist', '.github/workflows/task-zen.yml', 'src/todo_cli/storage.py', 'src/todo_cli/domain/**']
   pull_request:
-    paths: ['ios/TaskZen**', '.github/workflows/task-zen.yml', 'src/todo_cli/storage.py', 'src/todo_cli/domain/**']
+    paths: ['ios/TaskZen/**', 'ios/TaskZenChecks/**', 'ios/TaskZenTools/**', 'ios/TaskZen.xcodeproj/**', 'ios/TaskZenInfo.plist', '.github/workflows/task-zen.yml', 'src/todo_cli/storage.py', 'src/todo_cli/domain/**']
   workflow_dispatch:
 
 permissions:
@@ -99,7 +99,14 @@ jobs:
       - name: Package the simulator app
         if: matrix.slug == 'duo'
         run: |
-          ditto -c -k --keepParent "$RUNNER_TEMP/zen-build/Build/Products/Debug-iphonesimulator/TaskZen.app" \
+          # Give the download its own build with no embedded XCTest bundle.
+          xcodebuild -project ios/TaskZen.xcodeproj -scheme TaskZen -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/zen-simulator" \
+            -quiet build
+          app="$RUNNER_TEMP/zen-simulator/Build/Products/Debug-iphonesimulator/TaskZen.app"
+          test ! -e "$app/PlugIns/TaskZenTests.xctest"
+          codesign --verify --strict "$app"
+          ditto -c -k --keepParent "$app" \
             "$RUNNER_TEMP/TaskZen-simulator.zip"
       - name: Share the simulator build
         if: matrix.slug == 'duo'

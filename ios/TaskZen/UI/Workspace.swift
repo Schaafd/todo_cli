@@ -49,6 +49,9 @@ struct Workspace: View {
             .animation(reduced ? nil : .easeInOut(duration: 0.28), value: desk.portal)
             .animation(reduced ? nil : .easeInOut(duration: 0.30), value: library.notice?.id)
         }
+        // The keyboard belongs to a presented editor. Keep the workspace
+        // behind it at its original size through the presentation.
+        .ignoresSafeArea(.keyboard)
         .background(Color.ink.ignoresSafeArea())
         .foregroundStyle(.white)
         .tint(desk.terminal ? Color.jade : desk.scene.highlight)

@@ -107,7 +107,7 @@ struct Terminal: View {
                             .id(view).accessibilityIdentifier("terminal-view-\(view.rawValue)")
                     }
                 }.padding(.horizontal, 12)
-            }.scrollIndicators(.hidden)
+            }.scrollIndicators(.hidden).clipped()
             .onChange(of: desk.lens, initial: true) { _, selected in proxy.scrollTo(selected, anchor: .center) }
         }
     }
@@ -167,6 +167,7 @@ struct Terminal: View {
                         }
                     }
                     Button("[e] edit") { desk.openEditor(item) }.frame(minHeight: 44)
+                        .accessibilityIdentifier("wide-edit-\(id)")
                     Button("[p] \(item.pinned ? "unpin" : "pin")") { desk.pin(item) }.frame(minHeight: 44)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
             }

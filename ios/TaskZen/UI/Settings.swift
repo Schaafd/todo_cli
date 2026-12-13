@@ -135,7 +135,7 @@ struct ShortcutsView: View {
     var body: some View {
         List {
             Section("Start here") {
-                Text("Tap a circle to complete or reopen a task. Tap its title to edit. Hold the row for details, pinning, focus and deletion.")
+                Text("Tap a circle to complete or reopen a task. Tap its title to edit. In a split view, tap once to select and again to edit. Hold the row for details, pinning, focus and deletion.")
                 Text("Tap the list title to open Portals. Pick a list, or choose Projects to travel to a different landscape. Swipe the landscape to change lists.")
                 Text("In Terminal, tap the prompt to run a command. Connect a keyboard for single-key navigation.")
             }
@@ -157,7 +157,7 @@ struct ShortcutsView: View {
                 shortcut(":   ⌘K", "Command prompt")
                 shortcut("⌘S / Ctrl+S", "Save in the editor")
                 shortcut("Ctrl+N", "Focus the subtask field")
-                shortcut("Esc / ?", "Back / help")
+                shortcut("Esc / ? or F1", "Back / help")
                 shortcut("q", "Return to Calm")
             }
             Section("Quick add") {
@@ -166,8 +166,8 @@ struct ShortcutsView: View {
                 Text("Add %daily, %weekdays, %weekly, %monthly or %yearly for a repeating task. Turn off field recognition to keep the entire title literal.")
             }
             Section("Commands") {
-                ForEach(["add Take a walk #health due today", "quick Keep @work literal", "list -p studio",
-                         "show 12", "edit 12 Proof cover", "done 12", "reopen 12", "pin 12", "delete 12",
+                ForEach(["add Take a walk #health due today", "quick Keep @work literal", "list -p studio --pinned",
+                         "add Read --due Friday --dry-run", "show 12", "edit 12 Proof cover", "edit 12 --priority high --due none", "done 12", "reopen 12", "pin 12", "delete 12",
                          "search is:open (due:today OR is:overdue)", "today", "week", "completed", "undo", "sync", "calm"], id: \.self) {
                     Text($0).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                 }

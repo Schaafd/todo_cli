@@ -250,6 +250,11 @@ private struct ReviewChanges: View {
             ForEach(review.issues) { conflict in
                 Section("#\(conflict.id) · \(conflict.fields.joined(separator: ", "))") {
                     if conflict.allowsRemote {
+                        if conflict.here != nil && conflict.there != nil {
+                            DisclosureGroup("Compare fields") {
+                                Comparison(conflict: conflict, drive: review.isDrive)
+                            }
+                        }
                         option(conflict, .here, conflict.here, "This phone")
                         option(conflict, .there, conflict.there, review.isDrive ? "Drive" : "Reminders")
                     } else {
@@ -284,7 +289,7 @@ private struct ReviewChanges: View {
             }
         }
         .navigationTitle("Review changes").navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(deletionCount > 0 ? "Delete \(deletionCount) linked item(s)?" : "Replace the other versions?",
+        .confirmationDialog(deletionCount > 0 ? "Delete \(deletionCount) linked item(s)?" : "Apply your sync choices?",
                             isPresented: $confirm, titleVisibility: .visible) {
             Button("Apply changes", role: .destructive) { Task { await library.confirm(decisions) } }
         } message: {
@@ -309,14 +314,46 @@ private struct ReviewChanges: View {
                         Text(item.title).foregroundStyle(.primary)
                         Text("\(item.project) · \(item.priority.label) · \(item.status.label) · \(item.due ?? "No date")")
                             .foregroundStyle(.secondary).font(.footnote)
-                        if !item.text("description").isEmpty { Text(item.text("description")).font(.footnote) }
-                        if !item.notes.isEmpty { Text(item.notes.joined(separator: "\n")).font(.footnote) }
+                        if review.isDrive {
+                            if !item.text("description").isEmpty { Text(item.text("description")).font(.footnote) }
+                            if !item.notes.isEmpty { Text(item.notes.joined(separator: "\n")).font(.footnote) }
+                        } else if let body = ReminderFields(item).body.nonempty {
+                            Text(body).font(.footnote)
+                        }
                     } else {
                         Text("Keep deletion and remove the other copy").foregroundStyle(Color.coral)
                     }
                 }
             }
         }.buttonStyle(.plain).accessibilityAddTraits(decisions[conflict.id] == choice ? .isSelected : [])
+    }
+}
+
+private struct Comparison: View {
+    let conflict: Disagreement
+    let drive: Bool
+
+    var body: some View {
+        let fields = conflict.differences(inDrive: drive)
+        if fields.isEmpty {
+            Text("Both versions show the same shared fields. Review their task identities before linking them.")
+                .font(.footnote)
+        }
+        ForEach(fields) { field in
+            VStack(alignment: .leading, spacing: 6) {
+                Text(field.id).font(.headline)
+                side("This phone", field.here)
+                side(drive ? "Drive" : "Reminders", field.there)
+            }
+            .textSelection(.enabled)
+        }
+    }
+
+    private func side(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(value.nonempty ?? "Empty").font(.callout)
+        }.accessibilityElement(children: .combine)
     }
 }
 

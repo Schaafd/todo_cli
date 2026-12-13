@@ -118,6 +118,9 @@ final class AppleTests: XCTestCase {
         let chosen = try XCTUnwrap(desk.selection)
         let before = library.book
         let host = UIHostingController(rootView: AnyView(EmptyView()))
+        // The host renders a content rectangle off-screen. Applying the outer
+        // screen's status strip here would offset views of every other size.
+        host.safeAreaRegions = []
         host.overrideUserInterfaceStyle = .dark
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
@@ -221,6 +224,33 @@ final class AppleTests: XCTestCase {
         XCTAssertEqual(written.notes, "One\nTwo")
         XCTAssertEqual(written.dueDateComponents?.day, 2)
         XCTAssertEqual(written.priority, 3)
+        // Reminders owns time, alarms and URLs. A day-only edit in the app
+        // should keep all three, including when EventKit normalizes the zone.
+        let timed = DateComponents(calendar: Calendar(identifier: .gregorian), timeZone: .current,
+                                   year: 2030, month: 1, day: 2, hour: 9, minute: 30)
+        written.startDateComponents = timed
+        written.dueDateComponents = timed
+        written.addAlarm(EKAlarm(relativeOffset: -900))
+        written.url = URL(string: "https://example.org/notes")
+        try other.save(written, commit: true)
+        other.reset()
+        let scheduled = try XCTUnwrap(other.calendarItem(withIdentifier: inside) as? EKReminder)
+        let zone = scheduled.dueDateComponents?.timeZone
+        XCTAssertTrue(library.edit("Change day") { book in
+            var item = try book.item(1)
+            item.due = "2030-01-04"
+            try book.save(item)
+        })
+        await library.sync()
+        XCTAssertNil(library.syncProblem)
+        other.reset()
+        let moved = try XCTUnwrap(other.calendarItem(withIdentifier: inside) as? EKReminder)
+        XCTAssertEqual(moved.dueDateComponents?.day, 4)
+        XCTAssertEqual(moved.dueDateComponents?.hour, 9)
+        XCTAssertEqual(moved.dueDateComponents?.minute, 30)
+        XCTAssertEqual(moved.dueDateComponents?.timeZone, zone)
+        XCTAssertEqual(moved.url?.absoluteString, "https://example.org/notes")
+        XCTAssertTrue(moved.alarms?.contains { $0.relativeOffset == -900 } ?? false)
         let edit = try XCTUnwrap(other.calendarItem(withIdentifier: outside) as? EKReminder)
         edit.title = "Updated in Reminders"
         edit.isCompleted = true

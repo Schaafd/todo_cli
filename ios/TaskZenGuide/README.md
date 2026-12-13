@@ -50,7 +50,17 @@ For a simulator you can also skip the project window.
 ./ios/TaskZenTools/run.sh "iPhone 17" --terminal
 ```
 
-The optional flags start with temporary examples on a Debug simulator. External sync is disabled for these examples. Run without them for the simulator’s persistent workspace. On a wide display, the list and the selected task share the screen. On a narrow display, the same list fills the available width.
+The optional flags start with temporary examples on a Debug simulator. External sync is disabled for these examples. Run without them for the simulator’s persistent workspace. On a narrow display, the list fills the available width. On a wide display, tap a different task to select it, then tap it again to edit. The second pane shows the selection and its actions. At accessibility text sizes Task Zen uses one larger pane.
+
+## iPhone Duo
+
+<p>
+  <img src="../../docs/images/task-zen/Duo-Calm.jpg" width="31%" alt="Today on the Duo outer display">
+  <img src="../../docs/images/task-zen/Duo-Projects.jpg" width="31%" alt="Project portals on the Duo outer display">
+  <img src="../../docs/images/task-zen/Duo-Terminal.png" width="31%" alt="The compact terminal with a numbered list and keyboard shortcuts">
+</p>
+
+Captured on the folded iPhone Duo simulator. Both modes share the same selected task and project.
 
 ## First five minutes
 
@@ -113,7 +123,7 @@ The launcher keeps profile settings and backups in `~/Library/Application Suppor
 
 The phone checks the folder when Task Zen becomes active, after edits, and periodically while it stays open. Pull down on the task list or use **Sync now** for an immediate check. Wait for iCloud to download changes before switching devices. Press `r` in the desktop dashboard to reload files changed elsewhere.
 
-Independent fields can merge. For example, the CLI can rename a task while the phone changes its priority. When both edit the same field, choose the version to keep in **Sync & backup**. If a task number was reused, Task Zen asks which version to keep. For unrelated tasks with the same ID, **Keep both** is available when there are no relationships or Reminders links to split. A missing project file pauses sync. A missing task on Drive is reviewed before it is removed locally. Deleting a task locally and confirming that action normally removes it from its Markdown file at the next sync.
+Independent fields can merge. For example, the CLI can rename a task while the phone changes its priority. When both edit the same field, open **Sync & backup → Compare fields** to see the competing values and choose the version to keep. If a task number was reused, Task Zen asks which version to keep. For unrelated tasks with the same ID, **Keep both** is available when there are no relationships or Reminders links to split. A missing project file pauses sync. A missing task on Drive is reviewed before it is removed locally. Deleting a task locally and confirming that action normally removes it from its Markdown file at the next sync.
 
 Use one writer at a time when offline. Files can delay delivery or report conflicting versions. Resolve those in Files or Finder before retrying. The app checks that the files are unchanged before replacing them. Keep independent backups, especially before joining two populated workspaces.
 
@@ -132,7 +142,7 @@ Pair each project with one list, on **one phone** per shared workspace. That pho
 | Due day | Existing Reminders times and time zones are preserved when changing a day. The app edits calendar days. |
 | Priority | P1–P4 map to EventKit priorities 1, 3, 5 and 9. An unset Reminders priority reads as medium. |
 | Completion | Finish or reopen on either side. Other Task Zen statuses stay in Markdown. |
-| New tasks and deletion | Unique identical rows can pair on first connection. Different rows can create new tasks on both sides. Missing linked items require a decision to restore or delete. |
+| New tasks and deletion | Unique identical rows can pair on first connection. Different rows can create new tasks on both sides. Missing linked items require a decision to restore or delete. Use **Compare fields** to review conflicts. |
 
 Markdown also keeps tags, contexts, pinning, subtasks, dependencies, effort, dates, time and other CLI fields. Reminders has its own alarms, URLs and repeat rules. Task Zen leaves them in Reminders. Use a single repeat rule for each task. Task Zen creates the next occurrence for its own rules when you finish a task, including when it receives the completion from Reminders or a connected Markdown folder. Importing older completed tasks does not generate a backlog. CLI templates remain managed by the CLI.
 
@@ -148,15 +158,15 @@ If access is lost or a list becomes read-only, reconnect from **Sync & backup** 
 | ← → or `h` `l` | Switch lists |
 | `1` … `9` | All open, Today, Overdue, Pinned, Next 7 days, No date, In progress, Blocked, Completed |
 | `g` / `G`, Home / End, Page ↑ / ↓ | Jump to the top, bottom or seven rows away |
-| `a` / `n` | Quick add / full editor |
+| `a` / `n` or ⌘N | Quick add / full editor |
 | Return or `e`, `i` | Edit / read details |
 | Space or `x`, `p` | Complete or reopen / toggle pin |
 | `d` or Delete | Ask to delete |
-| `u` or ⌘Z | Undo a local change |
-| `/` or ⌘F, `s` | Search / cycle sort |
+| `u`, ⌘Z or Ctrl+Z | Undo a local change |
+| `/`, ⌘F or Ctrl+F, `s` | Search / cycle sort |
 | `v` / `m` | Portals / switch modes |
-| `:` or ⌘K | Command prompt |
-| `r` / `?` | Sync / keyboard guide |
+| `:` or ⌘K or Ctrl+K | Command prompt |
+| `r` / `?` or F1 | Sync / keyboard guide |
 | Esc / `q` | Back out of a filter or project / return to Calm from Terminal |
 | ⌘S or Ctrl+S, Ctrl+N | Save in the editor / focus the subtask field |
 
@@ -165,17 +175,34 @@ The command prompt accepts task commands, including short aliases, without runni
 ```text
 add Read proofs #studio @print +Kai due Friday ~high est:25m [pin]
 quick Keep @home in this title
+todo add "Order paper #studio" --due tomorrow --priority high -t print --dry-run
+quick Take five --project "Writing room" -c home
+ls -p studio --pinned --sort priority
 project studio
 today
 search is:open (due:today OR is:overdue)
 show 12
 edit 12 Check the second proof
+edit 12 --priority high --due none
 pin 12
 done 12
 reopen 12
 undo
 calm
 ```
+
+**Command tips**
+
+| Goal | Syntax |
+| --- | --- |
+| Set fields | `add` reads inline fields. `quick` keeps inline marks literal. Both accept `-p` or `--project`, `--priority`, `--due`, repeatable `-t` tags and `-c` contexts. An inline project wins over the default. |
+| Review first | Append `--dry-run` to open the filled editor. Choose Save to add it or Cancel to leave it out. |
+| Change one task | `edit 12` opens the editor. A title, `--text`, `--priority`, `--due` or `-p` applies immediately. Use `--from-project` to check the source. A project move includes subtasks. |
+| Include quotes or flags | Quotes group a name or phrase. Try `quick -- --priority is an option` for a title that starts with a flag. |
+| Find a slice of a list | Use `list` or `ls` with `--today`, `--overdue`, `--pinned`, `--all`, `--status`, `--priority`, `-p` and `-t`. Use `--sort` with `agenda`, `priority`, `id` or `title` to change the ordering. |
+| Run a saved search | Type `search @Short reads` for a saved search called Short reads. A name without a matching saved search works as a tag or context. |
+
+The prompt handles everyday task and list commands. Run backups, imports, exports and CLI configuration on the Mac.
 
 Search understands plain words, quotes, parentheses, `AND`, `OR`, `NOT`, dates, comparisons, wildcards and field filters. Try `project:studio tag:print`, `estimate:<=20 is:active` or `due:today..tomorrow`. Use **Save search** for a named search across projects. Find it again in **Portals → Lists**.
 

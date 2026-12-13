@@ -213,6 +213,7 @@ struct CommandPrompt: View {
                     TextField("command", text: $text)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().focused($focus)
                         .submitLabel(.go).onSubmit(execute).accessibilityIdentifier("command-input")
+                        .onChange(of: text) { _, _ in problem = nil }
                 }.padding(.horizontal).frame(minHeight: 53).background(Color.console, in: RoundedRectangle(cornerRadius: 12))
                 if let problem { Text(problem).foregroundStyle(Color.coral) }
                 Text("Tap to edit, then run.").foregroundStyle(Color.dim).font(.footnote)
@@ -241,36 +242,42 @@ struct CommandPrompt: View {
     private var examples: [String] {
         var options = ["add Plan a walk #weekend due Friday", "today", "search is:open (is:overdue OR due:today)"]
         if let id = desk.selection { options.insert(contentsOf: ["done \(id)", "edit \(id)", "pin \(id)"], at: 1) }
-        return options + ["projects", "undo", "sync", "help"]
+        return options + ["list --pinned", "quick Take five --due tomorrow --dry-run", "projects", "undo", "sync", "help"]
     }
 
     private func execute() {
         do {
             let command = try ConsoleCommand.parse(text)
             switch command {
-            case .create(let title, let literal):
-                if desk.add(try desk.draft(title, literal: literal)) { dismiss() }
-            case .lens(let lens): desk.choose(lens); dismiss()
-            case .project(let project):
-                if project.isEmpty || project == "~" { desk.choose(.open) }
-                else {
-                    guard library.book.pages[project] != nil else { throw ZenError("Unknown project. Use projects to create one.") }
-                    desk.choose(.open, project: project)
+            case .create(let title, let literal, let fields):
+                let item = try desk.draft(title, literal: literal, fields: fields)
+                if fields.preview { desk.replacePanel(with: .editor(nil, item)); return }
+                if desk.add(item) { dismiss() }
+            case .lens(let lens, let project, let filter, let order):
+                if let project, library.book.pages[project] == nil {
+                    throw ZenError("Unknown project. Use projects to create one.")
                 }
+                _ = try Query.compile(filter)
+                if let order { library.preference(\.order, order) }
+                desk.choose(lens, project: project, filter: filter)
                 dismiss()
-            case .search(let filter):
+            case .search(let query):
+                if query.isEmpty { desk.replacePanel(with: .search); return }
+                let name = String(query.dropFirst())
+                let filter = query.hasPrefix("@") ? library.vault.queries[name] ?? query : query
                 _ = try Query.compile(filter)
                 desk.choose(.everything, filter: filter)
                 dismiss()
-            case .rename(let id, let title):
-                if library.edit("Renamed task", { book in
-                    var task = try book.item(id)
-                    task.title = title
-                    try book.save(task)
-                }) { dismiss() }
-            case .action(let name, let value):
+            case .update(let id, let fields):
+                let item = try fields.applying(to: library.book.item(id), editing: true)
+                if library.edit("Edited #\(id)", { try $0.save(item) }) {
+                    desk.revealItem(id)
+                    dismiss()
+                }
+            case .action(let name, let value, let scope):
                 guard let id = value ?? desk.selection else { throw ZenError("Select a task or give its number.") }
                 let task = try library.book.item(id)
+                if let scope, task.project != scope { throw ZenError("No task #\(id) in \(scope).") }
                 switch name {
                 case "show": desk.replacePanel(with: .details(id)); return
                 case "edit": desk.replacePanel(with: .editor(task, nil)); return
@@ -303,6 +310,10 @@ struct CommandPrompt: View {
                 }
                 dismiss()
             }
-        } catch { problem = error.localizedDescription }
+        } catch {
+            problem = error.localizedDescription
+            focus = true
+            UIAccessibility.post(notification: .announcement, argument: error.localizedDescription)
+        }
     }
 }

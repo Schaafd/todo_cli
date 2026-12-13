@@ -11,6 +11,46 @@ struct Disagreement: Equatable, Identifiable, Sendable {
     var fields: [String]
     var allowsRemote = true
 
+    struct Difference: Identifiable {
+        let id: String
+        let here: String
+        let there: String
+    }
+
+    /// Show the full impact of choosing a version, including independent
+    /// edits that would otherwise disappear behind a conflict on one field.
+    func differences(inDrive: Bool) -> [Difference] {
+        guard let here, let there else { return [] }
+        var rows = [Difference]()
+        func compare(_ name: String, _ phone: String, _ other: String) {
+            if phone != other { rows.append(Difference(id: name, here: phone, there: other)) }
+        }
+        compare("Title", here.title, there.title)
+        compare("Priority", here.priority.label, there.priority.label)
+        guard inDrive else {
+            compare("Notes", ReminderFields(here).body, ReminderFields(there).body)
+            compare("Due day", here.due ?? "", there.due ?? "")
+            compare("Completed", here.done ? "Yes" : "No", there.done ? "Yes" : "No")
+            return rows
+        }
+        compare("Project", here.project, there.project)
+        compare("Status", here.status.label, there.status.label)
+        compare("Pinned", here.pinned ? "Yes" : "No", there.pinned ? "Yes" : "No")
+        compare("Parent", here.parent.map(String.init) ?? "", there.parent.map(String.init) ?? "")
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        func display(_ value: Value?) -> String {
+            guard let value else { return "" }
+            if let text = value.string { return text }
+            guard let data = try? encoder.encode(value) else { return "Unreadable value" }
+            return String(decoding: data, as: UTF8.self)
+        }
+        for key in Set(here.meta.keys).union(there.meta.keys).sorted() where here.meta[key] != there.meta[key] {
+            compare(key.displayName, display(here.meta[key]), display(there.meta[key]))
+        }
+        return rows
+    }
+
     var canDuplicate: Bool {
         guard let here, let there else { return false }
         return [here, there].allSatisfy {

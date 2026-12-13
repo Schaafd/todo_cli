@@ -213,9 +213,9 @@ final class Desk: ObservableObject {
         jump = id
     }
 
-    func draft(_ input: String, literal: Bool = false) throws -> Item {
+    func draft(_ input: String, literal: Bool = false, fields: CommandFields = CommandFields()) throws -> Item {
         var item: Item
-        let name = project ?? "inbox"
+        let name = fields.project ?? project ?? "inbox"
         if literal { item = Item(try input.checkedTitle(), id: library.book.next, project: name) }
         else { item = try Capture.parse(input, id: library.book.next, project: name) }
         if lens == .today && item.due == nil { item.due = Day.key() }
@@ -223,7 +223,7 @@ final class Desk: ObservableObject {
         if lens == .inProgress { item.status = .inProgress }
         if lens == .blocked { item.status = .blocked }
         if RepeatRule.next(item.recurrence, after: .now) != nil { item.setCustom("zenManagedRepeat", .flag(true)) }
-        return item
+        return try fields.applying(to: item, editing: false)
     }
 
     func openEditor(_ item: Item? = nil) { show(.editor(item, nil)) }
@@ -269,6 +269,16 @@ final class Desk: ObservableObject {
             case "k": show(.command)
             default: return .ignored
             }
+            return .handled
+        }
+        // Some hardware keyboards send the unshifted character and a
+        // modifier, others the composed punctuation.
+        if input == UIKeyCommand.f1 || (press.modifiers.contains(.shift) && input == "/") {
+            show(.help)
+            return .handled
+        }
+        if press.modifiers.contains(.shift) && input == ";" {
+            show(.command)
             return .handled
         }
         if let value = Int(input), Lens.dashboard.contains(where: { $0.rawValue == value }), let lens = Lens(rawValue: value) {

@@ -221,6 +221,7 @@ struct SanctuaryView: View {
                             Text(item.title).font(.system(.title3, design: .serif))
                                 .multilineTextAlignment(.center).lineLimit(2)
                             Button("View details") { desk.show(.details(item.id)) }
+                                .accessibilityIdentifier("wide-details-\(item.id)")
                                 .font(.subheadline).tint(desk.scene.highlight).frame(minHeight: 44)
                         }.padding(.horizontal).padding(.bottom, 16)
                     }

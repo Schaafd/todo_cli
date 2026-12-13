@@ -52,9 +52,12 @@ final class FlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["task-2"].exists)
         tap(app, "mode")
         tap(app, "prompt")
-        enter(app, "add Measure a print", inField: "command-input")
+        enter(app, "add Measure a print --priority high", inField: "command-input")
         tap(app, "run-command")
         XCTAssertTrue(app.buttons["task-10"].waitForExistence(timeout: 6))
+        let label = app.buttons["task-10"].label
+        XCTAssertTrue(label.localizedCaseInsensitiveContains("High"), label)
+        XCTAssertFalse(label.contains("priority"), label)
         tap(app, "mode")
         XCTAssertTrue(app.buttons["task-10"].waitForExistence(timeout: 6))
         tap(app, "find")
@@ -63,6 +66,60 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["task-10"].waitForExistence(timeout: 6))
         XCTAssertFalse(app.buttons["task-7"].exists)
     }
+
+    #if targetEnvironment(simulator) && TASKZEN_DUO_SIMULATOR
+    /// Changing the simulated hinge switches active displays. Check visible
+    /// controls as well as the angle, and restore the pose for other tests.
+    @available(iOS 27.1, *)
+    @MainActor
+    func testDuoCarriesSelectionAndDraftAcrossDisplays() async throws {
+        guard let hinge = XCUIDevice.shared.hinge else { throw XCTSkip("Requires an iPhone Duo simulator") }
+        continueAfterFailure = false
+        let angle = hinge.angle
+        defer { hinge.angle = angle }
+        hinge.angle = 0
+        let app = XCUIApplication()
+        app.launchArguments = ["--zen-sample", "-AppleLanguages", "(en)"]
+        app.launch()
+        XCTAssertTrue(app.buttons["mode"].waitForExistence(timeout: 12))
+        let closed = app.frame.width
+        XCTAssertFalse(app.buttons["wide-details-1"].exists)
+        hinge.angle = .pi
+        let open = app.buttons["wide-details-1"].waitForExistence(timeout: 15)
+        let calm = XCTAttachment(screenshot: app.screenshot())
+        calm.name = "Duo-Open-Calm"
+        calm.lifetime = .keepAlways
+        add(calm)
+        XCTAssertGreaterThan(app.frame.width, closed)
+        XCTAssertTrue(open, "The task detail pane should be visible at \(app.frame)")
+        tap(app, "task-2")
+        XCTAssertTrue(app.buttons["wide-details-2"].waitForExistence(timeout: 8))
+        tap(app, "mode")
+        XCTAssertTrue(app.buttons["wide-edit-2"].waitForExistence(timeout: 8))
+        let terminal = XCTAttachment(screenshot: app.screenshot())
+        terminal.name = "Duo-Open-Terminal"
+        terminal.lifetime = .keepAlways
+        add(terminal)
+        tap(app, "wide-edit-2")
+        enter(app, " by the lake", inField: "edit-title")
+        hinge.angle = .pi / 2
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertTrue(app.textFields["edit-title"].waitForExistence(timeout: 8))
+        hinge.angle = 0
+        for _ in 0..<60 {
+            if app.frame.width <= closed + 1 { break }
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        XCTAssertEqual(app.frame.width, closed, accuracy: 1)
+        XCTAssertTrue(app.textFields["edit-title"].waitForExistence(timeout: 8))
+        tap(app, "save-task")
+        let edited = app.buttons["task-2"]
+        XCTAssertTrue(edited.waitForExistence(timeout: 10))
+        XCTAssertTrue(edited.label.localizedCaseInsensitiveContains("by the lake"), edited.label)
+        XCTAssertTrue(edited.isSelected)
+        XCTAssertFalse(app.buttons["wide-edit-2"].exists)
+    }
+    #endif
 
     @MainActor
     func testLargeTextCanReachBothModes() {
