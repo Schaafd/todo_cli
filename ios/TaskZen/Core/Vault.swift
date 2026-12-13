@@ -42,6 +42,19 @@ struct Preferences: Equatable, Codable {
     var lastLens = Lens.open
     var lastProject: String?
 
+    /// Distribute imported and quick-added projects among the scenes. A
+    /// manually chosen landscape is stable as more projects arrive.
+    mutating func assignLandscapes(to added: Set<String>) {
+        guard !added.isEmpty else { return }
+        let choices = Sanctuary.allCases.filter { $0 != landscape } + [landscape]
+        var counts = Dictionary(grouping: projects.values, by: { $0 }).mapValues(\.count)
+        for name in added.sorted() where projects[name] == nil && name != "inbox" {
+            let scene = choices.min { counts[$0, default: 0] < counts[$1, default: 0] } ?? landscape
+            projects[name] = scene
+            counts[scene, default: 0] += 1
+        }
+    }
+
     func scene(for project: String?) -> Sanctuary {
         guard let project else { return landscape }
         return projects[project] ?? landscape
@@ -85,9 +98,9 @@ struct Vault: Codable, Equatable {
     var session: FocusSession?
     var sessions = 0
 
-    func checked() throws -> Vault {
+    func checked(validatingBook: Bool = true) throws -> Vault {
         guard version == 1 else { throw ZenError("Update Task Zen to open this newer workspace.") }
-        _ = try book.validated()
+        if validatingBook { _ = try book.validated() }
         guard Set(routes.map(\.id)).count == routes.count, Set(routes.map(\.project)).count == routes.count else {
             throw ZenError("Choose a different Reminders list for each project.")
         }

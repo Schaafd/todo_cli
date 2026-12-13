@@ -1,10 +1,11 @@
-#if DEBUG && targetEnvironment(simulator)
+#if (DEBUG && targetEnvironment(simulator)) || (ZEN_PREVIEW && targetEnvironment(macCatalyst))
 import Foundation
 
 /// XCUITest and screenshot fixtures are confined to a debug simulator.
 /// A normal launch always opens the user's own workspace.
 @MainActor
 enum SimulatorFixture {
+    #if targetEnvironment(simulator)
     static func library() -> Library? {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("--zen-blank") {
@@ -14,6 +15,12 @@ enum SimulatorFixture {
             return Library(disk: disk)
         }
         guard args.contains("--zen-sample") else { return nil }
+        return sample()
+    }
+    #endif
+
+    static func sample() -> Library {
+        let args = ProcessInfo.processInfo.arguments
         var sample = Vault()
         let now = Date.now
         let lines = [
@@ -39,7 +46,9 @@ enum SimulatorFixture {
             sample.preferences.lastLens = .today
             sample.preferences.projects = ["studio": .grove, "weekend": .tide, "personal": .dune]
             sample.preferences.mode = args.contains("--zen-terminal") ? .terminal : .calm
+            #if targetEnvironment(simulator)
             sample.preferences.chime = false
+            #endif
             sample.preferences.haptics = false
             return Library(preview: sample)
         } catch { preconditionFailure(error.localizedDescription) }

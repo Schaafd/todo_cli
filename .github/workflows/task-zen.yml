@@ -16,10 +16,21 @@ concurrency:
 
 jobs:
   apple:
-    name: Task Zen for iPhone and Duo
-    runs-on: xcode-27
-    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - phone: iPhone 17
+            runner: macos-26
+            slug: phone
+          - phone: iPhone Duo
+            runner: xcode-27
+            slug: duo
+    name: Task Zen on ${{ matrix.phone }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 22
     env:
+      PHONE: ${{ matrix.phone }}
       PYTHON_KEYRING_BACKEND: keyring.backends.null.Keyring
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,6 +43,9 @@ jobs:
           xcrun --sdk iphonesimulator --show-sdk-version
           xcrun simctl list devices available | grep -E 'iOS|iPhone'
           xcrun simctl help | grep -Ei 'pose|fold|rotate|state' || true
+      - name: Boot simulator
+        timeout-minutes: 2
+        run: bash ios/TaskZenTools/simulator-tests.sh boot
       - name: Verify CLI compatibility and sync
         run: uv run --locked sh ios/TaskZenTools/check-core.sh
       - name: Build for testing
@@ -40,29 +54,42 @@ jobs:
           xcodebuild -project ios/TaskZen.xcodeproj -scheme TaskZen -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/zen-build" \
             -quiet build-for-testing
-      - name: Test iPhone
-        run: bash ios/TaskZenTools/simulator-tests.sh "iPhone 17"
-      - name: Test iPhone Duo
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: bash ios/TaskZenTools/simulator-tests.sh "iPhone Duo"
-      - name: Build unsigned Release for devices
-        if: ${{ !cancelled() }}
-        run: |
-          xcodebuild -project ios/TaskZen.xcodeproj -scheme TaskZen -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/zen-release" \
-            -quiet CODE_SIGNING_ALLOWED=NO build
+      - name: Install on clean simulator
+        timeout-minutes: 4
+        run: bash ios/TaskZenTools/simulator-tests.sh install
+      - name: Capture the running app
+        timeout-minutes: 3
+        run: bash ios/TaskZenTools/simulator-tests.sh preview
       - name: Collect simulator screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: task-zen-previews
+          name: task-zen-previews-${{ matrix.slug }}
           path: ${{ runner.temp }}/previews
           retention-days: 14
+      - name: Test iOS storage, Reminders and UI
+        timeout-minutes: 9
+        run: bash ios/TaskZenTools/simulator-tests.sh test
+      - name: Collect failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: task-zen-failures-${{ matrix.slug }}
+          path: ${{ runner.temp }}/failures
+          retention-days: 3
+      - name: Build unsigned Release for devices
+        if: ${{ !cancelled() && matrix.slug == 'duo' }}
+        run: |
+          xcodebuild -project ios/TaskZen.xcodeproj -scheme TaskZen -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/zen-release" \
+            -quiet CODE_SIGNING_ALLOWED=NO build
       - name: Package the simulator app
+        if: matrix.slug == 'duo'
         run: |
           ditto -c -k --keepParent "$RUNNER_TEMP/zen-build/Build/Products/Debug-iphonesimulator/TaskZen.app" \
             "$RUNNER_TEMP/TaskZen-simulator.zip"
       - name: Share the simulator build
+        if: matrix.slug == 'duo'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: task-zen-simulator

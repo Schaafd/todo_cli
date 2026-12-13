@@ -39,21 +39,21 @@ enum Lens: Int, CaseIterable, Codable, Identifiable {
         }
     }
 
-    func matches(_ item: Item, on day: String, through end: String) -> Bool {
-        switch self {
-        case .open: return item.open
-        case .today: return item.open && item.due == day
-        case .overdue: return item.open && (item.due ?? "~") < day
-        case .pinned: return item.open && item.pinned
-        case .week: return item.open && (item.due ?? "") > day && (item.due ?? "~") <= end
-        case .undated: return item.open && item.due == nil
-        case .inProgress: return item.open && item.status == .inProgress
-        case .blocked: return item.open && item.status == .blocked
-        case .done: return !item.archived && item.done
-        case .archived: return item.archived
-        case .cancelled: return !item.archived && item.status == .cancelled
-        case .everything: return true
-        }
+    static func including(_ item: Item, on today: String, through end: String) -> [Lens] {
+        if item.archived { return [.everything, .archived] }
+        if item.done { return [.everything, .done] }
+        if item.status == .cancelled { return [.everything, .cancelled] }
+
+        var views: [Lens] = [.everything, .open]
+        if item.pinned { views.append(.pinned) }
+        if item.status == .inProgress { views.append(.inProgress) }
+        if item.status == .blocked { views.append(.blocked) }
+        if let due = item.due {
+            if due == today { views.append(.today) }
+            else if due < today { views.append(.overdue) }
+            else if due <= end { views.append(.week) }
+        } else { views.append(.undated) }
+        return views
     }
 }
 
@@ -62,13 +62,20 @@ enum Order: String, CaseIterable, Codable {
     var label: String { self == .id ? "ID" : rawValue.capitalized }
     var next: Self { Self.allCases[(Self.allCases.firstIndex(of: self)! + 1) % Self.allCases.count] }
 
-    func precedes(_ a: Item, _ b: Item) -> Bool {
+    func sorted(_ rows: [Item]) -> [Item] {
+        if self == .agenda {
+            // Decode each stored timestamp once instead of several times per comparison.
+            return rows.map { (item: $0, due: $0.due ?? "~") }.sorted { a, b in
+                if a.item.pinned != b.item.pinned { return a.item.pinned }
+                if a.due != b.due { return a.due < b.due }
+                return Order.priority.precedes(a.item, b.item)
+            }.map(\.item)
+        } else { return rows.sorted(by: precedes) }
+    }
+
+    private func precedes(_ a: Item, _ b: Item) -> Bool {
         switch self {
-        case .agenda:
-            if a.pinned != b.pinned { return a.pinned }
-            if a.due != b.due { return (a.due ?? "~") < (b.due ?? "~") }
-            fallthrough
-        case .priority:
+        case .agenda, .priority:
             if a.priority != b.priority { return a.priority.rank < b.priority.rank }
         case .title:
             let comparison = a.title.localizedStandardCompare(b.title)
@@ -84,6 +91,7 @@ struct Agenda {
     var rows: [Item] = []
     var counts: [Lens: Int] = [:]
     var projectCounts: [String: Int] = [:]
+    var children: [Int: [Item]] = [:]
     var problem: String?
     var today: String
     var minutes = 0
@@ -107,9 +115,9 @@ struct Agenda {
         for task in book.items.values {
             if task.open { projectCounts[task.project, default: 0] += 1 }
             if let project, task.project != project { continue }
-            for filter in Lens.allCases where filter.matches(task, on: today, through: end) {
-                counts[filter, default: 0] += 1
-            }
+            if let id = task.parent { children[id, default: []].append(task) }
+            let views = Lens.including(task, on: today, through: end)
+            for view in views { counts[view, default: 0] += 1 }
             if task.open { minutes += task.estimate ?? 0 }
             if !task.archived { spent += task.spent }
             if task.done && !task.archived, let date = Day.instant(task.text("completed_date")),
@@ -117,8 +125,8 @@ struct Agenda {
                 weekly[index] += 1
                 if index == 6 { completedToday += 1 }
             }
-            if lens.matches(task, on: today, through: end) && matches(task) { rows.append(task) }
+            if views.contains(lens) && matches(task) { rows.append(task) }
         }
-        rows.sort(by: order.precedes)
+        rows = order.sorted(rows)
     }
 }

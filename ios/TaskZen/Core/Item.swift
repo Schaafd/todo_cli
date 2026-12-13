@@ -23,11 +23,12 @@ extension String {
     }
 
     func checkedTitle() throws -> String {
-        guard !trimmed.isEmpty, trimmed.unicodeScalars.count <= 500,
-              trimmed.range(of: #"[\x00-\x1f\x7f]"#, options: .regularExpression) == nil else {
+        let title = trimmed
+        guard !title.isEmpty, title.unicodeScalars.count <= 500,
+              title.unicodeScalars.allSatisfy({ $0.value >= 0x20 && $0.value != 0x7f }) else {
             throw ZenError("Enter a single line of 1–500 characters. Longer thoughts fit in Notes.")
         }
-        return trimmed
+        return title
     }
 }
 
@@ -80,6 +81,27 @@ enum Day {
     static func key(_ date: Date = .now) -> String {
         let day = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", day.year!, day.month!, day.day!)
+    }
+
+    /// Validate a stored calendar label without allocating a Date for each
+    /// row on every edit. Build a Date only to display or shift it.
+    static func valid(_ label: String) -> Bool {
+        let bytes = Array(label.utf8)
+        guard bytes.count == 10, bytes[4] == 45, bytes[7] == 45 else { return false }
+        var year = 0, month = 0, day = 0
+        for i in bytes.indices where i != 4 && i != 7 {
+            guard (48...57).contains(bytes[i]) else { return false }
+            let n = Int(bytes[i]) - 48
+            if i < 4 { year = year * 10 + n }
+            else if i < 7 { month = month * 10 + n }
+            else { day = day * 10 + n }
+        }
+        guard year > 0, (1...12).contains(month), (1...31).contains(day) else { return false }
+        switch month {
+        case 2: return day <= ((year % 400 == 0 || (year % 4 == 0 && year % 100 != 0)) ? 29 : 28)
+        case 4, 6, 9, 11: return day <= 30
+        default: return true
+        }
     }
 
     static func date(_ key: String) -> Date? {
@@ -268,7 +290,7 @@ struct Item: Identifiable, Codable, Equatable, Sendable {
         task.project = try project.checkedProject()
         task.title = try title.checkedTitle()
         for key in ["start_date", "due_date", "scheduled_date", "defer_until"] {
-            if let day = day(key), Day.date(day) == nil { throw ZenError("Check the \(key.displayName) on #\(id).") }
+            if let day = day(key), !Day.valid(day) { throw ZenError("Check the \(key.displayName) on #\(id).") }
         }
         guard (0...10_000_000).contains(estimate ?? 0), (0...10_000_000).contains(spent) else {
             throw ZenError("Enter minutes between 0 and 10,000,000.")

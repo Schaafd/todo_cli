@@ -20,12 +20,23 @@ struct Edit: Codable, Equatable, Sendable {
     func reversing(_ current: Book) throws -> Book {
         var result = current
         for key in Set(before.keys).union(after.keys) {
-            guard current.items[key] == after[key] else {
+            var expected = after[key]
+            var restore = before[key]
+            // Pairing after an edit only attaches an opaque sync key. Preserve
+            // the new key across undo, but still refuse to undo any newer edit.
+            if let link = current.items[key]?.custom("zenReminder"),
+               expected?.custom("zenReminder") == nil {
+                expected?.setCustom("zenReminder", link)
+                restore?.setCustom("zenReminder", link)
+            }
+            guard current.items[key] == expected else {
                 throw ZenError("Task #\(key) changed since that action. Reload and review it before undoing.")
             }
-            result.items[key] = before[key]
+            result.items[key] = restore
         }
         for (name, page) in addedProjects where !result.items.values.contains(where: { $0.project == name }) {
+            // A completed Drive sync gives the page a Markdown preface.
+            // Keep a synced empty page so an undo can't delete a shared file.
             if current.pages[name] == page { result.pages[name] = nil }
         }
         return try result.validated()
@@ -149,6 +160,10 @@ struct Book: Equatable, Codable, Sendable {
                 items[child]?.touch(now)
             }
             if let parent = task.parent, items[parent]?.project != task.project { task.parent = nil }
+        }
+        if let old, old.custom("zenReminder") != nil, !old.text("description").isEmpty,
+           task.text("description").isEmpty, !task.notes.isEmpty {
+            task.setCustom("zenUseDescription", .flag(true))
         }
         task.touch(now)
         let before = Set(old?.requirements ?? [])

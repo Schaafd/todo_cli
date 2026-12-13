@@ -36,8 +36,16 @@ tasks = [
 if sys.argv[1] == "seed":
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "study.md").write_text(ProjectMarkdownFormat.to_markdown(p, tasks))
+    travel = Project(name="Grüße漢字🌄", display_name="Long weekend 🌄", created=stamp, modified=stamp)
+    (folder / "travel.md").write_text(ProjectMarkdownFormat.to_markdown(travel, [
+        Todo(id=1, text="Get train tickets", project=travel.name, created=stamp, modified=stamp)
+    ]))
     sys.exit(0)
 
+travel, rail = ProjectMarkdownFormat.from_markdown((folder / "travel.md").read_text())
+assert travel.name == "Grüße漢字🌄" and travel.display_name == "Long weekend 🌄"
+assert travel.stats["total_tasks"] == travel.stats["completed_tasks"] == 1
+assert travel.progress == 1 and rail[0].completed
 project, result = ProjectMarkdownFormat.from_markdown((folder / "study.md").read_text())
 assert project.display_name == p.display_name and project.custom_fields == p.custom_fields
 assert project.markdown_notes == p.markdown_notes

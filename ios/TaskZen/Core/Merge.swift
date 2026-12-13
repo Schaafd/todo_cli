@@ -119,7 +119,7 @@ struct DrivePlan: Sendable {
             let tasks = localGroups[name] ?? []
             if remote.pages[name] != nil && tasks.count == remoteGroups[name, default: []].count
                 && tasks.allSatisfy({ remote.items[$0.id] == $0 }) { continue }
-            let text = try page.markdown(tasks)
+            let text = try page.markdown(tasks, updatingStatsAt: now)
             // Read our own output before replacing an external file. Stop if
             // any extension data, project name, date or relationship would be lost.
             let (normalized, rows) = try Markdown.read(text, project: name)

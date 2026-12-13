@@ -29,11 +29,19 @@ enum ZenCheck {
         try roundtrip(root)
         try searchAndRecovery(root)
         try reminderChecks(root)
+        try identityAndNotes()
+        try inputs()
         try bookAndDrive(root)
         print("\(count) Task Zen checks passed.")
     }
 
     static func roundtrip(_ root: URL) throws {
+        let travel = root.appendingPathComponent("travel.md")
+        let (header, rail) = try Markdown.read(String(contentsOf: travel, encoding: .utf8), project: "Grüße漢字🌄")
+        check(header.label == "Long weekend 🌄" && rail.count == 1)
+        var ticket = rail[0]
+        ticket.setStatus(.completed, now: now)
+        try header.markdown([ticket], updatingStatsAt: now).write(to: travel, atomically: true, encoding: .utf8)
         let file = root.appendingPathComponent("study.md")
         let (page, tasks) = try Markdown.read(String(contentsOf: file, encoding: .utf8), project: "study")
         check(page.label == "Study room")
@@ -278,5 +286,64 @@ extension ZenCheck {
         check(recovered.book == book && recovered.routes.isEmpty)
         let manual = try disk.restore(previous: false)
         check(manual.book == book)
+    }
+}
+
+extension ZenCheck {
+    static func identityAndNotes() throws {
+        var vault = Vault()
+        try vault.edit("New") { book in
+            var item = Item("Garden", id: 1, now: now)
+            item.notes = ["Personal annotation"]
+            item.setText("description", "Send this")
+            try book.save(item, now: now)
+        }
+        try vault.edit("Rename") { book in
+            var task = try book.item(1)
+            task.title = "Plant bulbs"
+            try book.save(task, now: now)
+        }
+        let send = ReminderFields(try vault.book.item(1))
+        let remote = RemoteRow(identifier: "i", fingerprint: "f", fields: send)
+        let route = Route(id: "1", name: "New", project: "inbox")
+        let linked = try ReminderPlan.make(book: vault.book, route: route, rows: [remote], now: now)
+        check(linked.linked == 1 && send.body == "Send this")
+        vault.book = linked.merged
+        var incoming = send
+        incoming.body = ""
+        let empty = RemoteRow(identifier: "i", fingerprint: "f", fields: incoming)
+        let cleared = try ReminderPlan.make(book: vault.book, route: linked.route, rows: [empty], now: now)
+        check(cleared.merged.items[1]?.notes == ["Personal annotation"])
+        let stable = try ReminderPlan.make(book: cleared.merged, route: cleared.route, rows: [empty], now: now)
+        check(stable.operations.isEmpty && stable.merged == cleared.merged)
+        var changed = vault
+        changed.book = cleared.merged
+        mustFail { try changed.undo() }
+        try vault.undo()
+        check(vault.book.items[1]?.title == "Garden")
+        check(vault.book.items[1]?.custom("zenReminder") == .text("f"))
+        try vault.undo()
+        check(vault.book.items.isEmpty)
+        let afterUndo = try ReminderPlan.make(book: vault.book, route: linked.route, rows: [remote])
+        check(afterUndo.issues.map(\.id) == [1] && afterUndo.operations.isEmpty)
+    }
+
+    static func inputs() throws {
+        for day in ["2000-02-29", "2024-02-29", "2027-01-31", "2028-12-31"] { check(Day.valid(day)) }
+        for day in ["0000-12-31", "2026-2-2", "2026-11-31", "2026-13-01", "1900-02-29",
+                    "2026-02-29", "2030-1x-10", "2027-00-10", "2026-10-00"] { check(!Day.valid(day)) }
+        for (source, target) in [
+            ("todo add Tea #home", ConsoleCommand.create("Tea #home", literal: false)),
+            (":quick Tea #home", .create("Tea #home", literal: true)),
+            ("ls -p press", .project("press")), ("edit 1 Think", .rename(1, "Think")),
+            ("x 12", .action("done", 12)), ("today", .lens(.today)), ("9", .lens(.done)),
+            ("rm", .action("delete", nil)), ("?", .global("help")), ("search #home", .search("#home"))
+        ] {
+            let parsed = try ConsoleCommand.parse(source)
+            check(parsed == target, source)
+        }
+        for line in ["delete -1", "done 1 2", "pin 0", "add", "open junk"] {
+            mustFail { _ = try ConsoleCommand.parse(line) }
+        }
     }
 }

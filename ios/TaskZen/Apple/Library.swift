@@ -80,8 +80,11 @@ final class Library: ObservableObject {
     }
 
     /// Publish only after the complete snapshot is on disk.
-    private func commit(_ next: Vault) throws {
+    private func commit(_ candidate: Vault) throws {
         guard blocked == nil else { throw ZenError("Recover the local workspace before making changes.") }
+        var next = candidate
+        let projects = Set(next.book.pages.keys).subtracting(vault.book.pages.keys)
+        next.preferences.assignLandscapes(to: projects)
         try disk?.persist(next)
         let changed = vault.book != next.book || vault.routes != next.routes || vault.drive != next.drive
         if changed { generation += 1 }
@@ -90,13 +93,17 @@ final class Library: ObservableObject {
 
     @discardableResult
     func change(_ body: (inout Vault) throws -> Void) -> Bool {
+        transaction(body)
+    }
+
+    private func transaction(bookValidated: Bool = false, _ body: (inout Vault) throws -> Void) -> Bool {
         do {
             guard !busyWriting else { throw ZenError("Finishing a sync. Try that change again in a moment.") }
             var candidate = vault
             try body(&candidate)
             guard candidate != vault else { return true }
             let edited = candidate.book != book
-            try commit(try candidate.checked())
+            try commit(try candidate.checked(validatingBook: edited && !bookValidated))
             if edited {
                 review = nil
                 scheduleSync()
@@ -110,8 +117,9 @@ final class Library: ObservableObject {
 
     @discardableResult
     func edit(_ label: String, _ body: (inout Book) throws -> Void) -> Bool {
-        let saved = change { try $0.edit(label, action: body) }
-        if saved { inform(label, undo: true) }
+        let previous = revision
+        let saved = transaction(bookValidated: true) { try $0.edit(label, action: body) }
+        if saved && revision != previous { inform(label, undo: true) }
         return saved
     }
 

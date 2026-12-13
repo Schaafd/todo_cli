@@ -40,7 +40,7 @@ struct Workspace: View {
                         toast(message).padding(.bottom, desk.terminal ? 106 : 80)
                     }
                     if desk.portal {
-                        Portals(size: size, projects: desk.project != nil)
+                        Portals(size: size, projects: desk.showProjects || desk.project != nil)
                             .transition(reduced ? .identity : .opacity.combined(with: .scale(scale: 0.98)))
                     }
                 }
@@ -60,7 +60,10 @@ struct Workspace: View {
             if press.phase == .repeat && ![KeyEquivalent.upArrow, .downArrow, "j", "k"].contains(press.key) { return .handled }
             return desk.key(press)
         }
-        .sheet(item: $desk.panel, onDismiss: { keyboard = true }) { panel in
+        .sheet(item: $desk.panel, onDismiss: {
+            desk.panelClosed()
+            if desk.panel == nil { keyboard = true }
+        }) { panel in
             PanelHost(panel: panel)
                 .presentationDragIndicator(.visible)
                 .presentationBackground(.regularMaterial)
@@ -80,7 +83,10 @@ struct Workspace: View {
             library.setActive(phase == .active)
         }
         .onChange(of: desk.portal) { _, showing in if !showing { keyboard = true } }
-        .onChange(of: reduced) { _, active in desk.reduceMotion = active }
+        .onChange(of: reduced) { _, active in
+            desk.reduceMotion = active
+            if active { desk.pulse = nil; desk.previousScene = nil }
+        }
         .onChange(of: library.revision) { _, _ in desk.reconcileSelection() }
         .onChange(of: phase) { _, state in
             library.setActive(state == .active)

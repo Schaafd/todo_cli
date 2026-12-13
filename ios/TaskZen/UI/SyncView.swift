@@ -41,6 +41,10 @@ struct SyncView: View {
     }
 
     var body: some View {
+        #if ZEN_PREVIEW && targetEnvironment(macCatalyst)
+        ContentUnavailableView("Preview workspace", systemImage: "lock.icloud",
+            description: Text("This Mac preview uses temporary example tasks. Open Task Zen on iPhone to connect iCloud Drive and Reminders."))
+        #else
         Group {
             if let review = library.review {
                 ReviewChanges(review: review).id(review.id)
@@ -65,6 +69,7 @@ struct SyncView: View {
                 }
             }
         }
+        #endif
     }
 
     @ViewBuilder private var status: some View {

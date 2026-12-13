@@ -25,7 +25,12 @@ final class Desk: ObservableObject {
     @Published var query = ""
     @Published var selection: Int?
     @Published var panel: Panel?
-    @Published var portal = false
+    @Published var portal = false {
+        didSet { if !portal { showProjects = false } }
+    }
+    @Published var showProjects = false
+    @Published var keyboardSelection = false
+    private var nextPanel: Panel.Kind?
     @Published var deletion: Item?
     @Published var pulse: Pulse?
     @Published var jump: Int?
@@ -65,6 +70,8 @@ final class Desk: ObservableObject {
 
     func choose(_ view: Lens, project name: String? = nil, filter: String = "", origin: UnitPoint = .center) {
         let old = scene
+        let traveling = portal && (project != name || lens != view)
+        keyboardSelection = false
         project = name
         lens = view
         query = filter
@@ -73,13 +80,17 @@ final class Desk: ObservableObject {
         selection = agenda.rows.first?.id
         jump = nil
         if portal { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.24)) { portal = false } }
-        transition(from: old, origin: origin)
+        transition(from: old, origin: origin, traveling: traveling)
     }
 
-    func transition(from old: Sanctuary, origin: UnitPoint = .center) {
+    func transition(from old: Sanctuary, origin: UnitPoint = .center, traveling: Bool = false) {
         sound.follow(scene, volume: library.settings.volume)
-        guard !reduceMotion && !terminal && old != scene else { return }
         sceneTask?.cancel()
+        guard !reduceMotion && !terminal && (old != scene || traveling) else {
+            previousScene = nil
+            reveal = 1
+            return
+        }
         previousScene = old
         sceneOrigin = origin
         reveal = 0
@@ -109,6 +120,7 @@ final class Desk: ObservableObject {
         guard !rows.isEmpty else { selection = nil; return }
         let start = absolute ? 0 : rows.firstIndex(where: { $0.id == selection }) ?? 0
         let position = min(max(0, start + delta), rows.count - 1)
+        keyboardSelection = true
         selection = rows[position].id
         jump = selection
     }
@@ -120,6 +132,7 @@ final class Desk: ObservableObject {
     }
 
     func toggleMode() {
+        if picking { picking = false; picked = [] }
         library.preference(\.mode, terminal ? .calm : .terminal)
         if selection == nil { selectFirst() }
     }
@@ -206,11 +219,14 @@ final class Desk: ObservableObject {
     // Replacing a dismissed sheet on the next presentation cycle avoids
     // presenting a second controller while UIKit is dismissing the first.
     func replacePanel(with next: Panel.Kind) {
+        nextPanel = next
         panel = nil
-        Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(380))
-            if self?.panel == nil { self?.show(next) }
-        }
+    }
+
+    func panelClosed() {
+        guard let next = nextPanel else { return }
+        nextPanel = nil
+        show(next)
     }
 
     func saveView() {

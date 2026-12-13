@@ -119,22 +119,8 @@ struct Portals: View {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: type.isAccessibilitySize ? 235 : 135), spacing: 12)], spacing: 25) {
                     ForEach(names, id: \.self) { name in
-                        let scene = library.settings.scene(for: name)
-                        let selected = name == desk.project
-                        let count = desk.agenda.projectCounts[name, default: 0]
-                        Button {
-                            desk.choose(.open, project: name, origin: UnitPoint(x: 0.5, y: 0.44))
-                        } label: {
-                            VStack(spacing: 6) {
-                                CircularPhoto(scene: scene, size: size.width < 360 ? 93 : 116, active: selected)
-                                    .shadow(color: scene.highlight.opacity(selected ? 0.35 : 0.1), radius: 18)
-                                Text(library.book.label(name)).font(.system(.title3, design: .serif))
-                                    .multilineTextAlignment(.center).lineLimit(3)
-                                Text("\(count) open").font(.footnote).foregroundStyle(.white.opacity(0.74))
-                            }.frame(maxWidth: .infinity).contentShape(Rectangle())
-                        }.buttonStyle(.plain)
-                        .accessibilityIdentifier("project-\(name)")
-                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        ProjectTile(name: name, size: size, scene: library.settings.scene(for: name),
+                                    count: desk.agenda.projectCounts[name, default: 0])
                     }
                     Button { desk.show(.project) } label: {
                         VStack(spacing: 6) {
@@ -148,6 +134,40 @@ struct Portals: View {
                 }.padding(.top, 16).padding(.bottom, 32)
             }.scrollDismissesKeyboard(.immediately)
         }
+    }
+}
+
+private struct ProjectTile: View {
+    @EnvironmentObject private var desk: Desk
+    @EnvironmentObject private var library: Library
+    @State private var origin = UnitPoint.center
+    let name: String
+    let size: CGSize
+    let scene: Sanctuary
+    let count: Int
+
+    var body: some View {
+        let selected = name == desk.project
+        Button {
+            desk.choose(.open, project: name, origin: origin)
+        } label: {
+            VStack(spacing: 6) {
+                CircularPhoto(scene: scene, size: size.width < 360 ? 93 : 116, active: selected)
+                    .shadow(color: scene.highlight.opacity(selected ? 0.35 : 0.1), radius: 18)
+                    .onGeometryChange(for: CGPoint.self) { proxy in
+                        let frame = proxy.frame(in: .named("workspace"))
+                        return CGPoint(x: frame.midX, y: frame.midY)
+                    } action: { point in
+                        origin = UnitPoint(x: min(1, max(0, point.x / max(1, size.width))),
+                                           y: min(1, max(0, point.y / max(1, size.height))))
+                    }
+                Text(library.book.label(name)).font(.system(.title3, design: .serif))
+                    .multilineTextAlignment(.center).lineLimit(3)
+                Text("\(count) open").font(.footnote).foregroundStyle(.white.opacity(0.74))
+            }.frame(maxWidth: .infinity).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+        .accessibilityIdentifier("project-\(name)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

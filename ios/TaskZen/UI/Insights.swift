@@ -9,14 +9,15 @@ struct Insights: View {
     private var agenda: Agenda { desk.agenda }
     private var possible: [Item] {
         let now = Date.now
-        return library.book.items.values.filter { row in
+        let today = agenda.today
+        return Order.agenda.sorted(library.book.items.values.filter { row in
             row.open && row.status != .blocked && (desk.project == nil || desk.project == row.project)
                 && (row.estimate ?? 0) <= budget
                 && (energy == "any" || (row.text("energy_level").nonempty ?? "medium") == energy)
                 && (Day.instant(row.text("defer_until")) ?? .distantPast) <= now
-                && (row.day("start_date") ?? "") <= agenda.today
+                && (row.day("start_date") ?? "") <= today
                 && row.requirements.allSatisfy { library.book.items[$0]?.done == true }
-        }.sorted(by: Order.agenda.precedes)
+        })
     }
 
     var body: some View {

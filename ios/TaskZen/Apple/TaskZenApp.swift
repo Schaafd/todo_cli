@@ -8,7 +8,9 @@ struct TaskZenApp: App {
 
     init() {
         let workspace: Library
-        #if DEBUG && targetEnvironment(simulator)
+        #if ZEN_PREVIEW && targetEnvironment(macCatalyst)
+        workspace = SimulatorFixture.sample()
+        #elseif DEBUG && targetEnvironment(simulator)
         workspace = SimulatorFixture.library() ?? Library()
         #else
         workspace = Library()

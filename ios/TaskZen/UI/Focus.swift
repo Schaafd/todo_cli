@@ -23,7 +23,7 @@ struct FocusView: View {
                     } else {
                         Picker("Focus task", selection: $selection) {
                             Text("Open focus").tag(Int?.none)
-                            ForEach(library.book.items.values.filter(\.open).sorted(by: Order.agenda.precedes)) { row in
+                            ForEach(Order.agenda.sorted(library.book.items.values.filter(\.open))) { row in
                                 Text(row.title).tag(Optional(row.id))
                             }
                         }.tint(.white).accessibilityLabel("Choose a task to focus on")

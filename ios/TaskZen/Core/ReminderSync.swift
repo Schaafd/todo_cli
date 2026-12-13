@@ -11,7 +11,11 @@ struct ReminderFields: Codable, Equatable, Sendable {
 
     init(_ item: Item) {
         title = item.title
-        body = item.text("description").nonempty ?? item.notes.joined(separator: "\n")
+        let description = item.text("description")
+        // Clearing a shared description must not publish a different set of
+        // local notes on the next sync.
+        body = !description.isEmpty || item.custom("zenUseDescription") == .flag(true)
+            ? description : item.notes.joined(separator: "\n")
         day = item.due
         priority = item.priority
         done = item.done
@@ -29,8 +33,12 @@ struct ReminderFields: Codable, Equatable, Sendable {
         var item = original
         item.title = title
         if ReminderFields(original).body != body {
-            if item.text("description").isEmpty && !item.notes.isEmpty { item.notes = body.isEmpty ? [] : [body] }
-            else { item.setText("description", body) }
+            if item.text("description").isEmpty && !item.notes.isEmpty && item.custom("zenUseDescription") != .flag(true) {
+                item.notes = body.isEmpty ? [] : [body]
+            } else {
+                if !item.notes.isEmpty && body.isEmpty { item.setCustom("zenUseDescription", .flag(true)) }
+                item.setText("description", body)
+            }
         }
         item.due = day
         item.priority = priority

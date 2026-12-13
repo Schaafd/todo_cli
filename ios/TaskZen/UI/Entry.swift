@@ -6,6 +6,7 @@ struct QuickEntry: View {
     @Environment(\.dismiss) private var dismiss
     @State private var input = ""
     @State private var literal = false
+    @State private var submitted = false
     @FocusState private var focused: Bool
 
     private var preview: Result<Item, Error> { Result { try desk.draft(input, literal: literal) } }
@@ -61,6 +62,7 @@ struct QuickEntry: View {
             }.padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
+        .interactiveDismissDisabled(!input.trimmed.isEmpty)
         .navigationTitle("Add task").navigationBarTitleDisplayMode(.inline)
         .onAppear { focused = true }
         .toolbar {
@@ -97,8 +99,8 @@ struct QuickEntry: View {
         return parts.joined(separator: " · ")
     }
     private func submit() {
-        guard let value = try? preview.get() else { return }
-        if desk.add(value) { dismiss() }
+        guard !submitted, let value = try? preview.get() else { return }
+        if desk.add(value) { submitted = true; dismiss() }
     }
 }
 
@@ -289,7 +291,7 @@ struct CommandPrompt: View {
                 case "undo": library.undo()
                 case "calm": library.preference(\.mode, .calm)
                 case "sort": desk.cycleSort()
-                case "projects": desk.portal = true
+                case "projects": desk.showProjects = true; desk.portal = true
                 case "focus": desk.replacePanel(with: .focus); return
                 case "sound": desk.replacePanel(with: .sound); return
                 case "settings": desk.replacePanel(with: .settings); return

@@ -96,6 +96,7 @@ struct CalmRow: View {
         HStack(alignment: .center, spacing: 4) {
             CheckButton(item: item)
             Button {
+                desk.keyboardSelection = false
                 desk.selection = item.id
                 if desk.picking {
                     if selected { desk.picked.remove(item.id) } else { desk.picked.insert(item.id) }
@@ -141,7 +142,10 @@ struct CalmRow: View {
         .padding(.trailing, 10)
         .overlay(alignment: .bottom) { Divider().overlay(.white.opacity(0.14)).padding(.leading, 48) }
         .background {
-            if selected && desk.picking { RoundedRectangle(cornerRadius: 14).fill(desk.scene.highlight.opacity(0.15)) }
+            if selected && (desk.picking || desk.keyboardSelection) {
+                RoundedRectangle(cornerRadius: 14).fill(desk.scene.highlight.opacity(0.13))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(desk.scene.highlight.opacity(0.52)))
+            }
         }
     }
 }
@@ -251,7 +255,6 @@ struct CalmList: View {
     var height: CGFloat
     var wide: Bool
     var body: some View {
-        let families = Dictionary(grouping: library.book.items.values.filter { $0.parent != nil }, by: { $0.parent! })
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
@@ -260,7 +263,7 @@ struct CalmList: View {
                     if !desk.query.isEmpty { FilterStrip() }
                     if agenda.rows.isEmpty { EmptyAgenda(agenda: agenda) }
                     ForEach(agenda.rows) { task in
-                        CalmRow(item: task, children: families[task.id, default: []], today: agenda.today)
+                        CalmRow(item: task, children: agenda.children[task.id, default: []], today: agenda.today)
                             .id(task.id)
                     }
                     Color.clear.frame(height: 24)
