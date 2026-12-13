@@ -265,12 +265,15 @@ final class AppleTests: XCTestCase {
         print("StoreKit Test · read initial entitlements and products")
         let store = PlusStore()
         await store.start()?.value
+        #if !TASKZEN_DUO_CI
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = try XCTUnwrap(scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)
+        #endif
         XCTAssertFalse(store.unlocked)
         XCTAssertTrue(store.checked)
         await store.loadProducts()
         XCTAssertEqual(store.products.count, 2, store.message ?? "Check StoreKit configuration")
+        // Preserve expired history when switching billing periods in this group.
         for plan in PlusPlan.allCases {
             let product = try XCTUnwrap(store.products[plan])
             XCTAssertTrue(plan.matches(product))
@@ -282,9 +285,23 @@ final class AppleTests: XCTestCase {
             await store.purchase(plan) { _ in .pending }
             XCTAssertFalse(store.unlocked)
             XCTAssertTrue(store.message?.contains("approval") == true)
-            print("StoreKit Test · purchase \(plan.name)")
+            #if TASKZEN_DUO_CI
+            // The headless 27.1 and 27.2 Duo hosts can stall indefinitely
+            // presenting a confirmation. Exercise a second real StoreKit
+            // entry point here. Only Transaction.updates can grant access.
+            print("StoreKit Test · external purchase \(plan.name)")
+            let sale = try await session.buyProduct(identifier: plan.id)
+            XCTAssertEqual(sale.productID, plan.id)
+            let deadline = ContinuousClock.now.advanced(by: .seconds(30))
+            while store.current != plan && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            #else
+            print("StoreKit Test · purchase \(plan.name) in the foreground scene")
             await store.purchase(plan) { try await $0.purchase(confirmIn: scene) }
+            #endif
             XCTAssertEqual(store.current, plan, store.message ?? "Purchase did not unlock Plus")
+            XCTAssertNil(store.message)
             XCTAssertTrue(session.allTransactions().contains { $0.productIdentifier == plan.id })
             let restored = PlusStore()
             print("StoreKit Test · restore \(plan.name)")
@@ -298,7 +315,6 @@ final class AppleTests: XCTestCase {
                 try await Task.sleep(for: .milliseconds(100))
             }
             XCTAssertFalse(store.unlocked)
-            session.clearTransactions()
         }
     }
 
