@@ -30,6 +30,24 @@ In the dashboard, press `a`, type `Send proofs #press due tomorrow` and press En
 
 [See the app and listen](ios/TaskZenGuide/README.md) · [TestFlight for invited testers](ios/TaskZenGuide/TestFlight.md) · [Build in Xcode](ios/TaskZenGuide/README.md#run-on-iphone) · [Share projects through iCloud Drive](ios/TaskZenGuide/README.md#share-projects-through-icloud-drive) · [Try the Mac preview](ios/TaskZenGuide/README.md#try-it-on-a-mac)
 
+### Get the Task Zen beta on your Mac
+
+The installer above follows the stable CLI. To install or update this branch with iCloud support, use this command.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Schaafd/todo_cli/codex/task-zen/install.sh | TODO_CHANNEL=task-zen sh -s -- update
+```
+
+Run `todo-zen --init` **only for a new workspace**. Otherwise, run `todo-zen info` to check the existing iCloud Drive folder. Choose the same **Task Zen** folder in **Sync & backup** on your iPhone. Open `todo-zen tui` to work there. Your usual `todo` profile stays separate.
+
+```sh
+todo-zen add "Pay all my bills tomorrow at 4 pm" -p home
+todo-zen edit 1 --at 16:00 --remind 30m   # replace 1 with the ID printed above
+todo-zen --plain list
+```
+
+Times follow the local clock. The dashboard shows an asterisk next to a time with an alert. Use `e` to change the due day, time or reminder. The shared dashboard refreshes every 15 seconds while idle. Press `r` for an immediate reload. Task Zen schedules alerts after it receives the change. [How timed tasks and Reminders work](ios/TaskZenGuide/README.md#share-projects-through-icloud-drive)
+
 ## Your workspace
 
 ![Keyboard dashboard with numbered views, selected task, project, due date, inspector, task counts and shortcut strip.](docs/images/dashboard.png)

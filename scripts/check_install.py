@@ -22,10 +22,13 @@ def verify(directory: Path) -> None:
     home, tools, bin_dir = directory / "home", directory / "tools", directory / "bin"
     home.mkdir()
     exe = bin_dir / "todo"
+    zen = bin_dir / "todo-zen"
+    shared = home / "Shared Space"
     installer = ROOT / "install.sh"
     env = {
         **os.environ,
         "HOME": str(home),
+        "TASK_ZEN_DIR": str(shared),
         "UV_TOOL_DIR": str(tools),
         "UV_TOOL_BIN_DIR": str(bin_dir),
         "UV_CACHE_DIR": subprocess.check_output([uv, "cache", "dir"], text=True).strip(),
@@ -48,6 +51,11 @@ def verify(directory: Path) -> None:
     print(run(installer), end="")
     if str(exe) not in run(installer, "status"):
         raise SystemExit("Installation did not report the expected executable.")
+    run(zen, "--init")
+    run(zen, "add", "Pay all my bills tomorrow at 4 pm", "-p", "trial")
+    linked = json.loads(run(zen, "list", "--json"))
+    if linked[0]["custom_fields"] != {"zenDueTime": "16:00", "zenAlertMinutes": 0} or (home / ".todo").exists():
+        raise SystemExit("Installed todo-zen did not isolate its workspace or parse the alert.")
     run(exe, "quick", "Check [proofs]", "-p", "press", "--tag", "review")
     data = home / ".todo"
     saved = run(exe, "list", "--json")
@@ -57,7 +65,7 @@ def verify(directory: Path) -> None:
     project = data / "projects" / "press.md"
     original = {f: f.read_bytes() for f in (project, data / "config.yaml")}
     run(installer, "update")
-    if saved != run(exe, "list", "--json"):
+    if saved != run(exe, "list", "--json") or linked != json.loads(run(zen, "list", "--json")):
         raise SystemExit("Update changed task data.")
     run(exe, "completion", "install", "--shell", "zsh")
     run(exe, "completion", "uninstall", "--shell", "zsh")
@@ -65,6 +73,8 @@ def verify(directory: Path) -> None:
     terminal_home.mkdir()
     check(str(exe), terminal_home)
     run(installer, "uninstall")
+    if zen.exists() or zen.is_symlink() or not (shared / "projects/trial.md").is_file():
+        raise SystemExit("Uninstall left todo-zen or removed the shared project.")
     if exe.exists() or exe.is_symlink() or any(f.read_bytes() != before for f, before in original.items()):
         raise SystemExit("Uninstall left an executable or changed user files.")
     print("Install, update, completion and uninstall passed. Project and config bytes are unchanged.")

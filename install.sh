@@ -6,10 +6,11 @@ todo_install_main() (
 
     usage() {
         printf '%s\n' 'Usage: ./install.sh [install|update|status|uninstall]' \
-          '  install     Install the todo command for this user (default)' \
+          '  install     Install todo and todo-zen for this user (default)' \
           '  update      Reinstall from this checkout, or GitHub when run from stdin' \
           '  status      Show the managed executable and PATH status' \
-          '  uninstall   Remove the managed command and keep task data'
+          '  uninstall   Remove the managed commands and keep task data' \
+          '  For a download of the Task Zen branch, set TODO_CHANNEL=task-zen.'
     }
     fail() { printf 'todo installer: %s\n' "$*" >&2; exit 1; }
     action=${1:-install}
@@ -100,12 +101,31 @@ todo_install_main() (
         fi
     fi
 
+    adopt_checkout_launcher=0
+    zen_exe="$bin/todo-zen"
+    zen_managed="$tools/todo-cli/bin/todo-zen"
+    if [ "$action" = install ] || [ "$action" = update ] || { [ "$action" = uninstall ] && [ -e "$zen_managed" ]; }; then
+        if [ -e "$zen_exe" ] || [ -L "$zen_exe" ]; then
+            if [ ! "$zen_exe" -ef "$zen_managed" ] && [ "$(readlink "$zen_exe" 2>/dev/null || :)" != "$zen_managed" ]; then
+                # The original iPhone beta linked this checkout's launcher by hand.
+                # Let uv take ownership only of that exact symlink on update.
+                if [ "$action" = update ] && [ -L "$zen_exe" ] && [ -f "$0" ] &&
+                    [ "$zen_exe" -ef "$(dirname "$0")/ios/TaskZenTools/todo-zen" ]; then
+                    adopt_checkout_launcher=1
+                else
+                    fail "Another program owns $zen_exe. Move it aside or choose a different UV_TOOL_BIN_DIR."
+                fi
+            fi
+        fi
+    fi
+
     show_status() {
         if [ ! -x "$exe" ]; then
             printf 'No managed todo command at %s.\n' "$exe"
             return
         fi
         "$exe" --version
+        if [ -x "$zen_exe" ] && [ "$zen_exe" -ef "$zen_managed" ]; then "$zen_exe" --version; fi
         printf 'Executable: %s\n' "$exe"
         if [ "$(command -v todo || :)" != "$exe" ]; then
             quoted=$(printf '%s' "$bin" | sed "s/'/'\\\\''/g")
@@ -140,20 +160,33 @@ todo_install_main() (
     esac
     if [ -z "$source_dir" ]; then
         printf '%s\n' 'Downloading Todo CLI from GitHub...'
-        download 'https://codeload.github.com/Schaafd/todo_cli/tar.gz/refs/heads/master' "$work/todo.tgz"
+        case "${TODO_CHANNEL:-stable}" in
+            stable)
+                download 'https://codeload.github.com/Schaafd/todo_cli/tar.gz/refs/heads/master' "$work/todo.tgz"
+                source_dir="$work/todo_cli-master" ;;
+            task-zen)
+                download 'https://codeload.github.com/Schaafd/todo_cli/tar.gz/refs/heads/codex/task-zen' "$work/todo.tgz"
+                source_dir="$work/todo_cli-codex-task-zen" ;;
+            *) fail "Use TODO_CHANNEL=stable or TODO_CHANNEL=task-zen." ;;
+        esac
         tar -xzf "$work/todo.tgz" -C "$work" || fail "Could not extract the Todo CLI archive."
-        source_dir="$work/todo_cli-master"
     fi
     cd -P "$source_dir" || fail "Cannot open the Todo CLI source directory."
     [ -f pyproject.toml ] && [ -f uv.lock ] && [ -f src/todo_cli/__init__.py ] ||
         fail "Incomplete Todo CLI checkout. Get a fresh copy with pyproject.toml, uv.lock and src/todo_cli."
     "$uv" export --frozen --no-dev --no-emit-project --no-hashes --no-header --no-annotate > "$work/constraints.txt"
     printf '%s\n' 'Installing Todo CLI and its dependencies...'
-    "$uv" tool install --quiet --python "${TODO_PYTHON:-3.12}" --constraints - \
+    set --
+    if [ "$adopt_checkout_launcher" = 1 ]; then
+        [ -L "$zen_exe" ] && [ "$zen_exe" -ef "$source_dir/ios/TaskZenTools/todo-zen" ] ||
+            fail "The existing checkout launcher changed. Retry the update."
+        set -- --force
+    fi
+    "$uv" tool install "$@" --quiet --python "${TODO_PYTHON:-3.12}" --constraints - \
         --reinstall-package todo-cli . < "$work/constraints.txt"
     [ -x "$exe" ] || fail "uv finished but the todo command is missing at $exe."
     show_status
-    printf '%s\n' 'Run todo for your day or todo tui for the keyboard dashboard. Press ? for help.'
+    printf '%s\n' 'Run todo for your day or todo tui for the keyboard dashboard. Press ? for help. Check todo-zen --help for iCloud.'
 )
 
 todo_install_main "$@"

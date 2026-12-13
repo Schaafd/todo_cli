@@ -22,7 +22,7 @@ default = true
 
 [project]
 name = "todo-cli"
-version = "0.3.0"
+version = "0.4.0"
 description = "A local Markdown task manager with a keyboard-driven terminal dashboard"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -82,6 +82,7 @@ ai-local = [
 
 [project.scripts]
 todo = "todo_cli.cli:main"
+todo-zen = "todo_cli.zen:main"
 
 [tool.uv]
 package = true

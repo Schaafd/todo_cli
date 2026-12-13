@@ -18,6 +18,7 @@ from textual.widgets import Button, Input, Label, Select, Static, TextArea
 
 from ..config import ConfigModel
 from ..domain import Priority, Todo, TodoStatus
+from ..domain.schedule import PRESETS, parse_clock, read_schedule, set_schedule
 from ..utils.datetime import ensure_aware
 from ..validation import validate_name_tokens, validate_project_name, validate_task_text
 
@@ -36,16 +37,19 @@ class TaskDetails:
     context: list[str]
     minutes: int | None
     notes: list[str]
+    time: str | None = None
+    alert: int | None = None
 
     @classmethod
     def read(cls, task: Todo):
-        return cls(list(task.tags), list(task.context), task.time_estimate, list(task.notes))
+        return cls(list(task.tags), list(task.context), task.time_estimate, list(task.notes), *read_schedule(task))
 
     def apply(self, task: Todo) -> None:
         task.tags = list(self.tags)
         task.context = list(self.context)
         task.time_estimate = self.minutes
         task.notes = list(self.notes)
+        set_schedule(task, self.time, self.alert)
 
 
 @dataclass(frozen=True)
@@ -535,7 +539,17 @@ class EditTodoScreen(ModalScreen[EditResult]):
                             allow_blank=False,
                             id="edit-pinned",
                         )
-                with Horizontal(classes="edit-row"):
+                clock, minutes = read_schedule(todo)
+                with Horizontal(classes="edit-row settings"):
+                    with Vertical(classes="edit-field"):
+                        yield Label("Due time")
+                        yield Input(clock or "", placeholder="16:00", id="edit-clock")
+                    with Vertical(classes="edit-field"):
+                        yield Label("Reminder")
+                        options = [("Off", "none"), ("On time", "on-time")]
+                        options.extend((f"{name} before", name) for name in PRESETS if name != "on-time")
+                        alert = next((key for key, value in PRESETS.items() if value == minutes), "none")
+                        yield Select(options, value=alert, allow_blank=False, id="edit-reminder")
                     with Vertical(classes="edit-field"):
                         yield Label("Assignees")
                         yield Input(assignees, placeholder="+name", id="edit-assignees")
@@ -664,6 +678,9 @@ class EditTodoScreen(ModalScreen[EditResult]):
             return
         if result.target == "due":
             self.due_date = result.value
+            if not result.value:
+                self.query_one("#edit-clock", Input).value = ""
+                self.query_one("#edit-reminder", Select).value = "none"
             self.query_one("#edit-due", Button).label = _date_label(self.due_date, "No due date")
         elif result.target == "start":
             self.start_date = result.value
@@ -754,12 +771,12 @@ class EditTodoScreen(ModalScreen[EditResult]):
         self.subtasks = result.subtasks
         self.entry = TaskEntry(result.project, self.entry.todo)
         self.entry.todo.project = result.project
-        if result.details:
-            result.details.apply(self.entry.todo)
         self.entry.todo.id = result.todo_id
         self.entry.todo.text = result.text
         self.entry.todo.priority = result.priority
         self.entry.todo.due_date = result.due_date
+        if result.details:
+            result.details.apply(self.entry.todo)
         self.entry.todo.start_date = result.start_date
         self.entry.todo.assignees = list(result.assignees)
         self.entry.todo.pinned = result.pinned
@@ -798,11 +815,19 @@ class EditTodoScreen(ModalScreen[EditResult]):
                 return list(dict.fromkeys(validate_name_tokens(parts, field_name=name)))
 
             notes = self.query_one("#edit-notes", TextArea).text
+            clock = self.query_one("#edit-clock", Input).value.strip()
+            lead = PRESETS.get(str(self.query_one("#edit-reminder", Select).value))
+            if clock and not self.due_date:
+                raise ValueError("Choose a due day for this time.")
+            if not clock and lead is not None:
+                raise ValueError("Set a due time or turn off the reminder.")
             details = TaskDetails(
                 tokens("tags", original.tags),
                 tokens("contexts", original.context),
                 minutes,
                 list(original.notes) if notes == "\n".join(original.notes) else notes.splitlines(),
+                parse_clock(clock) if clock else None,
+                lead,
             )
         except Exception as error_detail:
             error.update(Text(str(error_detail), "red"))

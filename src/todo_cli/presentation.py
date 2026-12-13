@@ -7,6 +7,7 @@ from rich.text import Text
 
 from . import __version__
 from .domain import Priority, Todo, TodoStatus
+from .domain.schedule import read_schedule, schedule_label
 
 MINT = "#63e6cb"
 SKY = "#7dcfff"
@@ -103,7 +104,7 @@ def due_key(todo: Todo):
 
 
 def agenda_key(todo: Todo):
-    return (not todo.pinned, due_key(todo), *priority_key(todo))
+    return (not todo.pinned, due_key(todo), read_schedule(todo)[0] or "~", *priority_key(todo))
 
 
 def due_label(task: Todo) -> tuple[str, str]:
@@ -142,7 +143,11 @@ def task_line(todo: Todo, width: int, *, selected: bool = False, id_width: int =
         tail.append_text(fit(Text("#" + todo.project, style=MUTED), min(18, width // 5)))
     if width >= 40:
         label, style = due_label(todo)
-        tail.append_text(fit(Text(label, style=style), 11, "right"))
+        clock, lead = read_schedule(todo)
+        if clock:
+            mark = "*" if lead is not None else ""
+            label = (f"{label} " if width >= 56 else "") + clock + mark
+        tail.append_text(fit(Text(label, style=style), 17 if width >= 56 and clock else 11, "right"))
     name_width = width - tail.cell_len - line.cell_len
     line.append_text(fit(name, name_width))
     line.append_text(tail)
@@ -157,7 +162,7 @@ def plain_task(todo: Todo) -> str:
     parts.extend("ctx:" + name for name in todo.context)
     parts.extend("+" + person for person in todo.assignees)
     if todo.due_date:
-        parts.append("due " + todo.due_date.date().isoformat())
+        parts.append("due " + todo.due_date.date().isoformat() + schedule_label(todo))
     return "  ".join(parts)
 
 

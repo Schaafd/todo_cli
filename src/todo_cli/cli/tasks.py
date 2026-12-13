@@ -26,6 +26,7 @@ from ..domain import (
     TodoStatus,
 )
 from ..domain.parser import SmartDateParser
+from ..domain.schedule import PRESETS, next_due, parse_clock, read_schedule, schedule_label, set_schedule
 from ..presentation import (
     IRIS,
     MINT,
@@ -368,7 +369,7 @@ def format_todo_for_display(todo: Todo, show_id: bool = True) -> str:
         parts.append(f"[{get_priority_style(todo.priority.value)}]{todo.priority.value.upper()}[/]")
     if todo.due_date:
         color = "critical" if todo.is_overdue() else "primary"
-        parts.append(f"[{color}]{todo.due_date:%Y-%m-%d}[/]")
+        parts.append(f"[{color}]{todo.due_date:%Y-%m-%d}{schedule_label(todo)}[/]")
     parts.extend("@" + escape(t) for t in [*todo.tags, *todo.context])
     parts.extend("+" + escape(a) for a in todo.assignees)
     return " ".join(parts)
@@ -402,6 +403,43 @@ def _parse_due_date(value: str):
     return due_date
 
 
+def _schedule_options(command):
+    command = click.option("--at", "time", help="Local due time, e.g. 16:00 or '4 pm'. Use none to clear.")(command)
+    return click.option(
+        "--remind", type=click.Choice(["none", *PRESETS]), help="Task Zen alert on time or this far in advance."
+    )(command)
+
+
+def _schedule(task: Todo, due: str | None, time: str | None, remind: str | None) -> None:
+    clock, minutes = read_schedule(task)
+    try:
+        if due is not None:
+            task.due_date = _parse_due_date(due)
+            if not task.due_date:
+                if time not in {None, "none"} or remind not in {None, "none"}:
+                    raise ValidationError("A time or reminder needs a due date.")
+                set_schedule(task, None, None)
+                return
+        if time is None and remind is None:
+            return
+        if time is not None:
+            if time.lower() == "none":
+                clock = None
+            else:
+                if not clock:
+                    minutes = 0
+                clock = parse_clock(time)
+        if remind is not None:
+            if not clock and remind != "none":
+                raise ValidationError("Set a due time with --at before choosing a reminder.")
+            minutes = PRESETS.get(remind)
+        if clock and not task.due_date:
+            task.due_date = next_due(clock)
+        set_schedule(task, clock, minutes)
+    except ValueError as error:
+        raise ValidationError(str(error)) from error
+
+
 @click.command()
 @click.argument("input_text", nargs=-1)
 @click.option("--project", "-p", shell_complete=_complete_projects, help="Default project if not specified in text")
@@ -414,7 +452,8 @@ def _parse_due_date(value: str):
 @click.option(
     "--context", "-c", multiple=True, shell_complete=_complete_contexts, help="Add a context. Repeat for more."
 )
-def add(input_text, project, dry_run, suggest, interactive_mode, priority, due, tag, context):
+@_schedule_options
+def add(input_text, project, dry_run, suggest, interactive_mode, priority, due, tag, context, time, remind):
     """Capture a task with natural language.
 
     \b
@@ -429,7 +468,7 @@ def add(input_text, project, dry_run, suggest, interactive_mode, priority, due, 
         config = get_config()
 
         if interactive_mode:
-            if dry_run or suggest or input_text or priority or due is not None or tag or context:
+            if dry_run or suggest or input_text or priority or due is not None or tag or context or time or remind:
                 raise click.UsageError("Use --interactive on its own, or preview text with --dry-run or --suggest.")
             _guided_add(storage, config, project)
             return
@@ -445,8 +484,7 @@ def add(input_text, project, dry_run, suggest, interactive_mode, priority, due, 
         todo = result.todo
         if priority:
             todo.priority = Priority(priority)
-        if due is not None:
-            todo.due_date = _parse_due_date(due)
+        _schedule(todo, due, time, remind)
         todo.tags = list(dict.fromkeys([*todo.tags, *validate_name_tokens(tag, field_name="tag")]))
         todo.context = list(dict.fromkeys([*todo.context, *validate_name_tokens(context, field_name="context")]))
         if dry_run:
@@ -544,7 +582,8 @@ def _guided_add(storage: Storage, config, project: Optional[str]) -> None:
     help="Add contexts (can be used multiple times)",
 )
 @click.option("--due", help="Set a due date, e.g. today, Friday or YYYY-MM-DD.")
-def quick(text, project, priority, tag, context, due):
+@_schedule_options
+def quick(text, project, priority, tag, context, due, time, remind):
     """Save a literal title without parsing.
 
     \b
@@ -568,11 +607,12 @@ def quick(text, project, priority, tag, context, due):
             text=text,
             project=target_project,
             priority=Priority(priority) if priority else config.default_priority,
-            due_date=_parse_due_date(due) if due is not None else None,
+            due_date=None,
             tags=list(tag) if tag else [],
             context=list(context) if context else [],
         )
 
+        _schedule(todo, due, time, remind)
         _save_new_task(storage, todo)
         get_console().print(f"[success]Quick added:[/success] {format_todo_for_display(todo)}")
     except TodoCliError as e:
@@ -934,18 +974,19 @@ def complete_alias(todo_id, project):
 @click.option(
     "--project", "-p", "target_project", shell_complete=_complete_projects, help="Move task to another project"
 )
+@_schedule_options
 @writes_tasks
-def edit(todo_id, title, from_project, text, priority, due, target_project):
+def edit(todo_id, title, from_project, text, priority, due, target_project, time, remind):
     """Change the title, due date, priority or project."""
     if title and text is not None:
         raise click.UsageError("Give a title or --text, not both.")
     if title:
         text = " ".join(title)
     try:
-        if not any(value is not None for value in (text, priority, due, target_project)):
+        if not any(value is not None for value in (text, priority, due, target_project, time, remind)):
             raise ValidationError(
                 "No edits specified.",
-                suggestion="Use --text, --priority, --due, or --project.",
+                suggestion="Use --text, --priority, --due, or --project. Set alerts with --at and --remind.",
             )
 
         storage = get_storage()
@@ -957,8 +998,7 @@ def edit(todo_id, title, from_project, text, priority, due, target_project):
             todo.text = validate_task_text(text)
         if priority is not None:
             todo.priority = Priority(priority)
-        if due is not None:
-            todo.due_date = _parse_due_date(due)
+        _schedule(todo, due, time, remind)
 
         target_project = validate_project_name(target_project)
         if target_project and target_project != original_project:

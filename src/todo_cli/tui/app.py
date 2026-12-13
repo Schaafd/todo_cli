@@ -13,6 +13,7 @@ from ..application.task_commands import add_task_from_input
 from ..config import ConfigModel, get_config
 from ..core.errors import TodoCliError
 from ..domain import Todo, TodoStatus
+from ..domain.schedule import schedule_label
 from ..presentation import (
     IRIS,
     MINT,
@@ -337,7 +338,7 @@ class TodoDashboardApp(App[None]):
         if task:
             status = task.status.value.replace("_", " ").title()
             _, color = PRIORITIES[task.priority]
-            due = task.due_date.strftime("%a %d %b %Y") if task.due_date else "No due date"
+            due = task.due_date.strftime("%a %d %b %Y") + schedule_label(task) if task.due_date else "No due date"
             tags = "  ".join(["@" + t for t in task.tags + task.context] + ["+" + a for a in task.assignees])
             detail = Text.assemble(
                 (f"#{task.project}   ", SKY),

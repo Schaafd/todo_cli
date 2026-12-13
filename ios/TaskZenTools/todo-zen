@@ -1,74 +1,10 @@
-#!/usr/bin/env bash
-# Use the installed CLI with an isolated Task Zen profile on macOS.
-set -euo pipefail
-umask 077
-
-problem() { printf 'todo-zen: %s\n' "$*" >&2; exit 1; }
-root="${TASK_ZEN_DIR:-$HOME/Library/Mobile Documents/com~apple~CloudDocs/Task Zen}"
-case "${1:-}" in
-    --help|-h)
-        cat <<'HELP'
-todo-zen --init                 Create an empty Task Zen folder in iCloud Drive
-todo-zen --copy-from ~/.todo    Copy only project Markdown to a NEW folder
-todo-zen tui                    Open the shared workspace in the dashboard
-todo-zen info                   Check which folder is active
-todo-zen COMMAND ...            Run another todo command in that folder
-
-Set TASK_ZEN_DIR to an absolute folder path to use a different location.
-Choose this same folder in Task Zen → Sync & backup. Use todo --help for commands.
-HELP
-        exit 0 ;;
-esac
-[[ "$root" == /* && "$root" != *$'\n'* && "$root" != *$'\r'* ]] || problem "Use an absolute folder path on one line."
-[[ ! -L "$root" ]] || problem "Choose the actual folder instead of a symbolic link."
-command -v todo >/dev/null || problem "Install Todo CLI first. See README.md in the checkout."
-case "${1:-}" in
-    --init|--copy-from)
-        [[ ! -e "$root" ]] || problem "The destination already exists. Nothing copied. Use todo-zen info to check it."
-        [[ -d "$(dirname "$root")" ]] || problem "The parent folder is unavailable. Check iCloud Drive or TASK_ZEN_DIR."
-        if [[ "$1" == --copy-from ]]; then
-            [[ $# == 2 && -d "$2/projects" && ! -L "$2/projects" ]] || problem "Choose a workspace containing projects/."
-            shopt -s nullglob dotglob
-            pending=("$2"/projects/*.md.icloud)
-            [[ ${#pending[@]} == 0 ]] || problem "Download the source files first."
-            pages=("$2"/projects/*.md)
-            [[ ${#pages[@]} != 0 ]] || problem "No project Markdown in that folder."
-            for file in "${pages[@]}"; do
-                [[ -f "$file" && ! -L "$file" && -s "$file" ]] || problem "Check $file before copying."
-            done
-        else
-            [[ $# == 1 ]] || problem "Use --init on its own."
-        fi
-        mkdir "$root" || problem "Could not create a new folder at $root."
-        mkdir "$root/projects"
-        if [[ "$1" == --copy-from ]]; then
-            for file in "${pages[@]}"; do
-                cp -n "$file" "$root/projects/" || problem "Copy incomplete. Inspect $root before connecting."
-                cmp -s "$file" "$root/projects/${file##*/}" || problem "A file changed during the copy. Inspect $root before connecting."
-            done
-            printf 'Copied %d project files. The originals are unchanged.\n' "${#pages[@]}"
-        fi
-        printf 'Choose this folder in Task Zen → Sync & backup\n%s\n' "$root"
-        exit 0 ;;
-esac
-[[ -d "$root/projects" && ! -L "$root/projects" ]] || problem "Cannot find $root/projects. Check iCloud Drive, or start fresh with --init."
-for option in "$@"; do
-    case "$option" in --config|--config=*) problem "todo-zen selects its own profile. Use todo for other profiles." ;; esac
-done
-shopt -s nullglob dotglob
-pending=("$root"/projects/*.md.icloud)
-[[ ${#pending[@]} == 0 ]] || problem "In Finder choose Keep Downloaded for the workspace, then try again."
-root="$(cd "$root" && pwd -P)"
-key="$(printf %s "$root" | shasum -a 256 | cut -d' ' -f1)"
-local_dir="$HOME/Library/Application Support/Task Zen/CLI/$key"
-mkdir -p "$local_dir"
-config="$local_dir/config.yaml"
-if [[ ! -e "$config" ]]; then
-    # Quote apostrophes in YAML scalars, never replace an existing profile.
-    set -o noclobber
-    printf "data_dir: '%s'\nbackup_dir: '%s'\n" \
-        "$(printf %s "$root" | sed "s/'/''/g")" \
-        "$(printf %s "$local_dir/backups" | sed "s/'/''/g")" >"$config"
+#!/bin/sh
+# Preserve the checkout command used in the first beta. Both profiles now
+# ship in the same Python distribution and update and uninstall together.
+set -eu
+launcher=$(command -v todo-zen || :)
+if [ -n "$launcher" ] && [ ! "$launcher" -ef "$0" ]; then
+    exec "$launcher" "$@"
 fi
-[[ -s "$config" && ! -L "$config" ]] || problem "Check your profile at $config."
-exec todo --config "$config" "$@"
+printf '%s\n' 'Run ./install.sh update from the Task Zen checkout, then use todo-zen.' >&2
+exit 1

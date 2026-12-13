@@ -5,6 +5,12 @@ All notable changes to the Todo CLI project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - Task Zen beta
+
+- Install `todo-zen` alongside `todo` for an isolated iCloud Drive workspace with automatic dashboard reload.
+- Capture due times and alerts in natural language, edit them in the dashboard or use `--at` and `--remind`. Read, edit and undo without losing Task Zen fields.
+- Exchange schedules with the iPhone app and Apple Reminders. Keep the original profile separate when installing, updating and uninstalling.
+
 ## [0.3.0] - Unreleased
 
 ### Terminal and commands

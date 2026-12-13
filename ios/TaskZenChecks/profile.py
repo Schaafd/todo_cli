@@ -8,7 +8,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-launcher = Path(__file__).resolve().parents[1] / "TaskZenTools" / "todo-zen"
+launcher = shutil.which("todo-zen")
+assert launcher, "Install this checkout’s todo-zen entry point"
 checker = Path(sys.argv[1])
 assert shutil.which("todo"), "Install this checkout's CLI or run with uv run"
 
@@ -22,14 +23,14 @@ with tempfile.TemporaryDirectory() as temp:
     )
 
     def zen(*args, expect=True):
-        process = subprocess.run(["bash", launcher, *args], env=env, capture_output=True, text=True, check=False)
+        process = subprocess.run([launcher, *args], env=env, capture_output=True, text=True, check=False)
         assert (process.returncode == 0) == expect, (args, process.stdout, process.stderr)
         return process.stdout
 
     zen("info", expect=False)
     assert not source.exists() and not folder.exists()
     zen("--init")
-    zen("add", "Paint the stairs #studio @home due tomorrow ~high")
+    zen("add", "Paint the stairs #studio @home tomorrow at 4 pm ~high")
     original = (folder / "projects" / "studio.md").read_bytes()
     assert not source.exists() and "Sam's shared plans" in zen("info")
     zen("--init", expect=False)
@@ -41,7 +42,8 @@ with tempfile.TemporaryDirectory() as temp:
     assert len(tasks) == 2
     assert any(t["text"] == "Paint the stairs" and t["completed"] and t["context"] == ["home"] for t in tasks)
     assert any(t["text"] == "Hang art" and t["project"] == "gallery" and t["pinned"] for t in tasks)
-    zen("edit", "2", "Hang the prints")
+    assert next(t["custom_fields"] for t in tasks if t["id"] == 2)["zenAlertMinutes"] == 30
+    zen("edit", "2", "Hang the prints", "--at", "11:45", "--remind", "1d")
     subprocess.run([checker, "--bridge-return", folder, home / "phone"], env=env, check=True)
     assert not source.exists()
 

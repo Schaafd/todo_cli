@@ -197,3 +197,15 @@ def test_repeated_timeouts_do_not_install_partial_archives(sandbox):
     assert "--speed-limit" not in (home / "requests").read_text().splitlines()[-1]
     assert not list((home / "temporary").iterdir())
     assert not (home / "bin/todo").exists()
+
+
+@pytest.mark.parametrize("action", ["install", "update"])
+def test_preserve_unrelated_zen_launcher(sandbox, action):
+    home, run = sandbox
+    executable(home / "bin/todo-zen", 'echo unexpected > "$HOME/ran"')
+    original = (home / "bin/todo-zen").read_bytes()
+    response = run(action, pipe=False)
+    assert response.returncode != 0 and "todo-zen" in response.stderr
+    assert (home / "bin/todo-zen").read_bytes() == original
+    assert not (home / "ran").exists()
+    assert not (home / "actions").exists()

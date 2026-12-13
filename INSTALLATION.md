@@ -22,6 +22,20 @@ todo tui
 
 Press `?` for shortcuts and `q` to quit. See the [keyboard guide](README.md#your-workspace) or try a [disposable profile](#try-a-separate-profile).
 
+### Task Zen for iPhone and iCloud Drive
+
+Install or update the **Task Zen beta** with this separate download. It installs `todo` and `todo-zen` together. Running the stable installer later switches back to the stable CLI.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Schaafd/todo_cli/codex/task-zen/install.sh | TODO_CHANNEL=task-zen sh -s -- update
+todo-zen --version
+todo-zen --help
+```
+
+In a checkout of `codex/task-zen`, use `./install.sh update` instead. On the Mac, `todo-zen --init` creates a new **iCloud Drive → Task Zen** folder. If that folder already contains a workspace, use `todo-zen info` instead. See [folder pairing, backup and two-way sync](ios/TaskZenGuide/README.md#share-projects-through-icloud-drive).
+
+To remove both commands together, use `./install.sh uninstall` in this checkout or `uv tool uninstall todo-cli`. The installer leaves the iCloud folder, normal CLI data and local profiles in place. A previous beta symlink to this checkout upgrades automatically. The installer refuses to replace an unrelated executable.
+
 ### What gets installed
 
 - Each user gets an isolated uv tool environment and a `todo` executable, normally under `~/.local/bin`. No administrator privileges, Git clone or manual environment activation are needed.

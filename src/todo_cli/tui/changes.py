@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 from ..core.errors import ValidationError
 from ..domain import Todo, TodoStatus
+from ..domain.schedule import set_schedule
 from ..services.operation_history import OperationHistory, OperationRecord
 from ..storage import Storage
 from ..utils.datetime import now_utc
@@ -31,6 +32,8 @@ def move_to(todo: Todo, key: str) -> None:
     elif key in {"today", "upcoming", "overdue", "backlog"}:
         offset = {"today": 0, "upcoming": 7, "overdue": -1}.get(key)
         todo.due_date = _midnight(date.today() + timedelta(days=offset)) if offset is not None else None
+        if offset is None:
+            set_schedule(todo, None, None)
         set_status(todo, TodoStatus.PENDING)
     elif key == "toggle":
         todo.reopen() if todo.completed else todo.complete()
@@ -54,6 +57,8 @@ def apply_fields(task: Todo, edit: EditResult | SubtaskDraft) -> None:
     task.pinned = edit.pinned
     if edit.details is not None:
         edit.details.apply(task)
+    if not task.due_date:
+        set_schedule(task, None, None)
     set_status(task, edit.status)
 
 

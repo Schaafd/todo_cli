@@ -8,6 +8,7 @@ from typing import List, Optional, Tuple
 
 from ..config import ConfigModel
 from ..utils.datetime import ensure_aware
+from .schedule import ALERT, TIME, extract_schedule, next_due
 from .todo import Priority, Todo
 
 
@@ -33,6 +34,8 @@ class ParsedTask:
     energy_level: Optional[str] = None
     time_estimate: Optional[int] = None
     url: Optional[str] = None
+    due_time: Optional[str] = None
+    alert_minutes: Optional[int] = None
 
 
 @dataclass
@@ -302,6 +305,8 @@ class NaturalLanguageParser:
                 parsed.time_estimate = self._parse_time_estimate(time_str)
                 remaining_text = remaining_text.replace(time_match.group(0), "", 1)
 
+            # Protect floating wall times from the general date parser.
+            remaining_text, parsed.due_time, parsed.alert_minutes = extract_schedule(remaining_text)
             # Extract dates
             parsed.due_date, remaining_text = self._extract_date(remaining_text, "due")
             parsed.start_date, remaining_text = self._extract_date(remaining_text, "start")
@@ -313,6 +318,8 @@ class NaturalLanguageParser:
                 if freeform_due:
                     parsed.due_date = freeform_due
 
+            if not parsed.due_date and parsed.due_time:
+                parsed.due_date = next_due(parsed.due_time)
             # Clean up remaining text for task description
             parsed.text = " ".join(remaining_text.split()).strip()
 
@@ -391,6 +398,15 @@ class NaturalLanguageParser:
         working = text
 
         # 1) Look for known relative keywords first (e.g., tomorrow, today, next week)
+        weekday = re.search(
+            r"(?<!\S)(?:(?:on|by|for)\s+)?((?:next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
+            r"|\d{4}-\d{2}-\d{2})[,.!]?\s*$", working, re.I
+        )
+        if weekday:
+            day = self.date_parser.parse(weekday[1])
+            if day:
+                return working[: weekday.start()].strip(), day
+
         keywords = sorted(self.date_parser.patterns.keys(), key=len, reverse=True)
         if keywords:
             kw_pattern = re.compile(r"\b(" + "|".join(re.escape(k) for k in keywords) + r")\b", re.IGNORECASE)
@@ -528,6 +544,7 @@ class TaskBuilder:
             energy_level=parsed.energy_level or "medium",
             time_estimate=parsed.time_estimate,
             url=parsed.url,
+            custom_fields={TIME: parsed.due_time, ALERT: parsed.alert_minutes} if parsed.due_time else {},
         )
 
 

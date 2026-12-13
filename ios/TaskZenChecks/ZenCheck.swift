@@ -20,8 +20,9 @@ enum ZenCheck {
             let root = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
             let drive = try DriveFiles.read(at: root)
             var mobile = drive.book
+            check(mobile.items[1]?.clock == "16:00" && mobile.items[1]?.alertLead == .onTime)
             try mobile.toggle(1)
-            try mobile.save(Capture.parse("Hang art #gallery [pin]", id: mobile.next, project: "studio"))
+            try mobile.save(Capture.parse("Hang art #gallery [pin] tomorrow at 9 am 30 minutes before", id: mobile.next, project: "studio"))
             let initial = ReminderFields(try mobile.item(2))
             let row = RemoteRow(identifier: "g", fingerprint: "g1", fields: initial)
             let paired = try ReminderPlan.make(book: mobile, route: Route(id: "r", name: "Gallery", project: "gallery"), rows: [row])
@@ -44,6 +45,7 @@ enum ZenCheck {
             let row = RemoteRow(identifier: "g", fingerprint: "g1", fields: ReminderFields(before))
             let sync = try ReminderPlan.make(book: plan.merged, route: previous.routes[0], rows: [row])
             check(sync.issues.isEmpty && sync.sent == 1)
+            check(sync.operations.first?.fields?.clock == "11:45" && sync.operations.first?.fields?.lead == .day)
             check(sync.operations[0].original?.identifier == "g" && sync.operations[0].fields?.title == "Hang the prints")
             return
         }
