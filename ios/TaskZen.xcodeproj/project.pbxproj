@@ -65,6 +65,8 @@
 		9EDF2058F6A2D7527FA65E34 /* Scheduling.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25B73C075C488254424B6A2E /* Scheduling.swift */; };
 		AAF1D8AA1A75A604220D4133 /* SchedulePhrase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 531A8BC3EDB2C5B0900E47C6 /* SchedulePhrase.swift */; };
 		4F016DBC6E0B511EC1080EE3 /* BatchCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = B866DAA8E37E258B99CE46E9 /* BatchCapture.swift */; };
+		7B54C120176EA936ED848586 /* TaskAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C695467DB8CE49405F99A93 /* TaskAlerts.swift */; };
+		2F1417D2DD10178E8E86281A /* ReminderControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD1CB0A5D101A205A0F739AB /* ReminderControls.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -145,6 +147,8 @@
 		25B73C075C488254424B6A2E /* Scheduling.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Scheduling.swift; sourceTree = "<group>"; };
 		531A8BC3EDB2C5B0900E47C6 /* SchedulePhrase.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SchedulePhrase.swift; sourceTree = "<group>"; };
 		B866DAA8E37E258B99CE46E9 /* BatchCapture.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BatchCapture.swift; sourceTree = "<group>"; };
+		5C695467DB8CE49405F99A93 /* TaskAlerts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskAlerts.swift; sourceTree = "<group>"; };
+		BD1CB0A5D101A205A0F739AB /* ReminderControls.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReminderControls.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -199,6 +203,7 @@
 		5FE9B48921A4117539B41C9B /* Apple */ = {
 			isa = PBXGroup;
 			children = (
+				5C695467DB8CE49405F99A93 /* TaskAlerts.swift */,
 				9CE5798C8B121ADA5FA7C4CD /* Library.swift */,
 				91D7F77BFFD22D87B4F30070 /* Reminders.swift */,
 				F5CD519471174A69FAA46915 /* SimulatorFixture.swift */,
@@ -250,6 +255,7 @@
 		9A61A68BC49D6C79D54C0917 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				BD1CB0A5D101A205A0F739AB /* ReminderControls.swift */,
 				1F021663DFF9FFC7BA54AB8E /* Atmosphere.swift */,
 				1DC32699322C70C8C6EBA11A /* CalmList.swift */,
 				CF724214387D10B37BEE5C1A /* Desk.swift */,
@@ -499,11 +505,13 @@
 				496164DD0E465B836AFB5D0A /* Query.swift in Sources */,
 				DDE065EBD61AAD24A134E7B1 /* ReminderSync.swift in Sources */,
 				E50C26DFE6F5C979BEF54EA3 /* Vault.swift in Sources */,
+				7B54C120176EA936ED848586 /* TaskAlerts.swift in Sources */,
 				16B6A3692C43603E89B5592A /* Library.swift in Sources */,
 				1A49F58C4C6C63E8520FFBA9 /* Reminders.swift in Sources */,
 				679A96577CDE062FE1E7D103 /* SimulatorFixture.swift in Sources */,
 				0B3BE12158D08EC68F9F967E /* Sound.swift in Sources */,
 				AC9A8C0B5BCEE204AF4CAEC5 /* TaskZenApp.swift in Sources */,
+				2F1417D2DD10178E8E86281A /* ReminderControls.swift in Sources */,
 				3139BF7D8C68796046C63701 /* Atmosphere.swift in Sources */,
 				EEB87F370A31C13B18A418EC /* CalmList.swift in Sources */,
 				79707EEB4B95E717C1C96090 /* Desk.swift in Sources */,

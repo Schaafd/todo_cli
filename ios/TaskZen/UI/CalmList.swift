@@ -89,9 +89,12 @@ struct CalmRow: View {
             let label = children.count == 1 ? "subtask" : "subtasks"
             bits.append("\(children.filter(\.done).count)/\(children.count) \(label)")
         }
-        if let date = item.due, desk.lens != .today {
-            bits.append(Day.short(date, now: desk.date))
+        if let value = item.deadline(now: desk.date), desk.lens != .today {
+            bits.insert(value, at: 0)
+        } else if let clock = item.dueInstant {
+            bits.insert(clock.formatted(date: .omitted, time: .shortened), at: 0)
         }
+        if let lead = item.alertLead, lead != .onTime { bits.append(lead.title) }
         if type.isAccessibilitySize && item.pinned { bits.append("Pinned") }
         if item.priority.rank < 3 { bits.append(item.priority.rawValue.capitalized) }
         return bits.joined(separator: "  ·  ")
@@ -119,12 +122,16 @@ struct CalmRow: View {
                                 .lineLimit(type.isAccessibilitySize ? nil : 3).multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        if !compact && !subtitle.isEmpty {
+                        if (!compact || item.clock != nil) && !subtitle.isEmpty {
                             Text(subtitle).font(.footnote)
                                 .foregroundStyle((item.open && (item.due ?? "~") < today) ? Color.sun : .white.opacity(0.78))
                                 .multilineTextAlignment(.leading)
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
+                    if let lead = item.alertLead {
+                        Image(systemName: "bell.fill").font(.caption).foregroundStyle(desk.scene.highlight)
+                            .accessibilityLabel("Reminder · " + lead.title)
+                    }
                     if item.pinned && !type.isAccessibilitySize {
                         Image(systemName: "pin.fill").font(.footnote).foregroundStyle(Color.sun).rotationEffect(.degrees(24))
                             .accessibilityLabel("Pinned")

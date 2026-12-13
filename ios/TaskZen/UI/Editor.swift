@@ -49,6 +49,7 @@ private struct Basics: View {
         }
         Toggle(isOn: $item.pinned) { Label("Pinned", systemImage: "pin") }
         DayPicker(label: "Due", day: $item.due)
+        ReminderControls(item: $item)
         DayPicker(label: "Start", day: Binding(get: { item.day("start_date") }, set: { item.setDay("start_date", $0) }))
     }
 }

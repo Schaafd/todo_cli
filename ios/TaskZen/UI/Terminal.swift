@@ -192,7 +192,8 @@ struct Terminal: View {
                     Text("INSPECT / \(String(id))").foregroundStyle(Color.lilac)
                     Text(item.title).font(.system(.headline, design: .monospaced))
                     Text(item.status.rawValue).foregroundStyle(Color.sky)
-                    if let due = item.due { Text("!\(due)") }
+                    if let due = item.deadline() { Text("!\(due)") }
+                    if let lead = item.alertLead { Label(lead.title, systemImage: "bell") }
                     Text("#\(item.project)").foregroundStyle(Color.jade)
                     ForEach(["description", "tags", "context", "assignees", "notes"], id: \.self) { key in
                         let value = item.text(key).nonempty ?? item.strings(key).joined(separator: ", ")
@@ -262,6 +263,27 @@ private struct TerminalRow: View {
         }
     }
 
+    private var spokenDate: String {
+        let deadline = item.deadline(now: desk.date) ?? "No due date"
+        return deadline + (item.alertLead.map { ", reminder " + $0.title } ?? "")
+    }
+
+    private var metadata: some View {
+        let deadline = item.deadline(now: desk.date) ?? ""
+        let fallback = String(item.id) + " #" + item.project + " " + deadline
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                Text(String(item.id)).foregroundStyle(Color.dim)
+                Text("#\(item.project)").lineLimit(1).foregroundStyle(Color.sky)
+                if let due = item.due {
+                    Text(deadline).foregroundStyle(item.open && due < today ? Color.coral : Color.lilac)
+                }
+                if item.alertLead != nil { Image(systemName: "bell").foregroundStyle(Color.sun) }
+            }.fixedSize(horizontal: true, vertical: false)
+            Text(fallback).foregroundStyle(Color.sky).multilineTextAlignment(.leading)
+        }.font(.system(.caption, design: .monospaced))
+    }
+
     var body: some View {
         HStack(alignment: type.isAccessibilitySize ? .top : .center, spacing: 1) {
             RoundedRectangle(cornerRadius: 2).fill(selected ? Color.jade : .clear).frame(width: 3)
@@ -278,26 +300,15 @@ private struct TerminalRow: View {
                         if !type.isAccessibilitySize { badges }
                     }
                     if type.isAccessibilitySize { badges.font(.system(.caption, design: .monospaced)) }
-                    if !library.settings.compact {
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 8) {
-                                Text(String(item.id)).foregroundStyle(Color.dim)
-                                Text("#\(item.project)").lineLimit(1).foregroundStyle(Color.sky)
-                                if let due = item.due {
-                                    Text(Day.short(due, now: desk.date))
-                                        .foregroundStyle(item.open && due < today ? Color.coral : Color.lilac).lineLimit(1)
-                                }
-                            }
-                            Text("\(String(item.id)) #\(item.project) \(item.due ?? "")")
-                                .foregroundStyle(Color.sky).multilineTextAlignment(.leading)
-                        }.font(.system(.caption, design: .monospaced))
+                    if !library.settings.compact || item.clock != nil {
+                        metadata
                     }
                 }.padding(.vertical, 10).padding(.trailing, 10).frame(minHeight: 45).contentShape(Rectangle())
             }
             .buttonStyle(.plain).contextMenu { ItemMenu(item: item) }
             .accessibilityActions { ItemMenu(item: item) }
             .accessibilityLabel("Task \(String(item.id)), \(item.title), \(item.priority.label), \(item.status.label), \(item.project)\(item.pinned ? ", pinned" : "")")
-            .accessibilityValue(item.due.map { "Due \(Day.short($0, now: desk.date))" } ?? "No due date")
+            .accessibilityValue(spokenDate)
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityHint(wide && !selected ? "Select this row" : "Edit task")
             .accessibilityIdentifier("task-\(item.id)")

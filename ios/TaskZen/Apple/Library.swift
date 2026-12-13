@@ -90,6 +90,7 @@ final class Library: ObservableObject {
     @Published var syncProblem: String?
 
     let reminders = Reminders()
+    let alerts = TaskAlerts()
     private var disk: VaultDisk?
     private var scheduled: Task<Void, Never>?
     private var focusAlarm: Task<Void, Never>?
@@ -137,6 +138,7 @@ final class Library: ObservableObject {
         let sessionChanged = vault.session != next.session
         if changed { generation += 1 }
         vault = next
+        if changed { alerts.refresh(next) }
         if sessionChanged { stalledSession = nil; scheduleFocus() }
     }
 
@@ -168,8 +170,19 @@ final class Library: ObservableObject {
     @discardableResult
     func edit(_ label: String, _ body: (inout Book) throws -> Void) -> Bool {
         let previous = revision
+        let before = book
         let saved = transaction(bookValidated: true) { try $0.edit(label, action: body) }
-        if saved && revision != previous { inform(label, undo: true) }
+        if saved && revision != previous {
+            inform(label, undo: true)
+            if book.items.values.contains(where: { item in
+                guard item.open, item.alertLead != nil, let when = item.alertInstant, when > Date.now else { return false }
+                let old = before.items[item.id]
+                return old?.open != true || old?.alertInstant != when
+            }) {
+                if alerts.access == .off { inform("Saved · Enable notifications in Settings for alerts", undo: true) }
+                else if alerts.access == .unknown { alerts.refresh(vault, request: true) }
+            }
+        }
         return saved
     }
 
@@ -201,6 +214,7 @@ final class Library: ObservableObject {
             stalledSession = nil
             scheduleFocus()
             generation += 1
+            alerts.refresh(vault)
             inform("Restored locally. Sync is disconnected.")
         } catch { self.error = error.localizedDescription }
     }
@@ -208,7 +222,10 @@ final class Library: ObservableObject {
     func setActive(_ active: Bool) {
         self.active = active
         scheduleFocus()
-        if active { scheduleSync(delay: 0.3) } else { scheduled?.cancel() }
+        if active {
+            if blocked == nil { alerts.refresh(vault) }
+            scheduleSync(delay: 0.3)
+        } else { scheduled?.cancel() }
     }
 
     func scheduleSync(delay: Double = 1.2) {

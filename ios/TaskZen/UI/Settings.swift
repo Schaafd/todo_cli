@@ -29,6 +29,7 @@ struct SettingsView: View {
                 }.accessibilityIdentifier("sync-settings")
                 NavigationLink { Insights() } label: { Label("Activity", systemImage: "chart.bar") }
             }
+            AlertSettings(alerts: library.alerts)
             Section("Workspace") {
                 Toggle("Daily reflections", isOn: library.binding(\.quotes))
                 Toggle("Compact rows", isOn: library.binding(\.compact))

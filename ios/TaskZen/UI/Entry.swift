@@ -91,7 +91,8 @@ struct QuickEntry: View {
 
     private func details(_ item: Item) -> String {
         var parts = [library.book.label(item.project)]
-        if let due = item.due { parts.append(Day.short(due)) }
+        if let due = item.deadline() { parts.append(due) }
+        if let lead = item.alertLead { parts.append("Reminder · " + lead.title) }
         if item.pinned { parts.append("Pinned") }
         if item.priority != .medium { parts.append(item.priority.label) }
         if let minutes = item.estimate { parts.append("\(minutes) min") }

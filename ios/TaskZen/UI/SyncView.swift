@@ -321,7 +321,7 @@ private struct ReviewChanges: View {
                     Text(label).font(.caption.weight(.semibold))
                     if let item {
                         Text(item.title).foregroundStyle(.primary)
-                        Text("\(item.project) · \(item.priority.label) · \(item.status.label) · \(item.due ?? "No date")")
+                        Text("\(item.project) · \(item.priority.label) · \(item.status.label) · \(item.deadline() ?? "No date")")
                             .foregroundStyle(.secondary).font(.footnote)
                         if review.isDrive {
                             if !item.text("description").isEmpty { Text(item.text("description")).font(.footnote) }
@@ -382,7 +382,8 @@ private struct PlannedChanges: View {
                     DisclosureGroup {
                         LabeledContent("Status", value: task.status.label)
                         LabeledContent("Priority", value: task.priority.label)
-                        if let due = task.due { LabeledContent("Due day", value: due) }
+                        if let due = task.deadline() { LabeledContent("Due", value: due) }
+                        if let lead = task.alertLead { LabeledContent("Reminder", value: lead.title) }
                         if review.isDrive {
                             if let markdown = try? Markdown.line(task) {
                                 Text(markdown).font(.system(.footnote, design: .monospaced)).textSelection(.enabled)

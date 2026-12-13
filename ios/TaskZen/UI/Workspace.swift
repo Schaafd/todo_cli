@@ -102,6 +102,11 @@ struct Workspace: View {
         .onReceive(tick) { _ in
             if phase == .active { desk.refreshDate(); library.pulse() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            desk.refreshDate()
+            if library.blocked == nil { library.alerts.refresh(library.vault) }
+        }
+        .modifier(OpenFromAlert(alerts: library.alerts))
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
             if !library.vault.routes.isEmpty { library.scheduleSync() }
         }
