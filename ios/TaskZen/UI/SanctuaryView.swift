@@ -36,6 +36,7 @@ struct Wordmark: View {
                 Button { desk.show(.sync) } label: { Label("Sync & backup", systemImage: "icloud") }
                 Button { desk.show(.settings) } label: { Label("Settings", systemImage: "gearshape") }
                 Divider()
+                Button { desk.show(.batch(.tasks, "")) } label: { Label("Add multiple tasks", systemImage: "text.badge.plus") }
                 Button { desk.openEditor() } label: { Label("Full editor", systemImage: "square.and.pencil") }
                 Button { library.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
                     .disabled(library.vault.history.isEmpty)
@@ -135,7 +136,10 @@ struct Dock: View {
                     .shadow(color: desk.scene.highlight.opacity(0.22), radius: 14, y: 4)
             }
             .buttonStyle(.plain).accessibilityLabel("Add task").accessibilityIdentifier("quick")
-            .contextMenu { Button("Full editor") { desk.openEditor() } }
+            .contextMenu {
+                Button("Add multiple tasks") { desk.show(.batch(.tasks, "")) }
+                Button("Full editor") { desk.openEditor() }
+            }
         }
         .frame(maxWidth: 465)
         .padding(.horizontal, compact ? 12 : 20).padding(.top, 9).padding(.bottom, 10)

@@ -75,6 +75,7 @@
 		58EFB462201F4D105318E83E /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = F62DA0084E6771BB85F3A549 /* Studio.swift */; };
 		1D252A139EDF7F462FEA0A2A /* Portal.metal in Sources */ = {isa = PBXBuildFile; fileRef = D94908853EBA4AB7A9FEDE75 /* Portal.metal */; };
 		8E71974D1416E09C1D0F18A0 /* PortalPass.swift in Sources */ = {isa = PBXBuildFile; fileRef = E56017A814207C1D37AEC245 /* PortalPass.swift */; };
+		7320BB4268E73F96DF9BD1D0 /* QuickEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 772E2633CBA3D9AC6250AB46 /* QuickEntry.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -165,6 +166,7 @@
 		F62DA0084E6771BB85F3A549 /* Studio.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
 		D94908853EBA4AB7A9FEDE75 /* Portal.metal */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.metal; path = Portal.metal; sourceTree = "<group>"; };
 		E56017A814207C1D37AEC245 /* PortalPass.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PortalPass.swift; sourceTree = "<group>"; };
+		772E2633CBA3D9AC6250AB46 /* QuickEntry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = QuickEntry.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -279,6 +281,7 @@
 				F62DA0084E6771BB85F3A549 /* Studio.swift */,
 				D94908853EBA4AB7A9FEDE75 /* Portal.metal */,
 				E56017A814207C1D37AEC245 /* PortalPass.swift */,
+				772E2633CBA3D9AC6250AB46 /* QuickEntry.swift */,
 				1F021663DFF9FFC7BA54AB8E /* Atmosphere.swift */,
 				1DC32699322C70C8C6EBA11A /* CalmList.swift */,
 				CF724214387D10B37BEE5C1A /* Desk.swift */,
@@ -544,6 +547,7 @@
 				58EFB462201F4D105318E83E /* Studio.swift in Sources */,
 				1D252A139EDF7F462FEA0A2A /* Portal.metal in Sources */,
 				8E71974D1416E09C1D0F18A0 /* PortalPass.swift in Sources */,
+				7320BB4268E73F96DF9BD1D0 /* QuickEntry.swift in Sources */,
 				3139BF7D8C68796046C63701 /* Atmosphere.swift in Sources */,
 				EEB87F370A31C13B18A418EC /* CalmList.swift in Sources */,
 				79707EEB4B95E717C1C96090 /* Desk.swift in Sources */,

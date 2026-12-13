@@ -19,7 +19,9 @@ enum BatchCapture {
             text.replaceSubrange(split, with: "\n")
         }
         // An ordinary sentence like “buy bread and butter” stays together.
-        let clause = #"(?i)(?:,?\s+(?:and\s+)?then\s+|[;•\r]\s*|\.\s+(?=(?:next,?\s+)?(?:\#(verbs))\b)|(?:,\s*(?:and\s+)?|\s+and\s+)(?=(?:\#(verbs))\b))"#
+        // “and remind me 30 minutes before” belongs to the previous task.
+        let relativeAlert = #"(?:remind|alert)(?:\s+me)?\s+(?:on\s+time|(?:(?:\d+|a|an|one|the)\s*)?(?:minutes?|mins?|hours?|days?|weeks?)\s+(?:before|early|ahead))"#
+        let clause = #"(?i)(?:,?\s+(?:and\s+)?then\s+|[;•\r]\s*|\.\s+(?=(?:next,?\s+)?(?:\#(verbs))\b)|(?:,\s*(?:and\s+)?|\s+and\s+)(?!\#(relativeAlert))(?=(?:\#(verbs))\b))"#
         text = text.replacingOccurrences(of: clause, with: "\n", options: .regularExpression)
         var parts = text.components(separatedBy: "\n")
         if kind == .steps, let heading = parts.first {
@@ -33,6 +35,21 @@ enum BatchCapture {
             $0.trimmed.replacingOccurrences(of: #"(?i)^(?:[-*]\s+(?:\[[ x]\]\s+)?|\d+[.)]\s+|next,\s+)"#,
                                            with: "", options: .regularExpression).trimmed.nonempty
         }
+    }
+
+    /// A task that already exists supplies the parent. Apply the same step
+    /// delimiters to every clause without using a synthetic parent task.
+    static func splitChildren(_ text: String) -> [String] {
+        split(text.replacingOccurrences(of: #"(?i),\s+(?:and\s+)?|\s+and\s+"#,
+                                        with: "\n", options: .regularExpression), kind: .tasks)
+    }
+
+    static func children(_ lines: [String], project: String, literal: Bool, now: Date = .now) throws -> [Item] {
+        let items = try prepare(lines, kind: .tasks, project: project, lens: .open, literal: literal, now: now)
+        guard items.allSatisfy({ $0.project == project }) else {
+            throw ZenError("A subtask belongs in its parent’s project.")
+        }
+        return items
     }
 
     static func prepare(_ lines: [String], kind: CaptureKind, project: String, lens: Lens,

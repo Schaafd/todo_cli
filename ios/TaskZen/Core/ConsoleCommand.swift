@@ -41,6 +41,7 @@ enum ConsoleCommand: Equatable {
     case action(String, Int?, scope: String? = nil)
     case update(Int, CommandFields)
     case search(String)
+    case batch(CaptureKind, String)
     case global(String)
 
     static func parse(_ source: String, now: Date = .now) throws -> ConsoleCommand {
@@ -54,6 +55,9 @@ enum ConsoleCommand: Equatable {
                        "find": "search", "s": "search", "e": "edit", "t": "today", "cd": "project",
                        "u": "undo", "?": "help", "--help": "help", "q": "calm", "r": "sync"]
         let op = aliases[verb] ?? verb
+        if op == "batch" || op == "steps" {
+            return .batch(op == "steps" ? .steps : .tasks, tail)
+        }
         if op == "search" {
             // Let the query parser handle its own quoted phrases and operators.
             let filter = tail.replacingOccurrences(of: "“", with: "\"").replacingOccurrences(of: "”", with: "\"")

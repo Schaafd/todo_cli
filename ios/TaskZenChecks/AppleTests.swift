@@ -281,6 +281,29 @@ final class AppleTests: XCTestCase {
     }
 
     @MainActor
+    func testBatchReviewIsAtomicAcrossEntitlementAndSyncChanges() throws {
+        let library = Library(preview: Vault())
+        let desk = Desk(library)
+        let plan = try BatchCapture.prepare(["Plan dinner", "Book a table tomorrow at 4 pm", "Invite Kai"],
+                                            kind: .steps, project: "personal", lens: .open, literal: false)
+        library.plus.useSample(unlocked: false)
+        XCTAssertFalse(desk.addBatch(plan))
+        XCTAssertTrue(library.book.items.isEmpty)
+        library.error = nil
+        XCTAssertTrue(desk.addBatch(try BatchCapture.prepare(["Buy milk", "Call Sam"], kind: .tasks,
+                                                             project: "home", lens: .open, literal: false)))
+        XCTAssertEqual(library.book.items.count, 2)
+        library.plus.useSample(unlocked: true)
+        XCTAssertTrue(desk.addBatch(plan))
+        XCTAssertEqual(desk.selection, 3)
+        XCTAssertEqual(library.book.children(of: 3).count, 2)
+        XCTAssertEqual(library.book.items[4]?.clock, "16:00")
+        XCTAssertEqual(library.book.items[4]?.alertLead, .onTime)
+        library.undo()
+        XCTAssertEqual(library.book.items.count, 2)
+    }
+
+    @MainActor
     func testFreeWorkspaceKeepsChildrenAndRefusesNewOnes() throws {
         var initial = Vault()
         try initial.book.save(Item("Garden", id: 1))

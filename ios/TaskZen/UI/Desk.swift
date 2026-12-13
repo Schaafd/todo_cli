@@ -4,6 +4,7 @@ struct Panel: Identifiable {
     enum Kind {
         case editor(Item?, Item?)
         case details(Int)
+        case batch(CaptureKind, String)
         case settings, sync, search, quick, command, focus, help, insights, sound, project
     }
     let id = UUID()
@@ -236,6 +237,17 @@ final class Desk: ObservableObject {
         return false
     }
 
+    func addBatch(_ rows: [Item]) -> Bool {
+        var first = library.book.next
+        let steps = rows.contains { $0.parent != nil }
+        let label = steps ? "Added task with \(rows.count - 1) steps" : "Added \(rows.count) tasks"
+        if library.edit(label, { book in first = try book.insertBatch(rows) }) {
+            revealItem(first)
+            return true
+        }
+        return false
+    }
+
     func revealItem(_ id: Int) {
         guard let item = library.book.items[id] else { return }
         if !agenda.rows.contains(where: { $0.id == id }) {
@@ -327,7 +339,9 @@ final class Desk: ObservableObject {
         default:
             switch input {
             case "g", "G": move(input == "G" || press.modifiers.contains(.shift) ? agenda.rows.count : 0, absolute: true)
-            case "a": show(.quick)
+            case "a", "A":
+                if input == "A" || press.modifiers.contains(.shift) { show(.batch(.tasks, "")) }
+                else { show(.quick) }
             case "n": openEditor()
             case "/": show(.search)
             case "u": library.undo()

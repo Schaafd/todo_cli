@@ -324,6 +324,15 @@ struct Editor: View {
                     }.buttonStyle(.borderless).accessibilityLabel("Stage subtask")
                         .disabled(freshTitle.trimmed.isEmpty)
                 }.id("subtask-row")
+                NavigationLink {
+                    QuickEntry(kind: .steps, project: draft.task.project) { items in
+                        for task in items {
+                            children.append(ChildDraft(original: nil, values: FormValues(task)))
+                        }
+                    }
+                } label: {
+                    Label("Generate steps from text", systemImage: "text.badge.plus")
+                }.accessibilityIdentifier("generate-steps")
             } else {
                 Button { paywall = .subtasks } label: {
                     HStack {

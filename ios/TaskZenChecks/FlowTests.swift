@@ -41,6 +41,31 @@ final class FlowTests: XCTestCase {
     }
 
     @MainActor
+    func testFreeBatchAndUpgradePreserveTheDraft() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        app.launchArguments = ["--zen-blank", "--zen-reset", "-AppleLanguages", "(en)"]
+        app.launch()
+        tap(app, "quick")
+        let note = "Buy stamps tomorrow at 4 pm then call Kai"
+        enter(app, note, inField: "capture")
+        tap(app, "capture-Subtasks")
+        tap(app, "close-plus")
+        XCTAssertTrue(app.textFields["capture"].waitForExistence(timeout: 6))
+        XCTAssertEqual(app.textFields["capture"].value as? String, note)
+        tap(app, "capture-Multiple")
+        tap(app, "save-quick")
+        XCTAssertTrue(app.staticTexts["Task 1"].waitForExistence(timeout: 6))
+        tap(app, "save-quick")
+        XCTAssertTrue(app.buttons["task-1"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["task-2"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["task-1"].label.localizedCaseInsensitiveContains("Buy stamps"))
+        XCTAssertTrue(app.buttons["task-2"].label.localizedCaseInsensitiveContains("call Kai"))
+        XCTAssertFalse(app.buttons["task-3"].exists)
+    }
+
+    @MainActor
     func testKeyboardSubtaskShortcutSavesWithParent() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -178,6 +178,7 @@ private struct PanelHost: View {
         NavigationStack {
             switch panel.kind {
             case .quick: QuickEntry()
+            case .batch(let kind, let input): QuickEntry(kind: kind, text: input)
             case .editor(let original, let seed):
                 Editor(existing: original, starting: seed ?? starting, project: desk.project ?? "inbox", book: library.book)
             case .command: CommandPrompt()

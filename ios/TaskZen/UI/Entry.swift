@@ -1,112 +1,5 @@
 import SwiftUI
 
-struct QuickEntry: View {
-    @EnvironmentObject private var desk: Desk
-    @EnvironmentObject private var library: Library
-    @Environment(\.dismiss) private var dismiss
-    @State private var input = ""
-    @Environment(\.dynamicTypeSize) private var type
-    @State private var literal = false
-    @State private var submitted = false
-    @FocusState private var focused: Bool
-
-    private var preview: Result<Item, Error> { Result { try desk.draft(input, literal: literal) } }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                TextField("What’s on your mind?", text: $input)
-                    .font(desk.terminal ? .system(.title3, design: .monospaced) : .title3)
-                    .focused($focused).submitLabel(.done).onSubmit { submit() }
-                    .autocorrectionDisabled().accessibilityIdentifier("capture")
-                    .padding(.horizontal, 16).frame(minHeight: 57)
-                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
-                if !literal {
-                    ScrollView(.horizontal) {
-                        HStack {
-                            token("Today", "due today")
-                            token("Tomorrow", "due tomorrow")
-                            token("Pin", "[pin]")
-                            token("High", "~high")
-                            token("15 min", "est:15m")
-                            ForEach(library.book.projectNames.filter { !$0.contains(" ") }.prefix(10), id: \.self) {
-                                token("#" + $0, "#" + $0)
-                            }
-                        }
-                    }.scrollIndicators(.hidden)
-                }
-                if input.trimmed.isEmpty {
-                    Text(literal ? "Keep the words exactly as typed." : "Try “Buy seeds #garden due Friday ~high @errands”")
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                } else {
-                    switch preview {
-                    case let .success(task):
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(task.title).font(.headline)
-                            Text(details(task)).font(.subheadline).foregroundStyle(desk.scene.highlight)
-                        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
-                    case let .failure(error):
-                        Text(error.localizedDescription).foregroundStyle(Color.sun).font(.callout)
-                    }
-                }
-                Divider()
-                let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
-                layout {
-                    Button("Full editor") {
-                        if input.trimmed.isEmpty { desk.replacePanel(with: .editor(nil, nil)) }
-                        else if let task = try? preview.get() { desk.replacePanel(with: .editor(nil, task)) }
-                        else { library.error = "Check the preview, or switch off recognition to use the literal title." }
-                    }.frame(minHeight: 44)
-                    if !type.isAccessibilitySize { Spacer() }
-                    Toggle("Recognize fields", isOn: Binding(get: { !literal }, set: { literal = !$0 }))
-                        .font(.footnote).fixedSize(horizontal: !type.isAccessibilitySize, vertical: true)
-                }
-            }.padding(20)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .interactiveDismissDisabled(!input.trimmed.isEmpty)
-        .navigationTitle("Add task").navigationBarTitleDisplayMode(.inline)
-        .onAppear { focused = true }
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Add", action: submit).disabled((try? preview.get()) == nil)
-                    .keyboardShortcut(.defaultAction).accessibilityIdentifier("save-quick")
-            }
-        }
-    }
-
-    private func token(_ title: String, _ value: String) -> some View {
-        Button(title) {
-            if value.hasPrefix("due ") {
-                input = input.replacingOccurrences(of: #"(?i)\bdue (today|tomorrow)\b"#, with: "", options: .regularExpression)
-            } else if value.hasPrefix("#") {
-                input = input.replacingOccurrences(of: #"(?<!\S)#[^\s]+"#, with: "", options: .regularExpression)
-            }
-            input = (input.trimmed + " " + value).trimmed + " "
-            focused = true
-        }
-        .font(.subheadline).buttonStyle(.bordered).buttonBorderShape(.capsule).frame(minHeight: 44)
-    }
-
-    private func details(_ item: Item) -> String {
-        var parts = [library.book.label(item.project)]
-        if let due = item.deadline() { parts.append(due) }
-        if let lead = item.alertLead { parts.append("Reminder · " + lead.title) }
-        if item.pinned { parts.append("Pinned") }
-        if item.priority != .medium { parts.append(item.priority.label) }
-        if let minutes = item.estimate { parts.append("\(minutes) min") }
-        if !item.recurrence.isEmpty { parts.append(item.recurrence) }
-        parts += (item.strings("tags") + item.strings("context")).map { "@\($0)" }
-        parts += item.strings("assignees").map { "+\($0)" }
-        return parts.joined(separator: " · ")
-    }
-    private func submit() {
-        guard !submitted, let value = try? preview.get() else { return }
-        if desk.add(value) { submitted = true; dismiss() }
-    }
-}
-
 struct FindPanel: View {
     @EnvironmentObject private var desk: Desk
     @EnvironmentObject private var library: Library
@@ -275,13 +168,15 @@ struct CommandPrompt: View {
     private var examples: [String] {
         var options = ["add Plan a walk #weekend due Friday", "today", "search is:open (is:overdue OR due:today)"]
         if let id = desk.selection { options.insert(contentsOf: ["done \(id)", "edit \(id)", "pin \(id)"], at: 1) }
-        return options + ["list --pinned", "quick Take five --due tomorrow --dry-run", "projects", "undo", "sync", "help"]
+        return options + ["batch Call Kai tomorrow at 4 pm then book a train", "steps Plan a hike: pack lunch, fill bottle", "list --pinned", "quick Take five --due tomorrow --dry-run", "projects", "undo", "sync", "help"]
     }
 
     private func execute() {
         do {
             let command = try ConsoleCommand.parse(text)
             switch command {
+            case .batch(let kind, let input):
+                desk.replacePanel(with: .batch(kind, input))
             case .create(let title, let literal, let fields):
                 let item = try desk.draft(title, literal: literal, fields: fields)
                 if fields.preview { desk.replacePanel(with: .editor(nil, item)); return }
@@ -331,7 +226,7 @@ struct CommandPrompt: View {
             case .global(let name):
                 switch name {
                 case "undo": library.undo()
-                case "calm": library.preference(\.mode, .calm)
+                case "calm": if desk.terminal { desk.toggleMode() }
                 case "sort": desk.cycleSort()
                 case "projects": desk.showProjects = true; desk.portal = true
                 case "focus": desk.replacePanel(with: .focus); return

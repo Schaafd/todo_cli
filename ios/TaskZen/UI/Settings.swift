@@ -92,6 +92,7 @@ struct ShortcutsView: View {
                 shortcut("g / G", "First / last row")
                 shortcut("Page ↑ ↓", "Move seven rows")
                 shortcut("a / n", "Quick add / full editor")
+                shortcut("Shift+A", "Add multiple tasks")
                 shortcut("Enter / e", "Edit")
                 shortcut("i", "Details")
                 shortcut("Space / x", "Complete or reopen")
@@ -108,11 +109,13 @@ struct ShortcutsView: View {
             }
             Section("Quick add") {
                 Text("Read proofs #studio @print +Kai ~high due Friday est:25m [pin]").font(.system(.callout, design: .monospaced))
+                Text("Try “Pay all my bills tomorrow at 4 pm” for an alert at four. Add “30 minutes before” to get the alert at 3:30 instead.")
+                Text("Choose Multiple for a pasted list or separate tasks with “then”. In Subtasks, try “Plan dinner: invite Sam, choose a menu, buy groceries”. Edit each suggestion before you save. One Undo reverses the batch.")
                 Text("Use # for projects, @ for tags, + for people and ~ for priority. @home, @work, @phone, @computer, @office, @errands and @online are contexts. Use tag:home to force a tag.")
                 Text("Add %daily, %weekdays, %weekly, %monthly or %yearly for a repeating task. Turn off field recognition to keep the entire title literal.")
             }
             Section("Commands") {
-                ForEach(["add Take a walk #health due today", "quick Keep @work literal", "list -p studio --pinned",
+                ForEach(["add Take a walk #health due today", "batch Buy bread then call Kai", "steps Weekend: pack, book a train", "quick Keep @work literal", "list -p studio --pinned",
                          "add Read --due Friday --dry-run", "show 12", "edit 12 Proof cover", "edit 12 --priority high --due none", "done 12", "reopen 12", "pin 12", "delete 12",
                          "search is:open (due:today OR is:overdue)", "today", "week", "completed", "undo", "sync", "calm"], id: \.self) {
                     Text($0).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
