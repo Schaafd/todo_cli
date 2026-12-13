@@ -69,7 +69,7 @@ struct CalmHero: View {
                     .padding(.bottom, 8).accessibilityAddTraits(.isHeader)
             }
             Button {
-                withAnimation(desk.motion == .off ? nil : .easeInOut(duration: 0.35)) { desk.portal = true }
+                desk.portal = true
             } label: {
                 HStack(spacing: 11) {
                     Text(desk.currentName).font(.system(size: min(height > 112 ? 61 : 32, large), weight: .regular, design: .serif))

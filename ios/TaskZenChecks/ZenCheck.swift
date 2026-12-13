@@ -211,6 +211,8 @@ enum ZenCheck {
         check(Sanctuary.originals.count == 4 && gallery.filter { !$0.premium } == Sanctuary.originals)
         check(gallery.allSatisfy { Sanctuary.originals.contains($0.music) && !$0.title.isEmpty })
         check(PortalStyle.allCases.filter { !$0.warps } == [.dissolve, .off] && PortalStyle.off.duration == 0)
+        check(PortalStyle.allCases.allSatisfy { $0 == .off || (0.1...0.5).contains($0.duration) })
+        check(PortalStyle.dissolve.duration < PortalStyle.ripple.duration)
         var p = Preferences()
         // Old archives do not have list, board or animation fields.
         p = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p))

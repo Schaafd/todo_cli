@@ -14,9 +14,10 @@ struct Panel: Identifiable {
 }
 
 struct Pulse: Identifiable, Equatable {
+    static let duration = 0.58
     let id = UUID()
-    let start = Date.now
     let point: CGPoint
+    var amount = 0.0
 }
 
 @MainActor
@@ -37,7 +38,6 @@ final class Desk: ObservableObject {
     private var nextPanel: Panel.Kind?
     @Published var deletion: Item?
     @Published var pulse: Pulse?
-    private var waveTask: Task<Void, Never>?
     @Published var jump: Int?
     @Published var date = Date.now
     @Published var quoteOffset = 0
@@ -49,7 +49,7 @@ final class Desk: ObservableObject {
     @Published var picking = false
     @Published var picked: Set<Int> = []
     var reduceMotion = false
-    private var sceneTask: Task<Void, Never>?
+    private(set) var passage = 0
     private var lastAgenda: AgendaResult?
 
     init(_ library: Library) {
@@ -114,39 +114,41 @@ final class Desk: ObservableObject {
         picked = []
         selection = agenda.rows.first?.id
         jump = nil
-        if portal { withAnimation(motion == .off ? nil : .easeOut(duration: 0.24)) { portal = false } }
+        if portal { portal = false }
         transition(from: old, origin: origin, traveling: traveling)
     }
 
     func transition(from old: Sanctuary, origin: UnitPoint = .center, traveling: Bool = false) {
         sound.follow(scene, volume: library.settings.volume)
-        sceneTask?.cancel()
-        let duration = motion.duration
-        guard duration > 0 && (old != scene || traveling) else {
+        guard motion.duration > 0 && (old != scene || traveling) else {
             endTransition()
             return
         }
         // The new selection hasn't been drawn yet. Capture the previous
         // frame once, before SwiftUI commits this turn's view changes.
-        portalFrame = motion.warps && traveling && panel == nil ? surface.snapshot() : nil
+        // Rapid key repeats should never capture a partially warped frame.
+        portalFrame = motion.warps && traveling && panel == nil && previousScene == nil ? surface.snapshot() : nil
+        passage &+= 1
+        pulse = nil
         previousScene = old
         sceneOrigin = origin
         reveal = 0
-        sceneTask = Task { [weak self] in
-            do {
-                try await Task.sleep(for: .milliseconds(24))
-                try Task.checkCancellation()
-                withAnimation(.easeInOut(duration: duration)) { self?.reveal = 1 }
-                try await Task.sleep(for: .seconds(duration + 0.06))
-                try Task.checkCancellation()
-                self?.endTransition()
-            } catch {}
+    }
+
+    // Start once the initial state has mounted. Never wait on an arbitrary
+    // timer or let an older animation clear the next navigation.
+    func playTransition(_ id: Int) {
+        guard passage == id, previousScene != nil, reveal == 0 else { return }
+        let curve = Animation.timingCurve(0.18, 0.52, 0.48, 0.98, duration: motion.duration)
+        withAnimation(curve, completionCriteria: .logicallyComplete) {
+            reveal = 1
+        } completion: { [weak self] in
+            if self?.passage == id { self?.endTransition() }
         }
     }
 
     func endTransition() {
-        sceneTask?.cancel()
-        sceneTask = nil
+        passage &+= 1
         portalFrame = nil
         if previousScene != nil { previousScene = nil }
         if reveal != 1 { reveal = 1 }
@@ -225,17 +227,16 @@ final class Desk: ObservableObject {
     func complete(at point: CGPoint? = nil) {
         sound.complete(library.settings)
         if library.settings.ripples && !reduceMotion {
-            waveTask?.cancel()
-            let wave = Pulse(point: point ?? .zero)
-            pulse = wave
-            // The animation belongs to the completion, even if the source
-            // row disappears or the display changes size during that frame.
-            waveTask = Task { [weak self] in
-                do {
-                    try await Task.sleep(for: .milliseconds(1300))
-                    if self?.pulse?.id == wave.id { self?.pulse = nil }
-                } catch {}
-            }
+            pulse = Pulse(point: point ?? .zero)
+        }
+    }
+
+    func playPulse(_ id: UUID) {
+        guard pulse?.id == id, pulse?.amount == 0 else { return }
+        withAnimation(.timingCurve(0.20, 0.50, 0.45, 0.96, duration: Pulse.duration)) {
+            pulse?.amount = 1
+        } completion: { [weak self] in
+            if self?.pulse?.id == id { self?.pulse = nil }
         }
     }
 

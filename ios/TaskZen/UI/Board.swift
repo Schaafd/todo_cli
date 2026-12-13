@@ -86,7 +86,7 @@ struct BoardView: View {
     }
 
     private func go(to status: StateOfTask) {
-        withAnimation(desk.motion == .off ? nil : .easeInOut(duration: 0.24)) { visible = status }
+        withAnimation(desk.motion == .off ? nil : .easeOut(duration: 0.16)) { visible = status }
     }
 
     private var header: some View {

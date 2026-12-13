@@ -35,6 +35,7 @@ struct Workspace: View {
                         .allowsHitTesting(!desk.portal)
                     if let pulse = desk.pulse, !reduced {
                         CompletionWave(pulse: pulse, color: desk.terminal ? Color.jade : desk.scene.highlight)
+                            .onAppear { desk.playPulse(pulse.id) }
                             .id(pulse.id)
                     }
                     if let message = library.notice, !desk.portal {
@@ -53,8 +54,15 @@ struct Workspace: View {
             .onChange(of: size) { _, _ in
                 if desk.previousScene != nil { desk.endTransition() }
             }
-            .animation(desk.motion == .off ? nil : .easeInOut(duration: 0.28), value: desk.portal)
-            .animation(reduced ? nil : .easeInOut(duration: 0.30), value: library.notice?.id)
+            .animation(desk.motion == .off || desk.previousScene != nil ? nil : .easeOut(duration: 0.15),
+                       value: desk.portal)
+            .animation(reduced ? nil : .easeOut(duration: 0.15), value: library.notice?.id)
+            .background {
+                if desk.previousScene != nil {
+                    let passage = desk.passage
+                    Color.clear.onAppear { desk.playTransition(passage) }.id(passage)
+                }
+            }
         }
         // The keyboard belongs to a presented editor. Keep the workspace
         // behind it at its original size through the presentation.
@@ -106,7 +114,7 @@ struct Workspace: View {
         .onChange(of: phase) { _, state in
             library.setActive(state == .active)
             if state == .active { desk.refreshDate(); library.pulse() }
-            if state != .active { desk.endTransition() }
+            if state != .active { desk.endTransition(); desk.pulse = nil }
             if state == .background {
                 sound.stop()
                 desk.saveView()

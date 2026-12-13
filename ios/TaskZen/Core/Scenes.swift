@@ -99,10 +99,10 @@ enum PortalStyle: String, CaseIterable, Identifiable, Codable {
     }
     var duration: Double {
         switch self {
-        case .prism: return 0.83
-        case .vortex: return 0.92
-        case .ripple: return 0.76
-        case .dissolve: return 0.38
+        case .prism: return 0.38
+        case .vortex: return 0.42
+        case .ripple: return 0.46
+        case .dissolve: return 0.18
         case .off: return 0
         }
     }

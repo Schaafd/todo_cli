@@ -85,6 +85,10 @@ struct Scenery: View {
 
     var body: some View {
         GeometryReader { geo in
+            let drop = desk.previousScene == nil ? desk.pulse : nil
+            let rect = geo.frame(in: .named("workspace"))
+            let center = drop.map { $0.origin(in: rect) } ?? desk.sceneOrigin
+            let backdrop = desk.previousScene != nil && desk.portalFrame == nil
             ZStack {
                 if let old = desk.previousScene, desk.portalFrame == nil {
                     landscape(old, in: geo.size)
@@ -96,8 +100,9 @@ struct Scenery: View {
                         else { Aperture(origin: desk.sceneOrigin, amount: desk.reveal) }
                     }
             }
-            .modifier(PortalRefraction(style: desk.motion, origin: desk.sceneOrigin, size: geo.size,
-                                       amount: desk.previousScene == nil ? 1 : desk.reveal))
+            .modifier(PortalRefraction(style: drop == nil ? desk.motion : .ripple, origin: center,
+                                       size: geo.size, outgoing: false, completion: drop != nil,
+                                       amount: drop?.amount ?? (backdrop ? desk.reveal : 1)))
         }
         .accessibilityHidden(true).allowsHitTesting(false)
     }
@@ -138,54 +143,65 @@ struct Aperture: Shape {
     }
 }
 
-/// The overlay lives outside the list so a task can leave the current view
-/// immediately. SwiftUI interpolates three rings, with no per-frame app timer.
-struct CompletionWave: View {
-    var pulse: Pulse
-    var color: Color
-
-    var body: some View {
-        GeometryReader { proxy in
-            let size = proxy.size
-            let point = pulse.point == .zero ? CGPoint(x: size.width / 2, y: size.height / 2) : pulse.point
-            let extent = max(180, hypot(max(point.x, size.width - point.x), max(point.y, size.height - point.y)))
-            TimelineView(.animation(minimumInterval: 1.0 / 60)) { frame in
-                Wavefronts(phase: max(0, frame.date.timeIntervalSince(pulse.start)),
-                           extent: extent, color: color)
-                    .position(point)
-            }
-        }
-        .transition(.identity)
-        .accessibilityHidden(true)
-        .allowsHitTesting(false)
+extension Pulse {
+    // Touches use workspace coordinates. The photograph extends under
+    // the safe areas, so its local origin differs from the list's.
+    func origin(in rect: CGRect) -> UnitPoint {
+        guard point != .zero, rect.width > 0, rect.height > 0 else { return .center }
+        return UnitPoint(x: min(1, max(0, (point.x - rect.minX) / rect.width)),
+                         y: min(1, max(0, (point.y - rect.minY) / rect.height)))
     }
 }
 
-private struct Wavefronts: View {
-    let phase: Double
-    let extent: CGFloat
-    let color: Color
+/// Animate only these highlights and the photograph beneath the list. A
+/// completed row can disappear immediately without interrupting the water.
+struct CompletionWave: View, Animatable {
+    var pulse: Pulse
+    var color: Color
+    var animatableData: Double {
+        get { pulse.amount }
+        set { pulse.amount = newValue }
+    }
 
     var body: some View {
-        ZStack {
-            ForEach(0..<3, id: \.self) { index in
-                let t = min(1, max(0, (phase - Double(index) * 0.10) / 1.04))
-                let radius = 12 + (1 - pow(1 - t, 1.55)) * extent
-                let tint = color.opacity((1 - t) * (index == 0 ? 0.86 : 0.40))
-                Circle()
-                    .fill(RadialGradient(
-                        colors: [.clear, tint.opacity(index == 0 ? 0.18 : 0.08)],
-                        center: .center, startRadius: radius * 0.73, endRadius: radius))
-                    .overlay(Circle().stroke(tint, lineWidth: 1.9 - t))
-                    .frame(width: radius * 2, height: radius * 2)
+        let t = min(1, max(0, pulse.amount))
+        GeometryReader { proxy in
+            let size = proxy.size
+            let origin = pulse.origin(in: proxy.frame(in: .named("workspace")))
+            let center = CGPoint(x: origin.x * size.width, y: origin.y * size.height)
+            let reach = hypot(max(center.x, size.width - center.x), max(center.y, size.height - center.y))
+            Canvas { context, _ in
+                // A narrow sunlit edge with a darker hollow immediately behind it.
+                let spacing = min(125, max(56, min(size.width, size.height) * 0.21))
+                for i in 0..<3 {
+                    let radius = 8 + t * reach - CGFloat(i) * spacing
+                    guard radius > 0 else { continue }
+                    let fade = (1 - t) * min(1, radius / 24) * pow(0.62, Double(i))
+                    let diameter = radius * 2
+                    let circle = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius,
+                                                       width: diameter, height: diameter))
+                    let gradient = Gradient(stops: [
+                        .init(color: .clear, location: 0),
+                        .init(color: .black.opacity(0.12 * fade), location: 0.45),
+                        .init(color: color.opacity(0.22 * fade), location: 0.88),
+                        .init(color: .white.opacity(0.52 * fade), location: 1)
+                    ])
+                    context.fill(circle, with: .radialGradient(gradient, center: center,
+                                                              startRadius: max(0, radius - 26), endRadius: radius))
+                    context.stroke(circle, with: .color(color.opacity(fade * 0.8)), lineWidth: 1.2)
+                }
             }
             Image(systemName: "checkmark")
                 .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(Color.ink).frame(width: 26, height: 26)
                 .background(color, in: Circle())
-                .scaleEffect(0.9 + 0.26 * min(1, phase * 7))
-                .opacity(min(1, max(0, 1.25 - phase * 8)))
+                .scaleEffect(0.82 + 0.32 * min(1, t * 4))
+                .opacity(min(1, max(0, (0.55 - t) * 5)))
+                .position(center)
         }
+        .transition(.identity)
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
     }
 }
 
@@ -221,7 +237,7 @@ struct QuoteLine: View {
         let day = Day.calendar.ordinality(of: .day, in: .year, for: desk.date) ?? 1
         let quote = Self.lines[(day + desk.quoteOffset) % Self.lines.count]
         Button {
-            withAnimation(reduced ? nil : .easeInOut(duration: 0.48)) { desk.quoteOffset += 1 }
+            withAnimation(reduced ? nil : .easeOut(duration: 0.19)) { desk.quoteOffset += 1 }
         } label: {
             Text(quote).font(.subheadline).multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.93))
                 .id(quote).transition(.opacity).frame(minHeight: 44)

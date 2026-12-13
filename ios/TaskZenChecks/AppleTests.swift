@@ -126,6 +126,38 @@ final class AppleTests: XCTestCase {
     }
 
     @MainActor
+    func testInterruptedPortalAndCompletionKeepTheLatestSelection() throws {
+        var vault = Vault()
+        vault.preferences.haptics = false
+        vault.preferences.chime = false
+        let desk = Desk(Library(preview: vault))
+        desk.choose(.today)
+        let stale = desk.passage
+        desk.choose(.pinned)
+        desk.playTransition(stale)
+        XCTAssertEqual(desk.reveal, 0)
+        XCTAssertEqual(desk.lens, .pinned)
+        desk.endTransition()
+        XCTAssertNil(desk.portalFrame)
+        XCTAssertNil(desk.previousScene)
+        XCTAssertEqual(desk.reveal, 1)
+        desk.complete(at: CGPoint(x: 110, y: 80))
+        let first = try XCTUnwrap(desk.pulse)
+        XCTAssertEqual(first.origin(in: CGRect(x: 10, y: -20, width: 400, height: 200)), UnitPoint(x: 0.25, y: 0.5))
+        XCTAssertEqual(first.origin(in: .zero), .center)
+        XCTAssertLessThan(Pulse.duration, 0.65)
+        desk.complete()
+        desk.playPulse(first.id)
+        XCTAssertNotEqual(desk.pulse?.id, first.id)
+        XCTAssertEqual(desk.pulse?.amount, 0)
+        desk.choose(.open)
+        XCTAssertNil(desk.pulse)
+        desk.reduceMotion = true
+        desk.complete()
+        XCTAssertNil(desk.pulse)
+    }
+
+    @MainActor
     func testModeSwitchKeepsSelectionAndTaskState() throws {
         let library = Library(preview: Vault())
         let desk = Desk(library)
