@@ -18,6 +18,7 @@ struct SettingsView: View {
                     ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }.pickerStyle(.segmented)
                 NavigationLink { SoundView() } label: { Label("Scene & sound", systemImage: "photo") }
+                PortalPicker()
                 NavigationLink { SyncView() } label: {
                     HStack {
                         Label("Sync & backup", systemImage: "icloud")
@@ -71,74 +72,6 @@ struct SettingsView: View {
                 }
             }
         }.navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-struct SoundView: View {
-    @EnvironmentObject private var desk: Desk
-    @EnvironmentObject private var library: Library
-    @EnvironmentObject private var sound: Sound
-    @State private var volume = 0.42
-    @State private var applyProject = true
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                if let project = desk.project {
-                    Toggle("For \(library.book.label(project)) only", isOn: $applyProject)
-                }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 141), spacing: 14)], spacing: 20) {
-                    ForEach(Sanctuary.allCases) { scene in
-                        let active = scene == library.settings.scene(for: applyProject ? desk.project : nil)
-                        Button { set(scene) } label: {
-                            VStack(spacing: 6) {
-                                CircularPhoto(scene: scene, size: 119, active: active)
-                                Text(scene.title).font(.system(.headline, design: .serif)).foregroundStyle(.white)
-                                Text(scene.score).font(.footnote).foregroundStyle(.white.opacity(0.8))
-                            }.frame(maxWidth: .infinity)
-                        }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
-                            .accessibilityIdentifier("scene-" + scene.rawValue)
-                    }
-                }
-                Divider()
-                HStack(spacing: 18) {
-                    SurfaceButton(symbol: sound.playing ? "pause.fill" : "play.fill",
-                                  title: sound.playing ? "Pause" : "Play", tint: desk.scene.highlight, filled: true) {
-                        sound.toggle(desk.scene, volume: library.settings.volume)
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(desk.scene.score).font(.headline)
-                        Text(sound.playing ? "Playing on repeat" : "Ambient music").font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
-                HStack {
-                    Image(systemName: "speaker.fill")
-                    Slider(value: $volume, in: 0...1, onEditingChanged: { active in
-                        if !active { library.preference(\.volume, volume) }
-                    })
-                    .accessibilityLabel("Music volume").onChange(of: volume) { _, value in sound.setVolume(value) }
-                    Image(systemName: "speaker.wave.3.fill")
-                }
-                if let problem = sound.problem { Text(problem).font(.footnote).foregroundStyle(Color.sun) }
-                Text("Each scene has its own original score. Music is optional and stops when you leave Task Zen.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }.padding(22)
-        }
-        .navigationTitle("Scene & sound").navigationBarTitleDisplayMode(.inline)
-        .onAppear { volume = library.settings.volume }
-        .onDisappear { if volume != library.settings.volume { library.preference(\.volume, volume) } }
-    }
-    private func set(_ scene: Sanctuary) {
-        let old = desk.scene
-        library.change {
-            if applyProject, let project = desk.project {
-                $0.preferences.projects[project] = scene
-            } else {
-                $0.preferences.landscape = scene
-                if let project = desk.project { $0.preferences.projects[project] = nil }
-            }
-        }
-        desk.transition(from: old)
     }
 }
 

@@ -82,11 +82,13 @@ final class AppleTests: XCTestCase {
     @MainActor
     func testAssetsInTheAppBundle() throws {
         for scene in Sanctuary.allCases {
-            for suffix in [".jpg", "Wide.jpg"] {
-                let art = try XCTUnwrap(UIImage(named: scene.rawValue + suffix))
-                XCTAssertGreaterThanOrEqual(art.size.width * art.scale, 850)
+            if scene.photo {
+                for suffix in scene.premium ? [".jpg"] : [".jpg", "Wide.jpg"] {
+                    let art = try XCTUnwrap(UIImage(named: scene.rawValue + suffix))
+                    XCTAssertGreaterThanOrEqual(art.size.width * art.scale, 850)
+                }
             }
-            let song = try AVAudioPlayer(contentsOf: XCTUnwrap(Bundle.main.url(forResource: scene.rawValue, withExtension: "m4a")))
+            let song = try AVAudioPlayer(contentsOf: XCTUnwrap(Bundle.main.url(forResource: scene.music.rawValue, withExtension: "m4a")))
             XCTAssertGreaterThan(song.duration, 60)
         }
         let chime = try AVAudioPlayer(contentsOf: XCTUnwrap(Bundle.main.url(forResource: "Bloom", withExtension: "wav")))

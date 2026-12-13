@@ -1,26 +1,5 @@
 import Foundation
 
-enum Sanctuary: String, CaseIterable, Codable, Identifiable {
-    case tarn = "Tarn", grove = "Grove", tide = "Tide", dune = "Dune"
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .tarn: return "Stillwater"
-        case .grove: return "Cedar light"
-        case .tide: return "Moon tide"
-        case .dune: return "Amber dunes"
-        }
-    }
-    var score: String {
-        switch self {
-        case .tarn: return "First light"
-        case .grove: return "Under the canopy"
-        case .tide: return "Blue hour"
-        case .dune: return "Slow horizons"
-        }
-    }
-}
-
 enum Mode: String, CaseIterable, Codable {
     case calm = "Calm"
     case terminal = "Terminal"
@@ -30,6 +9,10 @@ struct Preferences: Equatable, Codable {
     var mode = Mode.calm
     var landscape = Sanctuary.tarn
     var projects: [String: Sanctuary] = [:]
+    // Optional fields let existing on-device workspaces decode unchanged.
+    var lists: [String: Sanctuary]?
+    var portalStyle: PortalStyle?
+    var board: Bool?
     var chime = true
     var haptics = true
     var ripples = true
@@ -46,7 +29,7 @@ struct Preferences: Equatable, Codable {
     /// manually chosen landscape is stable as more projects arrive.
     mutating func assignLandscapes(to added: Set<String>) {
         guard !added.isEmpty else { return }
-        let choices = Sanctuary.allCases.filter { $0 != landscape } + [landscape]
+        let choices = Sanctuary.originals.filter { $0 != landscape } + (landscape.premium ? [] : [landscape])
         var counts = Dictionary(grouping: projects.values, by: { $0 }).mapValues(\.count)
         for name in added.sorted() where projects[name] == nil && name != "inbox" {
             let scene = choices.min { counts[$0, default: 0] < counts[$1, default: 0] } ?? landscape
@@ -55,10 +38,6 @@ struct Preferences: Equatable, Codable {
         }
     }
 
-    func scene(for project: String?) -> Sanctuary {
-        guard let project else { return landscape }
-        return projects[project] ?? landscape
-    }
 }
 
 struct FocusSession: Codable, Equatable {

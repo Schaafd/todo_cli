@@ -90,10 +90,12 @@ struct Portals: View {
                             Text(lens.rawValue < 10 ? "[\(lens.rawValue)]" : "[·]").foregroundStyle(Color.jade)
                                 .font(.system(.body, design: .monospaced))
                         } else {
-                            Image(systemName: lens.icon).font(.system(size: 18, weight: .light))
-                                .foregroundStyle(chosen ? Color.ink : desk.scene.highlight)
-                                .frame(width: 35, height: 35)
-                                .background(chosen ? desk.scene.highlight : .white.opacity(0.07), in: Circle())
+                            CircularPhoto(scene: desk.background(lens, project: key), size: 36, active: chosen)
+                                .overlay {
+                                    Image(systemName: lens.icon).font(.system(size: 16, weight: .medium))
+                                        .foregroundStyle(.white).frame(width: 32, height: 32)
+                                        .background(.black.opacity(0.46), in: Circle())
+                                }
                         }
                         Text(lens.title).font(desk.terminal ? .system(.body, design: .monospaced) : .body)
                         Spacer(minLength: 0)
@@ -122,7 +124,7 @@ struct Portals: View {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: 12)], spacing: 25) {
                     ForEach(names, id: \.self) { name in
-                        ProjectTile(name: name, size: size, diameter: diameter, scene: library.settings.scene(for: name),
+                        ProjectTile(name: name, size: size, diameter: diameter, scene: desk.background(.open, project: name),
                                     count: desk.agenda.projectCounts[name, default: 0])
                     }
                     Button { desk.show(.project) } label: {
@@ -188,25 +190,23 @@ struct NewProject: View {
             TextField("Project name", text: $name)
                 .focused($naming).autocorrectionDisabled().submitLabel(.done)
                 .onSubmit(create)
-            Section("Landscape") {
-                ForEach(Sanctuary.allCases) { choice in
-                    Button {
-                        naming = false
-                        scene = choice
-                    } label: {
-                        HStack(spacing: 16) {
-                            CircularPhoto(scene: choice, size: 50, active: scene == choice)
-                            Text(choice.title).foregroundStyle(.primary)
-                            Spacer()
-                            if scene == choice { Image(systemName: "checkmark") }
-                        }
+            Section("Background") {
+                NavigationLink {
+                    ScrollView {
+                        SceneGallery(selected: scene, initial: scene.pack) { scene = $0 }.padding(18)
                     }
-                    .accessibilityAddTraits(scene == choice ? .isSelected : [])
+                    .background(Color.ink.ignoresSafeArea())
+                    .navigationTitle("Choose a scene")
+                } label: {
+                    HStack(spacing: 16) {
+                        CircularPhoto(scene: scene, size: 52)
+                        Text(scene.title)
+                    }
                 }
             }
         }
         .navigationTitle("New project").navigationBarTitleDisplayMode(.inline)
-        .onAppear { naming = true }
+        .onAppear { naming = name.trimmed.isEmpty }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
@@ -220,7 +220,7 @@ struct NewProject: View {
         if library.change({ vault in
             guard vault.book.pages[key] == nil else { throw ZenError("A project with this name already exists.") }
             try vault.edit("Created project") { try $0.addProject(key) }
-            vault.preferences.projects[key] = scene
+            vault.preferences.projects[key] = scene.premium && !library.hasPlus ? .grove : scene
         }) {
             desk.choose(.open, project: key)
             dismiss()

@@ -54,7 +54,11 @@ final class Desk: ObservableObject {
         selection = agenda.rows.first?.id
     }
 
-    var scene: Sanctuary { library.settings.scene(for: project) }
+    func background(_ lens: Lens, project: String?) -> Sanctuary {
+        library.settings.scene(for: project, lens: lens, plus: library.hasPlus)
+    }
+    var scene: Sanctuary { background(lens, project: project) }
+    var motion: PortalStyle { reduceMotion ? .off : (library.settings.portalStyle ?? .prism) }
     var terminal: Bool { library.settings.mode == .terminal }
     var currentName: String { project.map(library.book.label) ?? lens.title }
     var agenda: Agenda {

@@ -13,22 +13,21 @@ extension Color {
 }
 
 extension Sanctuary {
-    var panorama: Image { Image(uiImage: UIImage(named: rawValue + "Wide.jpg") ?? UIImage()) }
-    var art: Image { Image(uiImage: UIImage(named: rawValue + ".jpg") ?? UIImage()) }
     var shade: Color {
-        switch self {
-        case .tarn: return Color(red: 0.01, green: 0.073, blue: 0.104)
+        if self == .black { return .black }
+        switch music {
         case .tide: return Color(red: 0.073, green: 0.053, blue: 0.137)
         case .grove: return Color(red: 0.025, green: 0.078, blue: 0.059)
         case .dune: return Color(red: 0.13, green: 0.058, blue: 0.055)
+        default: return Color(red: 0.01, green: 0.073, blue: 0.104)
         }
     }
     var highlight: Color {
-        switch self {
-        case .tarn: return Color(red: 0.7, green: 0.95, blue: 0.91)
+        switch music {
         case .grove: return Color(red: 0.84, green: 0.95, blue: 0.67)
         case .tide: return Color(red: 0.88, green: 0.81, blue: 1.0)
         case .dune: return Color(red: 1.0, green: 0.84, blue: 0.68)
+        default: return Color(red: 0.7, green: 0.95, blue: 0.91)
         }
     }
 }
@@ -110,16 +109,16 @@ struct Scenery: View {
     private func landscape(_ scene: Sanctuary, in size: CGSize) -> some View {
         let darken = library.settings.contrast || contrast == .increased || opaque
         let wide = size.width > 0.74 * size.height
-        let bright = scene == .dune || scene == .grove
-        return (wide ? scene.panorama : scene.art).resizable().scaledToFill()
+        let bright = scene == .dune || scene == .grove || scene.premium
+        return SceneArt(scene: scene, panorama: wide)
             .frame(width: max(0, size.width), height: max(0, size.height), alignment: .center)
             .clipped()
             .overlay {
                 LinearGradient(stops: [
-                    .init(color: scene.shade.opacity(darken ? 0.90 : 0.46), location: 0),
-                    .init(color: scene.shade.opacity(darken ? 0.86 : bright ? 0.55 : 0.43), location: 0.27),
-                    .init(color: darken ? scene.shade.opacity(0.40) : .clear, location: wide ? 0.4 : 0.36),
-                    .init(color: .clear, location: wide ? 0.55 : 0.40),
+                    .init(color: scene.shade.opacity(darken ? 0.90 : bright ? 0.63 : 0.46), location: 0),
+                    .init(color: scene.shade.opacity(darken ? 0.86 : bright ? 0.61 : 0.43), location: 0.27),
+                    .init(color: darken ? scene.shade.opacity(0.76) : .clear, location: wide ? 0.4 : 0.36),
+                    .init(color: darken ? scene.shade.opacity(0.75) : .clear, location: wide ? 0.55 : 0.40),
                     .init(color: scene.shade.opacity(darken ? 1 : 0.68), location: wide ? 0.72 : 0.52),
                     .init(color: scene.shade.opacity(darken ? 1 : 0.87), location: wide ? 0.88 : 0.72),
                     .init(color: scene.shade.opacity(0.97), location: 1)
@@ -198,8 +197,7 @@ struct CircularPhoto: View {
     var size: CGFloat
     var active = false
     var body: some View {
-        scene.art
-            .resizable().scaledToFill()
+        SceneArt(scene: scene, thumbnail: true)
             .frame(width: size, height: size)
             .clipShape(Circle())
             .overlay(Circle().strokeBorder(.white.opacity(0.46), lineWidth: 0.7))

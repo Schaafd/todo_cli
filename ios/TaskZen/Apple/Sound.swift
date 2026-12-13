@@ -31,7 +31,7 @@ final class Sound: ObservableObject {
     }
 
     func follow(_ scene: Sanctuary, volume: Double) {
-        if playing && landscape != scene { play(scene, volume: volume) }
+        if playing && landscape?.music != scene.music { play(scene, volume: volume) }
     }
 
     private func play(_ scene: Sanctuary, volume: Double) {
@@ -42,7 +42,7 @@ final class Sound: ObservableObject {
         problem = nil
         Task {
             guard requested == revision else { return }
-            do { try await playback.play(scene.rawValue, volume: volume) }
+            do { try await playback.play(scene.music.rawValue, volume: volume) }
             catch {
                 if requested == revision {
                     problem = error.localizedDescription

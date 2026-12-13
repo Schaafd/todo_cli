@@ -58,8 +58,41 @@ enum ZenCheck {
         try safeReassignment()
         try inputs()
         try scheduleAndCapture()
+        try scenes()
         try bookAndDrive(root)
         print("\(count) Task Zen checks passed.")
+    }
+
+    static func scenes() throws {
+        let gallery = ScenePack.allCases.flatMap(\.scenes)
+        check(gallery.count == Set(gallery).count && Set(gallery) == Set(Sanctuary.allCases))
+        check(Sanctuary.originals.count == 4 && gallery.filter { !$0.premium } == Sanctuary.originals)
+        check(gallery.allSatisfy { Sanctuary.originals.contains($0.music) && !$0.title.isEmpty })
+        check(PortalStyle.allCases.filter { !$0.warps } == [.dissolve, .off] && PortalStyle.off.duration == 0)
+        var p = Preferences()
+        // Old archives do not have list, board or animation fields.
+        p = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p))
+        check(p.lists == nil && p.portalStyle == nil && p.board == nil)
+        p.assign(.grove, to: .general, project: nil, lens: .open)
+        p.assign(.tide, to: .project, project: "work", lens: .today)
+        p.assign(.wave, to: .list, project: "work", lens: .today)
+        p.assign(.fox, to: .list, project: nil, lens: .today)
+        check(p.scene(for: "work", lens: .today, plus: true) == .wave)
+        check(p.scene(for: "work", lens: .today, plus: false) == .tide)
+        check(p.scene(for: "work", lens: .open, plus: true) == .tide)
+        check(p.scene(for: nil, lens: .today, plus: true) == .fox)
+        check(p.scene(for: "home", lens: .today, plus: true) == .grove)
+        p.portalStyle = .vortex
+        p.board = true
+        let decoded = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p))
+        check(decoded == p)
+        p.assign(nil, to: .list, project: "work", lens: .today)
+        check(p.scene(for: "work", lens: .today, plus: true) == .tide)
+        p.landscape = .aurora
+        p.assignLandscapes(to: ["work","home","studio","park","farm","shop"])
+        check(p.projects.values.allSatisfy { !$0.premium } && p.projects["work"] == .tide)
+        check(p.scene(for: nil, lens: .open, plus: false) == .tarn)
+        check(p.scene(for: nil, lens: .open, plus: true) == .aurora)
     }
 
     static func roundtrip(_ root: URL) throws {
