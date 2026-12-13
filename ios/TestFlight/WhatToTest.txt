@@ -1,14 +1,21 @@
-Task Zen 1.1
+Task Zen 1.2
 
-Update in place to keep your tasks and connections. Please try these changes on iPhone or iPhone Duo.
+Update in place to keep your projects and sync connections. Here’s what changed and what to try on iPhone and iPhone Duo.
 
-• Enter “Pay all my bills tomorrow at 4 pm”. Check the due time and on-time reminder. Choose 30 minutes before or Day before, then save and reopen the task.
-• Paste several tasks into Multiple, review the split, then save. One Undo reverses the batch. Choose Manual sort. Hold a handle to drag, or tap for Move up and Move down.
-• In Scene & sound, give two lists or projects different backgrounds. Switch between them with Prism warp, Vortex, Tidal ripple, Soft fade or Off. Try larger text and Reduce Motion.
-• Task Zen Plus unlocks 23 extra backgrounds, subtask creation and five-column boards. US plans are $4.99 monthly or $49.99 yearly. In … → Settings → Task Zen Plus, try a plan and Restore Purchases. TestFlight uses Apple’s sandbox and won’t charge you. Turn a long note into subtasks and hold a card’s title to drag it to Blocked.
+• Faster portals and Liquid Glass. In … → Scene & sound, give two lists different scenes and choose Tidal ripple. Switch quickly between them. Look for three wider waves, then complete a task. Try Off, Reduce Motion and larger text.
 
-Three-way sync is free. Open … → Sync & backup. If you already connected this test workspace, tap Sync now. Otherwise select iCloud Drive → Task Zen, then pair the trial project with the Task Zen Test list. Each connection has a preview. Confirm only the expected tasks. Connecting a folder shares all its projects. Use one phone for the pairing, which includes completed reminders.
+• Sound that works in Silent Mode. Tap the music note, then open … → Soundscapes. Mix Gymnopédie No. 1 with Rain & distant thunder. Raise media volume and check the selected speaker or headphones. Try the sleep timer, Keep playing when locked, and Settings → When a task is done → Preview chime.
 
-Keep Task Zen open while you edit a title in the Mac terminal, complete a task on the phone and reopen it in Reminders. Sync after each step and press r in todo-zen tui. Check for one copy of each task everywhere.
+• Seven Siri and Shortcuts actions. Say “Add a task in Task Zen” and then “Order jasmine tea tomorrow at 4 pm.” Check the time and alert. Try finding it, opening a project and starting focus.
 
-In TestFlight feedback, include the device, iOS version, build and steps. Leave out private task details.
+• Optional Spotlight search. In … → Settings → Siri & Search, turn on Show open tasks in Spotlight. Swipe down on the Home Screen, search for jasmine and open the result. Complete the task and check that it leaves search. Turning the switch off removes the app’s indexed titles.
+
+• Optional Apple profile. In Settings → Account, sign in with Apple, choose a name and Home list, then sign out and back in. Sign-in personalizes this device. Your tasks and sync work without it.
+
+• Seven days of Plus for eligible US accounts, once across both plans. In Settings → Task Zen Plus, check the offer and renewal price on Apple’s sheet. US pricing is $4.99/month or $49.99/year. Try boards, subtasks, additional scenes and Restore Purchases. TestFlight purchases use Apple’s sandbox with accelerated renewals and no real charge.
+
+Three-way sync stays free. In … → Sync & backup, use Sync now if already connected. Otherwise review the iCloud Drive → Task Zen folder and pair project trial with Reminders list Task Zen Test. Connecting a folder includes all projects. Confirm only expected changes. Use one phone for this pairing.
+
+Edit a test title on the Mac, complete it on the phone and reopen it in Reminders. Sync after each step and press r in todo-zen tui. Check for one copy everywhere.
+
+Send feedback in TestFlight with the device, iOS version and steps. Please omit personal task and account details.
