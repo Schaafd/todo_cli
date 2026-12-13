@@ -306,7 +306,11 @@ final class AppleTests: XCTestCase {
         let token = TaskDrag(session: UUID(), revision: 42, task: 3, board: true)
         let provider = NSItemProvider()
         provider.register(token)
-        XCTAssertTrue(TaskDrag.exportedContentTypes(visibility: .all).isEmpty)
+        // Only the visibility query requires 18.2. Exercise the actual
+        // in-process provider round trip on every supported OS.
+        if #available(iOS 18.2, *) {
+            XCTAssertTrue(TaskDrag.exportedContentTypes(visibility: .all).isEmpty)
+        }
         XCTAssertEqual(provider.registeredTypeIdentifiers, ["com.schaafd.taskzen.card"])
         let received: TaskDrag = try await withCheckedThrowingContinuation { continuation in
             _ = provider.loadTransferable(type: TaskDrag.self) { result in
