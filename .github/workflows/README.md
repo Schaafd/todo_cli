@@ -4,6 +4,12 @@ The [terminal workflow](terminal.yml) covers pushes to `master`, pull requests a
 
 This directory contains automated workflows for continuous integration and deployment.
 
+## Task Zen beta
+
+The [iPhone workflow](task-zen.yml) checks both iPhone 17 and iPhone Duo. The [Mac workflow](task-zen-mac.yml) builds the native Shortcuts catalog with Xcode, compares the bundled metadata, and exercises the local installer and actions with test data. Its artifact contains only two JSON resources and source checksums.
+
+The [internal TestFlight workflow](task-zen-testflight.yml) requires an owner-started beta, matching successful device checks and a protected environment for signing. Ordinary feature commits do not upload an app. See the [Task Zen testing guide](../../ios/TaskZenGuide/Testing.md).
+
 ## Workflows
 
 ### 1. CI Workflow (`ci.yml`)

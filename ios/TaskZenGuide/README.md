@@ -27,7 +27,7 @@ In Terminal, run the remaining commands from the extracted folder or the Git che
 
 ## Try it on a Mac
 
-To work with your **real** projects, install [Task Zen Search](../../docs/TaskZenSearch.md#mac-search) or run `todo-zen tui`. **⌘N** captures a task in the Mac app. Turn on Spotlight there to search open tasks from **⌘Space**. [Connect a local MCP client](../../docs/TaskZenSearch.md#local-mcp-server) for the same folder.
+To work with your **real** projects, install [Task Zen Search](../../docs/TaskZenSearch.md#mac-search) or run `todo-zen tui`. **⌘N** captures a task in the Mac app. [Mac Shortcuts](../../docs/TaskZenSearch.md#mac-shortcuts-and-siri) can add, find, open or complete tasks. Turn on Spotlight there to search open tasks from **⌘Space**. [Connect a local MCP client](../../docs/TaskZenSearch.md#local-mcp-server) for the same folder.
 
 ### Explore an isolated preview
 
@@ -121,6 +121,8 @@ Open **… → Settings → Siri & Search**. Tap the Shortcuts link to browse ac
 | “Start focus in Task Zen” | Starts 25 minutes. Customize the duration or task in Shortcuts. |
 
 In **Shortcuts**, create a shortcut, search for **Task Zen**, then choose an action. For a capture button, choose **Add a Task**, set the task to **Ask Each Time** and optionally select a project. Add the shortcut to your Home Screen, Control Center or a supported iPhone’s Action button. You can pass the result of **Find Tasks** to another action. [Apple’s Shortcuts guide](https://support.apple.com/guide/shortcuts/welcome/ios)
+
+To capture selected text in other apps, create a shortcut with **Add a Task**. Turn on **Show in Share Sheet** in the shortcut’s Details. Choose **Text** as the accepted input and set the task field to **Shortcut Input**. Select a single line in another app and tap **Share**, then your shortcut. It saves immediately. [Apple’s Share Sheet instructions](https://support.apple.com/en-lamr/guide/shortcuts/apd163eb9f95/10.0/ios/27)
 
 For task results, turn on **Show open tasks in Spotlight**, swipe down from the middle of the Home Screen and search for a task title or project. Tap a result for details or continue your search in the app. Indexing includes open titles, project names and match information. Notes stay out of the index. Closed tasks leave it. If a result is stale, open **Siri & Search → Rebuild search index**. Turn off the switch to remove Task Zen’s entries from this device.
 

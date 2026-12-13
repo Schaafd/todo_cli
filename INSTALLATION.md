@@ -46,6 +46,8 @@ todo-zen spotlight open          # search and add, even with indexing off
 todo-zen mcp --print-config      # copy this configuration into a trusted client
 ```
 
+On the Mac, open **Shortcuts** and look for **Task Zen Search** to add, find, open or complete a task. [Set up a keyboard shortcut or a Service](docs/TaskZenSearch.md#mac-shortcuts-and-siri).
+
 On other systems, use `todo mcp --print-config` with your local collection. Append `--read-only` for a client that only reads and previews. The server comes with the CLI and needs no separate download.
 
 ### What gets installed
