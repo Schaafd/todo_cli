@@ -164,7 +164,9 @@ The free iPhone app includes Calm and Terminal, lists, projects, the four Essent
 
 **Task Zen Plus** unlocks seven more background packs, adding and generating subtasks, and boards. Choose **… → Settings → Task Zen Plus**. US pricing is **$4.99 per month** or **$49.99 per year**, billed for the full period. The two plans unlock the same features. The initial subscription catalog is set up for the US storefront. Confirm the price and period in Apple's purchase sheet. [TestFlight purchases use Apple's sandbox](TestFlight.md#test-plus).
 
-Use **Restore Purchases** with the same Apple Account to recover access. A live subscription renews until cancelled through **Manage Subscription** or **Settings → Apple Account → Subscriptions**. Deleting the app does not cancel it. If access ends, tasks, relationships and manual order are retained. Existing subtasks still sync and can be edited and completed. Your premium scene assignments are saved and an available background appears until access returns. The standalone CLI continues to work independently.
+To recover access on a new device, use **Restore Purchases** with the same Apple Account. Wait for **Restoring purchases…** to finish. If the purchase was recent and no plan appears, check your Apple Account’s subscriptions and try restoring again. You don’t need to buy the plan twice.
+
+A live subscription renews until cancelled through **Manage Subscription** or **Settings → Apple Account → Subscriptions**. Deleting the app does not cancel it. If access ends, tasks, relationships and manual order are retained. Existing subtasks still sync and can be edited and completed. Your premium scene assignments are saved and an available background appears until access returns. The standalone CLI continues to work independently.
 
 [Privacy policy](Privacy.md) · [Terms of use](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/)
 
