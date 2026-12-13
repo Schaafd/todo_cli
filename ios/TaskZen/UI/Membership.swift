@@ -56,6 +56,7 @@ struct Membership: View {
     @State private var choice = PlusPlan.monthly
     @State private var manage = false
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.purchase) private var purchase
     @Environment(\.accessibilityReduceTransparency) private var solid
 
     private var available: Bool { store.products[choice] != nil && store.checked && !store.sample }
@@ -150,7 +151,7 @@ struct Membership: View {
                         Label(plan.name, systemImage: selected ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(selected ? Color.jade : .white).font(.headline)
                         if !textSize.isAccessibilitySize { Spacer() }
-                        Text((product?.displayPrice ?? plan.usPrice) + " / " + plan.period)
+                        Text(priceLabel(product, for: plan))
                             .font(.body.weight(.medium)).foregroundStyle(.white)
                     }.frame(maxWidth: .infinity, minHeight: 38, alignment: .leading).padding(12)
                         .background(selected ? Color.jade.opacity(0.08) : .white.opacity(0.05),
@@ -166,7 +167,9 @@ struct Membership: View {
             } else if store.sample {
                 Text("Purchases are off in this sample.").font(.footnote)
             } else if available, let price = store.products[choice]?.displayPrice {
-                Button { Task { await store.purchase(choice) } } label: {
+                Button {
+                    Task { await store.purchase(choice) { try await purchase($0) } }
+                } label: {
                     Group {
                         if store.purchasing { ProgressView() }
                         else { Text("Subscribe · \(price) / \(choice.period)").fontWeight(.semibold) }
@@ -182,6 +185,12 @@ struct Membership: View {
                 .font(.footnote).foregroundStyle(Color.dim).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func priceLabel(_ product: Product?, for plan: PlusPlan) -> String {
+        if let product { return product.displayPrice + " / " + plan.period }
+        if store.sample { return plan.usPrice + " / " + plan.period }
+        return store.loading || !store.checked ? "Checking…" : "Unavailable"
     }
 
     private func loadPlans() async {

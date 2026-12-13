@@ -31,19 +31,20 @@ final class PlusStore: ObservableObject {
     private(set) var sample = false
     private var listener: Task<Void, Never>?
     private var expiry: Task<Void, Never>?
-    private var revision = 0
+    private var pendingCheck: Task<Void, Never>?
 
     var unlocked: Bool { current != nil }
 
-    func start() {
-        guard listener == nil, !sample else { return }
+    @discardableResult
+    func start() -> Task<Void, Never>? {
+        guard listener == nil, !sample else { return nil }
         listener = Task { [weak self] in
             for await event in Transaction.updates {
                 guard !Task.isCancelled, let self else { return }
                 await self.accept(event)
             }
         }
-        Task { await refresh() }
+        return Task { await refresh() }
     }
 
     deinit {
@@ -62,8 +63,20 @@ final class PlusStore: ObservableObject {
 
     func refresh() async {
         guard !sample else { return }
-        revision += 1
-        let request = revision
+        // Returning from the purchase sheet can trigger an app activation
+        // and a transaction at the same time. Deliver each result in order
+        // so purchase and restore always see their own completed check.
+        let previous = pendingCheck
+        let check = Task {
+            await previous?.value
+            await readEntitlements()
+        }
+        pendingCheck = check
+        await check.value
+        if pendingCheck == check { pendingCheck = nil }
+    }
+
+    private func readEntitlements() async {
         var active: PlusPlan?
         var expires: Date?
         // The verified current set includes billing grace periods. Expired
@@ -76,8 +89,11 @@ final class PlusStore: ObservableObject {
             active = plan
             expires = transaction.expirationDate
         }
-        guard request == revision, !Task.isCancelled else { return }
-        if current != active { current = active }
+        guard !sample, !Task.isCancelled else { return }
+        if current != active {
+            current = active
+            message = nil
+        }
         checked = true
         expiry?.cancel()
         if let expires {
@@ -109,13 +125,14 @@ final class PlusStore: ObservableObject {
         }
     }
 
-    func purchase(_ plan: PlusPlan) async {
+    func purchase(_ plan: PlusPlan,
+                  using action: @MainActor (Product) async throws -> Product.PurchaseResult) async {
         guard let product = products[plan], !purchasing, !sample, !unlocked, checked else { return }
         purchasing = true
         message = nil
         defer { purchasing = false }
         do {
-            switch try await product.purchase() {
+            switch try await action(product) {
             case .success(let result): await accept(result)
             case .pending: message = "Awaiting approval. Plus will unlock after Apple confirms your purchase."
             case .userCancelled: break

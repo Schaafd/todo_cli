@@ -264,7 +264,9 @@ final class AppleTests: XCTestCase {
         defer { session.clearTransactions(); session.resetToDefaultState() }
         print("StoreKit Test · read initial entitlements and products")
         let store = PlusStore()
-        await store.refresh()
+        await store.start()?.value
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = try XCTUnwrap(scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)
         XCTAssertFalse(store.unlocked)
         XCTAssertTrue(store.checked)
         await store.loadProducts()
@@ -273,8 +275,15 @@ final class AppleTests: XCTestCase {
             let product = try XCTUnwrap(store.products[plan])
             XCTAssertTrue(plan.matches(product))
             XCTAssertEqual(product.price, Decimal(string: plan == .monthly ? "4.99" : "49.99")!)
+            await store.purchase(plan) { _ in .userCancelled }
+            XCTAssertNil(store.current)
+            XCTAssertFalse(store.purchasing)
+            XCTAssertNil(store.message)
+            await store.purchase(plan) { _ in .pending }
+            XCTAssertFalse(store.unlocked)
+            XCTAssertTrue(store.message?.contains("approval") == true)
             print("StoreKit Test · purchase \(plan.name)")
-            await store.purchase(plan)
+            await store.purchase(plan) { try await $0.purchase(confirmIn: scene) }
             XCTAssertEqual(store.current, plan, store.message ?? "Purchase did not unlock Plus")
             XCTAssertTrue(session.allTransactions().contains { $0.productIdentifier == plan.id })
             let restored = PlusStore()
