@@ -87,7 +87,9 @@ class PomodoroStats:
 class PomodoroTimer:
     """Manages pomodoro timer state and session history."""
 
-    def __init__(self, config: Optional[PomodoroConfig] = None, data_dir: Optional[Path] = None):
+    def __init__(
+        self, config: Optional[PomodoroConfig] = None, data_dir: Optional[Path] = None, *, strict: bool = False
+    ):
         self.config = config or PomodoroConfig()
         self.data_dir = data_dir or Path.home() / ".todo"
         self.history_file = self.data_dir / "pomodoro_history.json"
@@ -98,7 +100,7 @@ class PomodoroTimer:
         self._paused_from: Optional[TimerState] = None
         self._paused_at: Optional[datetime] = None
         self._paused_for = timedelta()
-        self._load_history()
+        self._load_history(strict=strict)
         self._refresh_count()
 
     def _refresh_count(self):

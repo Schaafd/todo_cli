@@ -172,12 +172,14 @@ class RecurringTaskManager:
         self.save()
         return recurring_task
 
-    def generate_due_tasks(self, until_date: Optional[datetime] = None) -> List[Todo]:
-        """Generate all tasks that are due up to the specified date"""
+    def generate_due_tasks(
+        self, until_date: Optional[datetime] = None, *, limit: int | None = None
+    ) -> List[Todo]:
+        """Generate due occurrences. A bounded caller can continue from the saved progress."""
         if not until_date:
             until_date = datetime.now() + timedelta(days=30)  # Generate a month ahead
 
-        generated_tasks = []
+        generated_tasks: list[Todo] = []
         current_time = datetime.now()
 
         for recurring_task in self.recurring_tasks.values():
@@ -189,6 +191,8 @@ class RecurringTaskManager:
                 and recurring_task.next_due.date() <= until_date.date()
                 and self._should_generate_occurrence(recurring_task)
             ):
+                if limit is not None and len(generated_tasks) >= limit:
+                    return generated_tasks
                 # Generate the actual task
                 task = self._generate_task_from_template(recurring_task, recurring_task.next_due)
                 generated_tasks.append(task)

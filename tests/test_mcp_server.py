@@ -1,5 +1,7 @@
 """Exercise the MCP protocol against disposable profiles, never the user's files."""
 
+import asyncio
+import csv
 import json
 import os
 import sys
@@ -17,6 +19,7 @@ from todo_cli.cli.tasks import main
 from todo_cli.config import ConfigModel
 from todo_cli.core.errors import ValidationError
 from todo_cli.domain import Project, Todo
+from todo_cli.domain.recurring import RecurringTaskManager
 from todo_cli.services.operation_history import OperationHistory
 from todo_cli.storage import Storage
 
@@ -54,6 +57,7 @@ async def test_stdio_protocol_and_two_profiles(tmp_path):
         async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
             assert (await session.initialize()).serverInfo.name == "Task Zen"
             tools = {t.name: t for t in (await session.list_tools()).tools}
+            assert len(tools) == (19 if args else 41)
             assert all(t.annotations.openWorldHint is False for t in tools.values())
             assert "list_tasks" in tools and tools["list_tasks"].annotations.readOnlyHint
             assert not {"run", "execute", "shell", "get_credentials"} & tools.keys()
@@ -66,6 +70,8 @@ async def test_stdio_protocol_and_two_profiles(tmp_path):
                 assert all(t.annotations.readOnlyHint for t in tools.values())
                 assert "add_task" not in tools
                 assert (await session.call_tool("add_task", {"text": "Denied"})).isError
+                assert "preview_recurring" in tools and "generate_recurring" not in tools
+                assert "focus_history" in tools and "start_focus" not in tools
                 assert not list((home / ".todo/projects").glob("*.md"))
                 continue
             assert tools["delete_task"].annotations.destructiveHint
@@ -77,6 +83,127 @@ async def test_stdio_protocol_and_two_profiles(tmp_path):
             invalid = await session.call_tool("update_task", {"task_id": task["id"], "changes": {"command": "date"}})
             assert invalid.isError
             assert (await session.call_tool("list_tasks", {})).structuredContent["total"] == 1
+            focus = (await session.call_tool("start_focus", {"minutes": 5, "task_id": task["id"]})).structuredContent
+            assert focus["planned_minutes"] == 5
+            end = await session.call_tool("control_focus", {"session_id": focus["session_id"], "action": "interrupt"})
+            assert end.structuredContent["saved"]["interrupted"]
+
+
+async def test_calendar_includes_early_alerts_and_exports_are_data_only(call):
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    await call(
+        "add_task",
+        text="Tea",
+        project="studio",
+        fields={
+            "text": "=2+2",
+            "due_date": tomorrow,
+            "due_time": "00:15",
+            "reminder_minutes": 30,
+            "notes": ["Checked twice"],
+        },
+    )
+    await call("add_task", text="Write today at 3 pm #studio")
+    today = await call("get_agenda", days=1, project="studio")
+    due, reminder = today["events"]
+    assert due["time"] == "15:00" and due["kind"] == "due" and due["on_time_alert"]
+    assert reminder["kind"] == "alert" and reminder["time"] == "23:45" and reminder["due_date"] == tomorrow
+    assert (await call("get_agenda", days=2, offset=2, limit=1))["events"][0]["time"] == "00:15"
+    csv_page = await call("export_tasks", limit=1)
+    assert csv_page["next_offset"] == 1
+    parsed = list(csv.DictReader(csv_page["content"].splitlines()))
+    assert parsed[0]["text"] == "'=2+2" and "Checked twice" not in csv_page["content"]
+    exported = json.loads((await call("export_tasks", format="json"))["content"])
+    assert exported[0]["notes"] == ["Checked twice"] and "custom_fields" not in exported[0]
+    await call("set_task_status", task_id=2, status="completed")
+    assert "- [x] Write" in (await call("export_tasks", view="done", format="checklist"))["content"]
+    totals = await call("get_insights", days=1)
+    assert totals["created"] == 2 and totals["completed"] == 1
+    assert totals["current"]["open"] == 1 and len(totals["activity"]) == 1
+
+
+async def test_edit_labels_preserves_existing_values_and_summary_detects_broken_links(call, config):
+    await call("add_tasks", lines=["Paint @retained @old", "Dry @studio"])
+    initial = await call("edit_labels", task_ids=[1, 2], field="tags", add=["new"], remove=["old"])
+    assert initial["changed"] == [1, 2]
+    assert set((await call("get_task", task_id=1))["tags"]) == {"retained", "new"}
+    assert (await call("edit_labels", task_ids=[2], field="tags", add=["new"]))["changed"] == []
+    with pytest.raises(ToolError):
+        await call("edit_labels", task_ids=[1, 404], field="tags", add=["bad"])
+    assert "bad" not in (await call("get_task", task_id=1))["tags"]
+    assert (await call("workspace_health"))["ok"]
+    Storage(config).save_project(Project("other"), [Todo(3, "Missing", project="other", depends_on=[900])])
+    report = await call("workspace_health")
+    assert not report["ok"] and report["issues"][0]["related"] == 900
+
+
+async def test_cli_recurring_schedule_preview_stale_token_and_atomic_generation(call, config, monkeypatch):
+    created = await call("create_recurring", text="Plant check", pattern="daily", project="studio", max_occurrences=2)
+    action = {"schedule_id": created["schedule_id"], "expected_text": "Plant check"}
+    preview = await call("preview_recurring", days=5)
+    assert len(preview["preview"]) == 2 and not Storage(config).list_projects()
+    assert (await call("list_recurring"))["schedules"][0]["occurrences"] == 0
+    await call("change_recurring", **action, action="pause")
+    with pytest.raises(ToolError):
+        await call("generate_recurring", days=5, review=preview["review"])
+    assert not (await call("preview_recurring", days=5))["preview"]
+    await call("change_recurring", **action, action="resume")
+    review = (await call("preview_recurring", days=5))["review"]
+    with monkeypatch.context() as changes:
+
+        def fail(_self):
+            raise OSError("schedule write failed")
+
+        changes.setattr(RecurringTaskManager, "save", fail)
+        with pytest.raises(ToolError):
+            await call("generate_recurring", days=5, review=review)
+        assert not Storage(config).list_projects()
+    assert (await call("generate_recurring", days=5, review=review))["created"] == [1, 2]
+    assert not (await call("preview_recurring", days=5))["preview"]
+    with pytest.raises(ToolError):
+        await call("generate_recurring", days=5, review=review)
+    with pytest.raises(ToolError):
+        await call("change_recurring", **action, action="resume")
+    await call("change_recurring", **action, action="delete")
+    assert not (await call("list_recurring"))["schedules"]
+    assert (await call("list_tasks", project="studio"))["total"] == 2
+
+
+async def test_schedule_paginates_large_batches_without_repeating(call):
+    await call("create_recurring", text="Stretch", pattern="daily", max_occurrences=105)
+    for count in [100, 5]:
+        batch = await call("preview_recurring", days=110)
+        assert len(batch["preview"]) == count
+        assert (await call("generate_recurring", days=110, review=batch["review"]))["count"] == count
+    assert not (await call("preview_recurring", days=110))["preview"]
+    pages = [await call("list_tasks", limit=100, offset=offset) for offset in (0, 100)]
+    assert len({task["due_date"] for page in pages for task in page["tasks"]}) == 105
+
+
+async def test_focus_pause_resume_automatic_finish_and_isolation(call, config, monkeypatch):
+    from todo_cli.services.pomodoro import PomodoroTimer
+
+    assert (await call("focus_status"))["state"] == "idle"
+    focus = await call("start_focus", minutes=4)
+    key = focus["session_id"]
+    assert focus["state"] == "focus" and 239 <= focus["remaining_seconds"] <= 240
+    with pytest.raises(ToolError):
+        await call("start_focus")
+    with pytest.raises(ToolError):
+        await call("control_focus", session_id="different", action="interrupt")
+    assert (await call("control_focus", session_id=key, action="pause"))["state"] == "paused"
+    assert (await call("control_focus", session_id=key, action="resume"))["state"] == "focus"
+    await call("control_focus", session_id=key, action="finish")
+    with pytest.raises(ToolError):
+        await call("control_focus", session_id=key, action="finish")
+    monkeypatch.setattr(PomodoroTimer, "get_remaining_seconds", lambda _timer: 0)
+    await call("start_focus", kind="break")
+    await asyncio.sleep(0.02)
+    assert (await call("focus_status"))["state"] == "idle"
+    history = await call("focus_history")
+    assert history["stats"]["completed_sessions"] == 1
+    assert len(history["recent"]) == 2 and history["recent"][0]["state"] == "short_break"
+    assert not list((Path(config.data_dir) / "projects").glob("*.md"))
 
 
 def test_client_config_preserves_selected_profile(isolated_cli_config, monkeypatch):

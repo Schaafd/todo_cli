@@ -8,7 +8,7 @@ From a checkout on macOS, use **Xcode 27.1 or later** for iPhone Duo. Install th
 uv run --locked sh ios/TaskZenTools/check-core.sh
 ```
 
-The script builds a temporary Swift executable. A Python fixture sends real `ProjectMarkdownFormat` output to Swift, then checks the result with the shipping Python models. A second test invokes the installed `todo` through the bridge with a synthetic home, edits a Swift-created task on the CLI, then checks the original Reminders link in Swift. These tests leave the normal CLI profile alone. The Swift and Python suites also use [the same capture examples](../TaskZenChecks/SharedPhrases.json) with the clock fixed at local noon on December 12, 2026. Each example checks the exact title, calendar day, time and reminder. A [separate client check](../TaskZenChecks/LegacyClient.swift) exercises the original HTTP app’s dates, queued edits and in-memory Core Data cache in six time zones. It verifies that time, reminder, manual position and parent survive reopening and that the old tag format still loads.
+The script builds a temporary Swift executable. A Python fixture sends real `ProjectMarkdownFormat` output to Swift, then checks the result with the shipping Python models. A second test invokes the installed `todo` through the bridge with a synthetic home, edits a Swift-created task on the CLI, then checks the original Reminders link in Swift. A real stdio MCP client changes the title and reminder offsets on that task while a simulated Reminders row marks it complete. The check reloads the result from Markdown and verifies the shortcut identity, Spotlight removal, completion and alarm in both clients. Repeating the merge must produce zero writes. These tests leave the normal CLI profile alone. The Swift and Python suites also use [the same capture examples](../TaskZenChecks/SharedPhrases.json) with the clock fixed at local noon on December 12, 2026. Each example checks the exact title, calendar day, time and reminder. A [separate client check](../TaskZenChecks/LegacyClient.swift) exercises the original HTTP app’s dates, queued edits and in-memory Core Data cache in six time zones. It verifies that time, reminder, manual position and parent survive reopening and that the old tag format still loads.
 
 The [upgrade fixture](../TaskZenChecks/Legacy-1.0.json) was encoded by the 1.0 build 2.1 code (`b2a500d`). It uses invented tasks, opaque example identifiers and a dummy folder bookmark. The check opens that workspace with the current app, imports a time from a linked reminder and checks that the links survive another save and reload.
 
@@ -16,7 +16,7 @@ For a longer offline check, run `uv run --locked sh ios/TaskZenTools/check-core.
 
 ## Phone and Duo tests
 
-The [Actions workflow](https://github.com/Schaafd/todo_cli/actions/workflows/task-zen.yml) runs the iPhone 17 and iPhone Duo jobs separately. On the beta branch a newer push keeps the active run and replaces any older queued revision. Duo uses Xcode 27.2, matching the TestFlight archive. The iPhone 17 job also runs the Python tests for capture, CLI profiles and web edits. These jobs work without private signing keys.
+The [Actions workflow](https://github.com/Schaafd/todo_cli/actions/workflows/task-zen.yml) runs the iPhone 17 and iPhone Duo jobs separately. On the beta branch a newer push keeps the active run and replaces any older queued revision. Duo uses Xcode 27.2, matching the TestFlight archive. The iPhone 17 job also runs the Python tests for capture, CLI profiles, MCP, the Mac bridge and web edits. These jobs work without private signing keys.
 
 | Check | What to look for |
 | --- | --- |
@@ -51,9 +51,27 @@ The [native XCTest hinge control](https://developer.apple.com/documentation/xcui
 
 ### Desktop entry points
 
-Run `uv run --locked pytest tests/test_mcp_server.py tests/test_spotlight.py` for the stdio client, read-only tool list, shared edits, undo, stale-result guards and data limits. On macOS, `TASK_ZEN_TEST_INDEX=1 uv run --locked python scripts/check_install.py` builds a separate search companion for a temporary profile, sends synthetic titles to the system index, checks the result count after completion and removes the entries before uninstall. Leave that environment variable unset to skip actual indexing.
+Run `uv run --locked pytest tests/test_mcp_server.py tests/test_spotlight.py` for the stdio client, read-only tool list, shared edits, undo, stale-result guards and data limits. On macOS, `TASK_ZEN_TEST_INDEX=1 uv run --locked python scripts/check_install.py` builds a separate search companion for a temporary profile, sends synthetic titles to the system index, checks the result count after completion and removes the entries before uninstall. Leave that environment variable unset to skip actual indexing. Set `TASK_ZEN_TEST_ACTIONS=1` as well for a Mac window, Services capture, four native App Intents, entity lookup, draft preservation and stale-result rejection. Both checks use disposable profiles.
 
 The [Mac companion](../../src/todo_cli/macos/TaskZenSearch.swift) and [MCP server](../../src/todo_cli/cli/mcp_server.py) use the same [workspace operations](../../src/todo_cli/application/task_tools.py). [User setup](../../docs/TaskZenSearch.md)
+
+#### Refreshing the Mac action catalog
+
+The installer compiles the two Swift files locally under the `TaskZenSearch` module name. It copies the data-only `Metadata.appintents` catalog generated by Xcode into the signed app. The [Mac workflow](../../.github/workflows/task-zen-mac.yml) checks that its actions, entities and phrase templates match the bundled copy.
+
+After changing [MacActions.swift](../../src/todo_cli/macos/MacActions.swift), build a new catalog with full Xcode from the repository root.
+
+```sh
+catalog=$(mktemp -d)
+python3 -I macos/build_shortcuts.py "$catalog"
+shasum -a 256 -c "$catalog/sources.sha256"
+cp "$catalog"/Metadata.appintents/{extract.actionsdata,version.json} src/todo_cli/macos/Metadata.appintents/
+grep 'macos/MacActions.swift$' "$catalog/sources.sha256" > macos/shortcuts.sha256
+python3 -I macos/build_shortcuts.py --verify "$catalog"
+TASK_ZEN_TEST_ACTIONS=1 uv run --locked python scripts/check_install.py
+```
+
+With only Command Line Tools, use the **task-zen-mac-shortcuts** artifact from the Mac workflow for the exact revision. Verify both source hashes before copying those two JSON resources. A manual Siri voice test still requires a signed-in, unlocked Mac with Siri enabled.
 
 ## Data contract
 

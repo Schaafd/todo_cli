@@ -15,6 +15,8 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from .. import __version__
+from ..application import task_reports, task_schedules
+from ..application.task_focus import LocalFocus
 from ..application.task_tools import (
     Data,
     PageSize,
@@ -32,11 +34,12 @@ from ..application.task_tools import (
 from ..config import ConfigModel, get_config
 from ..core.errors import ValidationError
 from ..domain import TodoStatus
+from ..domain.recurring import RecurringTaskManager
 from ..domain.schedule import PRESETS
 from ..services.operation_history import OperationHistory
 from ..services.query_engine import QueryEngine
 from ..services.recommendations import TaskRecommendationEngine
-from ..validation import validate_task_text
+from ..validation import validate_name_tokens, validate_task_text
 from .local_client import local_command
 
 READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
@@ -47,11 +50,15 @@ Offset = Annotated[int, Field(ge=0)]
 Query = Annotated[str, Field(max_length=1000)]
 Lines = Annotated[list[str], Field(min_length=1, max_length=100)]
 IDs = Annotated[list[TaskID], Field(min_length=1, max_length=100)]
+Horizon = Annotated[int, Field(ge=0, le=366, strict=True)]
+Days = Annotated[int, Field(ge=1, le=366, strict=True)]
+Labels = Annotated[list[str], Field(max_length=100)]
 
 
 def build_server(config: ConfigModel, *, read_only: bool = False) -> FastMCP:
     """Bind the selected configuration once. No tool accepts a workspace or command path."""
     check_workspace(config)
+    timer = LocalFocus(config)
     server = FastMCP(
         name="Task Zen",
         instructions=(
@@ -212,6 +219,75 @@ def build_server(config: ConfigModel, *, read_only: bool = False) -> FastMCP:
             ]
         }
 
+    @server.tool(annotations=READ)
+    def get_agenda(
+        start: date | None = None,
+        days: Days = 7,
+        project: str | None = None,
+        query: Query = "",
+        offset: Offset = 0,
+        limit: PageSize = 50,
+    ) -> Data:
+        """Open deadlines and alerts by local day, starting today by default. On-time alerts share the due entry."""
+        with workspace(config) as data:
+            return task_reports.agenda(
+                data.select(project=project, query=query), start or date.today(), days, offset, limit
+            )
+
+    @server.tool(annotations=READ)
+    def get_insights(days: Days = 7, project: str | None = None, query: Query = "") -> Data:
+        """Current counts, estimates and daily activity based on creation, completion and due dates through today."""
+        with workspace(config) as data:
+            return task_reports.insights(data.select(view="all", project=project, query=query), days)
+
+    @server.tool(annotations=READ)
+    def workspace_health() -> Data:
+        """Check duplicate IDs, missing parents, broken dependencies and cycles without modifying any tasks."""
+        with workspace(config) as data:
+            return task_reports.health(data)
+
+    @server.tool(annotations=READ)
+    def export_tasks(
+        format: Literal["csv", "json", "checklist"] = "csv",
+        view: TaskView = "open",
+        project: str | None = None,
+        query: Query = "",
+        offset: Offset = 0,
+        limit: PageSize = 50,
+    ) -> Data:
+        """Return a page of CSV, JSON with notes, or a Markdown checklist in the response. No file or upload."""
+        with workspace(config) as data:
+            rows = data.select(view=view, project=project, query=query, sort="id")
+            return {
+                "format": format,
+                "total": len(rows),
+                "next_offset": offset + limit if offset + limit < len(rows) else None,
+                "content": task_reports.export_rows(rows[offset : offset + limit], format),
+            }
+
+    @server.tool(annotations=READ)
+    def focus_history(days: Days = 7, limit: PageSize = 10) -> Data:
+        """Recent focus sessions, breaks and totals from this profile's CLI timer history."""
+        return timer.history(days, limit)
+
+    @server.tool(annotations=READ)
+    def focus_status() -> Data:
+        """Show the live focus or break timer for this MCP connection, including its session ID."""
+        return timer.status()
+
+    @server.tool(annotations=READ)
+    def list_recurring() -> Data:
+        """List CLI schedules for explicit generation. For repeat-on-completion use a task's recurrence field."""
+        with workspace(config):
+            manager = RecurringTaskManager(config.data_dir)
+            return {"schedules": [task_schedules.describe(s) for s in manager.list_recurring_tasks()]}
+
+    @server.tool(annotations=READ)
+    def preview_recurring(days: Horizon = 7) -> Data:
+        """Preview up to 100 due occurrences across all active CLI schedules. Pass the review token to generate_recurring."""
+        with workspace(config) as data:
+            return task_schedules.occurrences(data, days)
+
     if read_only:
         return server
 
@@ -274,6 +350,62 @@ def build_server(config: ConfigModel, *, read_only: bool = False) -> FastMCP:
                 apply_patch(task, changes)
             data.save()
             return {"tasks": [task_data(t) for t in rows]}
+
+    @server.tool(annotations=EDIT)
+    def edit_labels(
+        task_ids: IDs, field: Literal["tags", "context"], add: Labels | None = None, remove: Labels | None = None
+    ) -> Data:
+        """Add or remove specific tags or contexts in one batch without replacing unrelated labels."""
+        plus = validate_name_tokens(add or [], field_name=field)
+        minus = set(validate_name_tokens(remove or [], field_name=field))
+        if (not plus and not minus) or minus.intersection(plus) or len(task_ids) != len(set(task_ids)):
+            raise ValidationError("Use distinct task IDs and non-overlapping changes.")
+        with workspace(config) as data:
+            rows = [data.edit(key) for key in task_ids]
+            for task in rows:
+                labels = [label for label in getattr(task, field) if label not in minus]
+                apply_patch(task, TaskPatch.model_validate({field: list(dict.fromkeys(labels + plus))}))
+            data.save()
+            return {"changed": [t.id for t in rows if t != data.before[t.id]]}
+
+    @server.tool(annotations=ADD)
+    async def start_focus(
+        task_id: TaskID | None = None,
+        minutes: Annotated[int, Field(ge=1, le=240, strict=True)] | None = None,
+        kind: Literal["focus", "break"] = "focus",
+    ) -> Data:
+        """Start a nonblocking timer on this connection. Stay connected to save elapsed sessions to CLI focus history."""
+        with workspace(config) as data:
+            return timer.start(data.require(task_id) if task_id is not None else None, minutes, kind)
+
+    @server.tool(annotations=CHANGE)
+    async def control_focus(session_id: str, action: Literal["pause", "resume", "finish", "interrupt"]) -> Data:
+        """Control the matching live timer. Finish or interrupt saves history. Task completion is independent."""
+        return timer.control(session_id, action)
+
+    @server.tool(annotations=ADD)
+    def create_recurring(
+        text: str,
+        pattern: Annotated[str, Field(max_length=80)],
+        project: str | None = None,
+        max_occurrences: Annotated[int, Field(ge=1, le=10000, strict=True)] | None = None,
+        through: date | None = None,
+    ) -> Data:
+        """Create a CLI schedule with a literal title. Try weekdays or every 2 weeks. Generation is a separate step."""
+        with workspace(config) as data:
+            return task_schedules.create(data, text, pattern, project, max_occurrences, through)
+
+    @server.tool(annotations=CHANGE)
+    def change_recurring(schedule_id: str, action: Literal["pause", "resume", "delete"], expected_text: str) -> Data:
+        """Pause, resume or, after confirmation, remove a CLI schedule. Supply its exact title. Existing tasks stay."""
+        with workspace(config):
+            return task_schedules.change(RecurringTaskManager(config.data_dir), schedule_id, action, expected_text)
+
+    @server.tool(annotations=CHANGE)
+    def generate_recurring(review: str, days: Horizon = 7) -> Data:
+        """After user review, save the exact preview_recurring batch and advance its schedules. No automatic Undo."""
+        with workspace(config) as data:
+            return task_schedules.occurrences(data, days, review=review)
 
     @server.tool(annotations=ADD)
     def append_note(task_id: TaskID, note: str) -> Data:

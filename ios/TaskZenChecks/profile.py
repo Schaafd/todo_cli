@@ -1,5 +1,6 @@
 """Run the actual todo-zen bridge with a private, synthetic home directory."""
 
+import asyncio
 import json
 import os
 import shutil
@@ -7,6 +8,9 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
 
 launcher = shutil.which("todo-zen")
 assert launcher, "Install this checkout’s todo-zen entry point"
@@ -48,6 +52,39 @@ with tempfile.TemporaryDirectory() as temp:
     assert manual[0]["custom_fields"]["zenOrder"] == 0
     zen("edit", "2", "Hang the prints", "--at", "11:45", "--remind", "1d")
     subprocess.run([checker, "--bridge-return", folder, home / "phone"], env=env, check=True)
+
+    async def check_assistant():
+        server = StdioServerParameters(command=launcher, args=["mcp"], env=env)
+        async with stdio_client(server) as (read, write), ClientSession(read, write) as client:
+            await client.initialize()
+
+            async def tool(name, **params):
+                result = await client.call_tool(name, params)
+                assert not result.isError, name
+                assert "zenReminder" not in str(result.structuredContent)
+                return result.structuredContent
+
+            task = await tool("get_task", task_id=2)
+            assert task["manual_order"] == 0 and task["text"] == "Hang the prints"
+            await tool(
+                "update_task",
+                task_id=2,
+                expected_modified=task["modified"],
+                changes={"text": "Frame the prints", "due_time": "14:45", "reminder_minutes": 30},
+            )
+            process = await asyncio.create_subprocess_exec(
+                checker, "--bridge-assistant", folder, home / "phone", env=env
+            )
+            assert await process.wait() == 0
+            merged = await tool("get_task", task_id=2)
+            assert merged["text"] == "Frame the prints" and merged["status"] == "completed"
+            assert merged["due_time"] == "14:45" and merged["reminder_minutes"] == 30
+            assert (await tool("list_tasks"))["total"] == 0
+            assert (await tool("list_tasks", view="all"))["total"] == 2
+
+    asyncio.run(check_assistant())
+    assert json.loads(zen("list", "--all", "--project", "gallery", "--json"))[0]["custom_fields"]["zenReminder"] == "g1"
+    print("MCP and a simulated Reminders completion merged. Search identity and the original link survived.")
     assert not source.exists()
 
     source.mkdir()

@@ -410,6 +410,9 @@ def check_workspace(config: ConfigModel) -> None:
         Path(config.backup_dir),
         root / "saved_queries.yaml",
         root / "operation_history.json",
+        root / "recurring_tasks.yaml",
+        root / "pomodoro_history.json",
+        root / "pomodoro_history.json.lock",
         root / ".write.lock",
     ]
     if any(path.is_symlink() for path in paths):

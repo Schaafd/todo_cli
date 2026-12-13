@@ -37,6 +37,21 @@ The first command builds **Task Zen Search** in `~/Applications`, signed locally
 
 If a service is missing, open the companion once, check **System Settings → Keyboard → Keyboard Shortcuts → Services**, then reopen the source app. Some apps don’t expose text services.
 
+### Mac Shortcuts and Siri
+
+Launch **Task Zen Search** once. In **Shortcuts**, create a shortcut and search for **Task Zen Search**. The regular local profile uses **Todo Search**. Allow macOS a moment to discover the app after an update.
+
+| Action | Example |
+| --- | --- |
+| Add a Task | Set **Task** to **Ask Each Time**. Say “Add a task in Task Zen Search” and enter `Visit the library tomorrow at 4 pm #study`. |
+| Find Open Tasks | Search for `library`, a project or `#42`. Pass a result to the next action. |
+| Open a Task | Choose the result to select it in the Mac window. |
+| Complete a Task | Pick the task to complete. The action checks the task identity again before saving. |
+
+Name a shortcut **Capture in Zen**. Type that name in [Spotlight](https://support.apple.com/en-ie/guide/shortcuts-mac/apd8d2af91df/10.0/mac/27), or use its Details panel in Shortcuts to [assign a keyboard shortcut or Quick Action](https://support.apple.com/en-lamr/guide/shortcuts-mac/apd163eb9f95/mac). The four actions run with the app in front. Save or cancel an active draft first. You can keep task indexing off.
+
+For a keyboard-only capture from another app, **Services → Add to Task Zen** lets you review the selection first. In Shortcuts, **Add a Task** saves directly.
+
 ### Show individual tasks in Spotlight
 
 Turn on **Show open tasks in Spotlight** at the bottom of the window. Search by title or project with **⌘Space**. A result opens the task in the companion. Only the title, project, display number and an opaque match key enter this app’s index. Notes, due dates and reminder links stay out. Mac and iPhone indexing choices are independent.
@@ -89,24 +104,42 @@ todo-zen mcp --list-tools --read-only
 
 ## Tool reference
 
-Read-only mode publishes the first 11 tools and the `taskzen://help/search` resource. Full mode adds 16 actions. Use these only with a client you trust to change your data. The server exposes Task Zen operations within a single workspace. It cannot run shell commands, switch profiles, read credentials, install software or call external providers.
+Read-only mode publishes 19 tools and the `taskzen://help/search` resource. Full mode adds 22 actions for 41 tools total. Use these only with a client you trust to change your data. The server exposes Task Zen operations within a single workspace. It cannot run shell commands, switch profiles, read credentials, install software or call external providers.
 
 | Purpose | Read and preview |
 | --- | --- |
 | Workspace and projects | `workspace_info`, `list_projects`, `get_project` |
 | Search, inspect and plan | `list_tasks`, `get_task`, `get_board`, `list_labels`, `recommend_tasks` |
 | Preview, filters and history | `preview_task`, `saved_searches`, `recent_changes` |
+| Calendar and reports | `get_agenda`, `get_insights`, `workspace_health`, `export_tasks` |
+| Focus and schedules | `focus_status`, `focus_history`, `list_recurring`, `preview_recurring` |
 
 | Purpose | Additional tools with write access |
 | --- | --- |
 | Create | `create_project`, `add_task`, `add_tasks` |
 | Edit | `update_task`, `set_task_status`, `bulk_update`, `append_note`, `log_time` |
-| Organize | `set_dependencies`, `move_task`, `reorder_task` |
+| Organize | `set_dependencies`, `move_task`, `reorder_task`, `edit_labels` |
+| Focus and schedules | `start_focus`, `control_focus`, `create_recurring`, `change_recurring`, `generate_recurring` |
 | Save and recover | `save_search`, `delete_search`, `backup_project`, `undo_last`, `delete_task` |
 
 Ask for a preview before making a batch change. One `add_task` can include a `subtasks` array. `add_tasks` and `bulk_update` accept up to 100 rows per call. The batch saves together and has one undo step. `list_tasks` defaults to open tasks. Use `view="all"` to include closed work and `next_offset` to request another page. [Search examples](../src/todo_cli/query_syntax.md)
 
 For edits, read `get_task` first and send its `modified` value as `expected_modified` where supported. For deletion, confirm the task and send the exact current title and modification timestamp. A deletion makes a project backup first. To reverse the latest reversible local change, check `recent_changes` and pass that operation’s ID to `undo_last`. If another client edited the file, reload before continuing.
+
+### Useful requests
+
+| Ask the client | What it does |
+| --- | --- |
+| “Show deadlines and early alerts for the next three days.” | `get_agenda` shows both due and alert times, even if a reminder falls on the prior evening. On-time alerts share a row with their due time. |
+| “Which project has the most open work? Show completions by day this week.” | `list_projects` summarizes each project. `get_insights` uses creation and completion dates still present in the workspace. |
+| “Export my open design tasks as CSV.” | `export_tasks` returns text to the client. Choose CSV, a Markdown checklist, or JSON including notes. Each request returns up to 100 rows. |
+| “Run a 20-minute focus session on task 42.” | `start_focus` runs while the MCP connection stays open. `focus_status` returns an ID for pause, resume, finish or interrupt via `control_focus`. A finished session appears in `todo-zen focus history`. A disconnect ends an unsaved timer. Task status and logged minutes change separately. |
+| “Add the proof tag to tasks 10 and 12. Keep the other tags.” | `edit_labels` adds or removes just those tags or contexts in a single undoable batch. |
+| “Check for broken links and duplicate IDs.” | `workspace_health` checks the local task graph. It leaves files unchanged. |
+
+For **repeat on completion** in Task Zen, set a task’s `recurrence` to `daily`, `weekdays`, `weekly`, `monthly` or `yearly`. Use Task Zen on the phone to sync the open task before completing it from another device. The phone creates the next occurrence on completion or sync.
+
+For **scheduled batches** like the terminal’s `todo recurring` command, use `create_recurring` with a literal title, a pattern like `every Monday` and optional `max_occurrences` or `through`. `preview_recurring` shows up to 100 due tasks from all active schedules. Check the rows before passing its `review` value and the same `days` window to `generate_recurring`. Preview again to continue a large batch. Generation advances the schedules and has no single-step undo. `change_recurring` can pause, resume or remove a schedule. It leaves generated tasks in place.
 
 ## Remove the integrations
 

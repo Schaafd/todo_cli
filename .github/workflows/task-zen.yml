@@ -14,7 +14,16 @@ on:
       - 'src/todo_cli/storage.py'
       - 'src/todo_cli/domain/**'
       - 'src/todo_cli/zen.py'
-      - 'src/todo_cli/application/task_schedule.py'
+      - 'src/todo_cli/application/task_*.py'
+      - 'src/todo_cli/macos/**'
+      - 'src/todo_cli/cli/spotlight.py'
+      - 'src/todo_cli/cli/local_client.py'
+      - 'src/todo_cli/cli/mcp_server.py'
+      - 'src/todo_cli/services/pomodoro.py'
+      - 'tests/test_mcp_server.py'
+      - 'tests/test_spotlight.py'
+      - 'pyproject.toml'
+      - 'uv.lock'
       - 'tests/test_task_zen.py'
       - 'tests/test_web_task_files.py'
   pull_request:
@@ -30,7 +39,16 @@ on:
       - 'src/todo_cli/storage.py'
       - 'src/todo_cli/domain/**'
       - 'src/todo_cli/zen.py'
-      - 'src/todo_cli/application/task_schedule.py'
+      - 'src/todo_cli/application/task_*.py'
+      - 'src/todo_cli/macos/**'
+      - 'src/todo_cli/cli/spotlight.py'
+      - 'src/todo_cli/cli/local_client.py'
+      - 'src/todo_cli/cli/mcp_server.py'
+      - 'src/todo_cli/services/pomodoro.py'
+      - 'tests/test_mcp_server.py'
+      - 'tests/test_spotlight.py'
+      - 'pyproject.toml'
+      - 'uv.lock'
       - 'tests/test_task_zen.py'
       - 'tests/test_web_task_files.py'
   workflow_dispatch:
@@ -85,7 +103,8 @@ jobs:
             uv run --locked sh ios/TaskZenTools/check-core.sh --stress
           else
             uv run --locked sh ios/TaskZenTools/check-core.sh
-            uv run --locked python -m pytest tests/test_task_zen.py tests/test_web_task_files.py
+            uv run --locked python -m pytest tests/test_task_zen.py tests/test_web_task_files.py \
+              tests/test_mcp_server.py tests/test_spotlight.py tests/test_pomodoro.py tests/test_focus_cli.py
           fi
       - name: Check the Metal compiler for portal transitions
         run: bash ios/TaskZenTools/metal.sh

@@ -59,7 +59,7 @@ enum ZenCheck {
             try disk.persist(Vault(book: export.merged, routes: [paired.route]))
             return
         }
-        if CommandLine.arguments[1] == "--bridge-return" {
+        if ["--bridge-return", "--bridge-assistant"].contains(CommandLine.arguments[1]) {
             let root = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
             let disk = VaultDisk(directory: URL(fileURLWithPath: CommandLine.arguments[3]))
             let previous = try disk.load()
@@ -68,8 +68,29 @@ enum ZenCheck {
             check(plan.issues.isEmpty && plan.received == 1 && plan.updates.isEmpty)
             let before = try previous.book.item(2)
             let after = try plan.merged.item(2)
-            check(before.text("created") == after.text("created"))
+            check(before.shortcutID == after.shortcutID && plan.merged.itemForShortcut(before.shortcutID) == after)
             check(before.manualRank == 0 && after.manualRank == 0)
+            if CommandLine.arguments[1] == "--bridge-assistant" {
+                check(SearchRecord.catalog(plan.merged)[before.shortcutID]?.title == "Frame the prints")
+                var remote = ReminderFields(before)
+                remote.done = true
+                let row = RemoteRow(identifier: "g", fingerprint: "g1", fields: remote)
+                var sync = try ReminderPlan.make(book: plan.merged, route: previous.routes[0], rows: [row])
+                check(sync.issues.isEmpty && sync.received == 1 && sync.sent == 1)
+                let edit = sync.operations[0]
+                check(edit.original?.identifier == "g" && edit.fields?.title == "Frame the prints")
+                check(edit.fields?.done == true && edit.fields?.clock == "14:45" && edit.fields?.lead == .thirty)
+                let written = RemoteRow(identifier: "g", fingerprint: "g1", fields: try ReminderFields(sync.merged.item(2)))
+                try sync.bind(2, to: written)
+                let export = try DrivePlan.make(base: incoming.book, local: sync.merged, remote: incoming.book)
+                check(export.issues.isEmpty && export.updates.count == 1)
+                try incoming.apply(export, at: root)
+                let reopened = try DriveFiles.read(at: root).book
+                check(SearchRecord.catalog(reopened).isEmpty && reopened.itemForShortcut(before.shortcutID)?.done == true)
+                let again = try ReminderPlan.make(book: reopened, route: sync.route, rows: [written])
+                check(again.issues.isEmpty && again.received == 0 && again.sent == 0 && again.linked == 0)
+                return
+            }
             let row = RemoteRow(identifier: "g", fingerprint: "g1", fields: ReminderFields(before))
             let sync = try ReminderPlan.make(book: plan.merged, route: previous.routes[0], rows: [row])
             check(sync.issues.isEmpty && sync.sent == 1)
