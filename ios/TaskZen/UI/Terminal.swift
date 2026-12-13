@@ -172,8 +172,7 @@ struct Terminal: View {
                         ForEach(agenda.rows) { item in
                             TerminalRow(item: item, wide: wide, today: agenda.today)
                                 .id(item.id)
-                                .transition(desk.reduceMotion ? .identity : .opacity.animation(.easeOut(duration: 0.12)))
-                        }
+                        }.animation(desk.taskEditAnimation, value: library.revision)
                         if !agenda.rows.isEmpty {
                             Text("· end ·").font(.system(.caption2, design: .monospaced)).foregroundStyle(Color.dim)
                                 .padding(.vertical, 16).accessibilityHidden(true)

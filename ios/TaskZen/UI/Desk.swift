@@ -30,7 +30,13 @@ final class Desk: ObservableObject {
     @Published var lens: Lens
     @Published var project: String?
     @Published var query = ""
-    @Published var selection: Int?
+    @Published var selection: Int? {
+        didSet {
+            // VoiceOver and Switch Control can select a row without a touch
+            // or key event. Reveal the new selection and inspector at once.
+            if selection != oldValue && portalFrame != nil { endTransition() }
+        }
+    }
     @Published var panel: Panel?
     @Published var portal = false {
         didSet { if !portal { showProjects = false } }
@@ -77,6 +83,12 @@ final class Desk: ObservableObject {
     var scene: Sanctuary { background(lens, project: project) }
     var motion: PortalStyle { reduceMotion ? .off : (library.settings.portalStyle ?? .prism) }
     var pace: PortalPace { library.settings.portalPace ?? .natural }
+    // Animate edits on the list, never on individual inserted or removed
+    // rows. A portal needs a complete destination image on the first frame.
+    var taskEditAnimation: Animation? {
+        guard previousScene == nil, motion != .off else { return nil }
+        return .easeOut(duration: 0.12)
+    }
     var board: Bool { library.hasPlus && library.settings.board == true }
     var terminal: Bool { library.settings.mode == .terminal }
     var currentName: String { project.map(library.book.label) ?? lens.title }
@@ -182,11 +194,17 @@ final class Desk: ObservableObject {
     #if DEBUG && targetEnvironment(simulator)
     func previewPortal(at fraction: Double) {
         guard library.isPreview, !reduceMotion else { return }
+        sampleProgress = fraction
+        if terminal {
+            // Terminal has a solid background. Switch actual rows, in both
+            // directions, so a frozen fade cannot hide behind a correct count.
+            choose(lens == .today ? .open : .today)
+            return
+        }
         let old = scene
         // Exercise the same destination layout, capture and shader as a
         // normal switch. Only the animation clock is frozen for CI.
         library.preference(\.landscape, .aurora)
-        sampleProgress = fraction
         transition(from: old, traveling: true)
     }
     #endif

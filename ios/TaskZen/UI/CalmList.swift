@@ -291,8 +291,7 @@ struct CalmList: View {
                     ForEach(agenda.rows) { task in
                         CalmRow(item: task, children: agenda.children[task.id, default: []], today: agenda.today, wide: wide)
                             .id(task.id)
-                            .transition(desk.reduceMotion ? .identity : .opacity.animation(.easeOut(duration: 0.12)))
-                    }
+                    }.animation(desk.taskEditAnimation, value: library.revision)
                     Color.clear.frame(height: 24)
                 }
                 .padding(.horizontal, wide ? 20 : 15)

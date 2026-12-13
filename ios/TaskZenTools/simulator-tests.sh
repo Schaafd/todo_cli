@@ -188,6 +188,9 @@ case "$1" in
             capture Drop --zen-transition --zen-ripple --zen-fall
             capture Impact --zen-transition --zen-ripple --zen-impact
             capture Ripple --zen-transition --zen-ripple
+            capture Terminal-Open --zen-terminal --zen-open
+            capture Terminal-ToOpen --zen-terminal --zen-transition --zen-ripple --zen-fall
+            capture Terminal-ToToday --zen-terminal --zen-open --zen-transition --zen-ripple --zen-fall
         else
             pose 180
             capture Inner-Calm

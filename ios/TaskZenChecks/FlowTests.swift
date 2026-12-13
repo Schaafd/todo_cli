@@ -338,9 +338,12 @@ final class FlowTests: XCTestCase {
         tap(app, "task-2")
         XCTAssertTrue(app.buttons["wide-details-2"].waitForExistence(timeout: 8))
         tap(app, "mode")
-        XCTAssertTrue(app.buttons["wide-edit-2"].waitForExistence(timeout: 8))
+        let edit = app.buttons["wide-edit-2"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 8))
         try await attachOpenDisplay("Terminal", app: app)
-        tap(app, "wide-edit-2")
+        // The button was just resolved on the inner display. A second
+        // predicate wait can stall XCTest after the display capture.
+        edit.tap()
         enter(app, " by the lake", inField: "edit-title")
         try await moveDuo(90)
         try await Task.sleep(for: .seconds(1))
