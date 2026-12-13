@@ -25,7 +25,8 @@ INTENTS = ("AddZenTask", "ShowZenList", "OpenZenProject", "OpenZenTask", "Comple
 
 def archive_entitlements(app):
     subprocess.run(["/usr/bin/codesign", "--verify", "--strict", str(app)], check=True)
-    return plistlib.loads(subprocess.check_output(["/usr/bin/codesign", "-d", "--entitlements", "-", str(app)]))
+    raw = subprocess.check_output(["/usr/bin/codesign", "-d", "--xml", "--entitlements", "-", str(app)])
+    return plistlib.loads(raw)
 
 
 def check_archive(archive, build):

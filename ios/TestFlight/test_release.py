@@ -4,12 +4,26 @@ import os
 import plistlib
 import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import release
+
+
+@unittest.skipUnless(sys.platform == "darwin", "Requires Apple Command Line Tools")
+class ArchiveSignatureTests(unittest.TestCase):
+    def test_real_signature_has_only_expected_entitlement(self):
+        with tempfile.TemporaryDirectory() as folder:
+            binary = Path(folder) / "Fixture"
+            subprocess.run(["xcrun", "clang", "-x", "c", "-", "-o", str(binary)],
+                           input=b"int main(void) { return 0; }", check=True)
+            entitlements = Path(__file__).resolve().parents[1] / "TaskZen/TaskZen.entitlements"
+            subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none",
+                            "--generate-entitlement-der", "--entitlements", str(entitlements), str(binary)], check=True)
+            self.assertEqual(release.archive_entitlements(binary), {"com.apple.developer.applesignin": ["Default"]})
 
 
 class ReleaseTests(unittest.TestCase):
