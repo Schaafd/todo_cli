@@ -87,15 +87,18 @@ class TestTodo:
     
     def test_todo_overdue(self):
         """Test overdue detection."""
-        # Task due yesterday
-        yesterday = datetime.now(timezone.utc) - timedelta(days=1)
+        # The CLI and Task Zen treat the stored due day as a calendar date.
+        # UTC can already be tomorrow (or still yesterday) on this machine.
+        today = datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
+        yesterday = today - timedelta(days=1)
         todo = Todo(id=1, text="Overdue task", due_date=yesterday)
         
         assert todo.is_overdue()
         
-        # Task due tomorrow
-        tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
-        todo.due_date = tomorrow
+        todo.due_date = today
+        assert not todo.is_overdue()
+
+        todo.due_date = today + timedelta(days=1)
         
         assert not todo.is_overdue()
         

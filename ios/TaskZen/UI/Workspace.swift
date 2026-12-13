@@ -14,10 +14,14 @@ struct Workspace: View {
     @FocusState private var keyboard: Bool
     private let tick = Timer.publish(every: 15, on: .main, in: .common).autoconnect()
 
+    static func usesTwoPanes(_ size: CGSize, width: UserInterfaceSizeClass?, text: DynamicTypeSize) -> Bool {
+        width == .regular && size.width >= 600 && size.height >= 456 && !text.isAccessibilitySize
+    }
+
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
-            let wide = widthClass == .regular && size.width >= 620 && size.height >= 456 && !type.isAccessibilitySize
+            let wide = Self.usesTwoPanes(size, width: widthClass, text: type)
             ZStack(alignment: .bottom) {
                 if desk.terminal { Color.console.ignoresSafeArea() }
                 else { Scenery().ignoresSafeArea() }
@@ -31,10 +35,6 @@ struct Workspace: View {
                     if let pulse = desk.pulse, !reduced {
                         CompletionWave(pulse: pulse, color: desk.terminal ? Color.jade : desk.scene.highlight)
                             .id(pulse.id)
-                            .task(id: pulse.id) {
-                                try? await Task.sleep(for: .milliseconds(1320))
-                                if desk.pulse?.id == pulse.id { desk.pulse = nil }
-                            }
                     }
                     if let message = library.notice, !desk.portal {
                         toast(message).padding(.bottom, desk.terminal ? 106 : 80)
@@ -47,7 +47,7 @@ struct Workspace: View {
             }
             .coordinateSpace(name: "workspace")
             .animation(reduced ? nil : .easeInOut(duration: 0.28), value: desk.portal)
-            .animation(reduced ? nil : .easeOut(duration: 0.25), value: library.notice?.id)
+            .animation(reduced ? nil : .easeInOut(duration: 0.30), value: library.notice?.id)
         }
         .background(Color.ink.ignoresSafeArea())
         .foregroundStyle(.white)

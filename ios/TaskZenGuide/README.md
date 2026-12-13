@@ -4,6 +4,14 @@ One workspace, two ways to use it. Start with a quiet landscape in Calm, or swit
 
 [Try it on a Mac](#try-it-on-a-mac) · [Install on iPhone](#run-on-iphone) · [Connect the CLI](#share-projects-through-icloud-drive) · [Connect Reminders](#sync-with-apple-reminders) · [Keyboard guide](#use-a-keyboard) · [Recovery](#recover-a-workspace)
 
+<p>
+  <img src="../../docs/images/task-zen/Calm.jpg" width="31%" alt="Today over the lake in Calm, with four tasks left and two completed">
+  <img src="../../docs/images/task-zen/Projects.jpg" width="31%" alt="Round portals into Personal, Studio and Weekend">
+  <img src="../../docs/images/task-zen/Terminal.png" width="31%" alt="The same four tasks in Terminal, with numbered views and the command line">
+</p>
+
+Captured on the iPhone 17 simulator with example tasks. [Browse the other landscapes and hear the music](#landscapes-and-music).
+
 ## Get the source
 
 Task Zen is on the [codex/task-zen branch](https://github.com/Schaafd/todo_cli/tree/codex/task-zen). In a fresh checkout on a Mac, run the following.
@@ -42,7 +50,7 @@ For a simulator you can also skip the project window.
 ./ios/TaskZenTools/run.sh "iPhone 17" --terminal
 ```
 
-The optional flags start with temporary examples on a Debug simulator. Run without them for the simulator’s persistent workspace. On a wide display, the list and the selected task share the screen. On a narrow display, the same list fills the available width.
+The optional flags start with temporary examples on a Debug simulator. External sync is disabled for these examples. Run without them for the simulator’s persistent workspace. On a wide display, the list and the selected task share the screen. On a narrow display, the same list fills the available width.
 
 ## First five minutes
 
@@ -56,6 +64,16 @@ The optional flags start with temporary examples on a Debug simulator. Run witho
 Use the sliders beside the progress ring to sort, filter or select multiple tasks. Tap the progress ring for **Activity**, including a week of completions, time logged and suggestions that fit your time and energy. **Focus** can run against a specific task or on its own. Time continues when you leave the app. A finished session is recorded the next time the app checks its clock. Ending early lets you log whole minutes or discard the session.
 
 In **… → Settings**, adjust contrast, compact rows, reflections, chimes, haptics and ripples. Task Zen also follows iOS text size, Reduce Transparency and Reduce Motion. Sound follows Silent Mode. On a small screen or at larger text sizes some dock buttons use icons alone. VoiceOver announces each action and task state.
+
+## Landscapes and music
+
+<p>
+  <img src="../../docs/images/task-zen/Grove.jpg" width="31%" alt="Late afternoon sun entering a cedar grove">
+  <img src="../../docs/images/task-zen/Tide.jpg" width="31%" alt="The moon over the ocean at dusk">
+  <img src="../../docs/images/task-zen/Dune.jpg" width="31%" alt="A soft sunset behind amber dunes">
+</p>
+
+Each scene has an original instrumental loop. Play or pause with the music note. Switch projects while listening to hear the tracks fade into each other. Try [Stillwater](../TaskZen/Media/Tarn.m4a), [Cedar light](../TaskZen/Media/Grove.m4a), [Moon tide](../TaskZen/Media/Tide.m4a) or [Amber dunes](../TaskZen/Media/Dune.m4a). The [completion chime](../TaskZen/Media/Bloom.wav) works independently of the music.
 
 ## Share projects through iCloud Drive
 
@@ -95,7 +113,7 @@ The launcher keeps profile settings and backups in `~/Library/Application Suppor
 
 The phone checks the folder when Task Zen becomes active, after edits, and periodically while it stays open. Pull down on the task list or use **Sync now** for an immediate check. Wait for iCloud to download changes before switching devices. Press `r` in the desktop dashboard to reload files changed elsewhere.
 
-Independent fields can merge. For example, the CLI can rename a task while the phone changes its priority. When both edit the same field, choose the version to keep in **Sync & backup**. For unrelated tasks with the same ID, **Keep both** is available when there are no relationships or Reminders links to split. A missing project file pauses sync. A missing task on Drive is reviewed before it is removed locally. Deleting a task locally and confirming that action normally removes it from its Markdown file at the next sync.
+Independent fields can merge. For example, the CLI can rename a task while the phone changes its priority. When both edit the same field, choose the version to keep in **Sync & backup**. If a task number was reused, Task Zen asks which version to keep. For unrelated tasks with the same ID, **Keep both** is available when there are no relationships or Reminders links to split. A missing project file pauses sync. A missing task on Drive is reviewed before it is removed locally. Deleting a task locally and confirming that action normally removes it from its Markdown file at the next sync.
 
 Use one writer at a time when offline. Files can delay delivery or report conflicting versions. Resolve those in Files or Finder before retrying. The app checks that the files are unchanged before replacing them. Keep independent backups, especially before joining two populated workspaces.
 
@@ -110,15 +128,17 @@ Pair each project with one list, on **one phone** per shared workspace. That pho
 
 | Shared field | How it travels |
 | --- | --- |
-| Title and notes | The description is used for the Reminders note. With no description the task’s notes can supply the text. |
+| Title and notes | The description becomes the Reminders note. If there has been no shared description, additional notes can supply the text. Clearing a shared description keeps those separate notes out of Reminders. |
 | Due day | Existing Reminders times and time zones are preserved when changing a day. The app edits calendar days. |
 | Priority | P1–P4 map to EventKit priorities 1, 3, 5 and 9. An unset Reminders priority reads as medium. |
 | Completion | Finish or reopen on either side. Other Task Zen statuses stay in Markdown. |
 | New tasks and deletion | Unique identical rows can pair on first connection. Different rows can create new tasks on both sides. Missing linked items require a decision to restore or delete. |
 
-Markdown also keeps tags, contexts, pinning, subtasks, dependencies, effort, dates, time and other CLI fields. Reminders has its own alarms, URLs and repeat rules. Task Zen leaves them in Reminders. Use a single repeat rule for each task. Task Zen creates the next occurrence for its own rules when it processes a completion. CLI templates remain managed by the CLI.
+Markdown also keeps tags, contexts, pinning, subtasks, dependencies, effort, dates, time and other CLI fields. Reminders has its own alarms, URLs and repeat rules. Task Zen leaves them in Reminders. Use a single repeat rule for each task. Task Zen creates the next occurrence for its own rules when you finish a task, including when it receives the completion from Reminders or a connected Markdown folder. Importing older completed tasks does not generate a backlog. CLI templates remain managed by the CLI.
 
-New cancelled and archived tasks stay out of Reminders. For a linked task, disconnect its list before moving it to a different connected project. A paused list keeps its mappings. Disconnecting leaves the existing copies in place. If access is lost or a list becomes read-only, reconnect from **Sync & backup** after fixing access.
+New cancelled and archived tasks stay out of Reminders. To move a linked task or its parent to another project, disconnect the original list first. Pausing keeps its links. Disconnecting leaves the original reminder in place. If the new list has no match, review the request to create a new reminder there or cancel the transfer. A missing match on a new list can’t delete your task.
+
+If access is lost or a list becomes read-only, reconnect from **Sync & backup** after fixing access.
 
 ## Use a keyboard
 

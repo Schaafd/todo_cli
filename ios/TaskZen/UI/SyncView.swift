@@ -41,12 +41,11 @@ struct SyncView: View {
     }
 
     var body: some View {
-        #if ZEN_PREVIEW && targetEnvironment(macCatalyst)
-        ContentUnavailableView("Preview workspace", systemImage: "lock.icloud",
-            description: Text("This Mac preview uses temporary example tasks. Open Task Zen on iPhone to connect iCloud Drive and Reminders."))
-        #else
         Group {
-            if let review = library.review {
+            if library.isPreview {
+                ContentUnavailableView("Preview workspace", systemImage: "lock.icloud",
+                    description: Text("These sample tasks are temporary. Open a saved workspace on iPhone to connect iCloud Drive and Reminders."))
+            } else if let review = library.review {
                 ReviewChanges(review: review).id(review.id)
             } else {
                 Form {
@@ -69,7 +68,6 @@ struct SyncView: View {
                 }
             }
         }
-        #endif
     }
 
     @ViewBuilder private var status: some View {
@@ -251,8 +249,14 @@ private struct ReviewChanges: View {
             }
             ForEach(review.issues) { conflict in
                 Section("#\(conflict.id) · \(conflict.fields.joined(separator: ", "))") {
-                    option(conflict, .here, conflict.here, "This phone")
-                    option(conflict, .there, conflict.there, review.isDrive ? "Drive" : "Reminders")
+                    if conflict.allowsRemote {
+                        option(conflict, .here, conflict.here, "This phone")
+                        option(conflict, .there, conflict.there, review.isDrive ? "Drive" : "Reminders")
+                    } else {
+                        Text("The original reminder isn’t in this list. You can create a new copy here or cancel this review. The old list stays unchanged.")
+                            .font(.footnote)
+                        option(conflict, .here, conflict.here, "Keep task and create a new reminder")
+                    }
                     if canKeepBoth(conflict) {
                         Button {
                             decisions[conflict.id] = .both

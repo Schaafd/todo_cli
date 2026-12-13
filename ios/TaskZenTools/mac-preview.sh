@@ -18,10 +18,14 @@ support="$sdk/System/iOSSupport"
 exec_dir="$app/Contents/MacOS"
 resources="$app/Contents/Resources"
 mkdir -p "$exec_dir" "$resources"
+# Use stable input timestamps when the checkout is in a cloud-backed folder.
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+cp TaskZen/Core/*.swift TaskZen/Apple/*.swift TaskZen/UI/*.swift "$work/"
 xcrun swiftc -target "$(uname -m)-apple-ios17.0-macabi" -sdk "$sdk" \
     -Fsystem "$support/System/Library/Frameworks" -I "$support/usr/include" -L "$support/usr/lib" \
     -D ZEN_PREVIEW -swift-version 5 -O -whole-module-optimization -parse-as-library \
-    TaskZen/Core/*.swift TaskZen/Apple/*.swift TaskZen/UI/*.swift -o "$exec_dir/Preview"
+    "$work"/*.swift -o "$exec_dir/Preview"
 cp TaskZen/Media/* "$resources/"
 cat > "$app/Contents/Info.plist" <<'INFO'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -42,8 +46,8 @@ cat > "$app/Contents/Info.plist" <<'INFO'
 </dict>
 </plist>
 INFO
-icon="$dest/Preview.iconset"
-mkdir -p "$icon"
+icon="$work/Preview.iconset"
+mkdir "$icon"
 for size in 16 32 128 256 512; do
     for scale in 1 2; do
         suffix=""

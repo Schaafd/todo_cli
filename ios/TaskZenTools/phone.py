@@ -19,8 +19,7 @@ for runtime, devices in json.load(sys.stdin)["devices"].items():
             continue
         if name and name not in (device["name"], device["udid"]):
             continue
-        score = (device["state"] == "Booted", version == sdk, version,
-                 device["name"] == "iPhone 17", device["name"])
+        score = (device["state"] == "Booted", version == sdk, version, device["name"] == "iPhone 17", device["name"])
         candidates.append((score, device["udid"]))
 
 if not candidates:

@@ -40,7 +40,8 @@ struct SyncReview: Identifiable {
 
     static func drivePreview(local: Book, remote: Book, plan: DrivePlan) -> [Change] {
         let conflicts = Set(plan.issues.map(\.id))
-        return Set(local.items.keys).union(remote.items.keys).subtracting(conflicts).sorted().compactMap { id in
+        let ids = Set(local.items.keys).union(remote.items.keys).union(plan.merged.items.keys)
+        return ids.subtracting(conflicts).sorted().compactMap { id in
             let proposed = plan.merged.items[id]
             let incoming = local.items[id] != proposed
             let outgoing = remote.items[id] != proposed
@@ -98,6 +99,7 @@ final class Library: ObservableObject {
     private var generation = 0
     private var lastAttempt = Date.distantPast
     private var active = true
+    let isPreview: Bool
     var revision: Int { generation }
     var book: Book { vault.book }
     var settings: Preferences { vault.preferences }
@@ -106,6 +108,7 @@ final class Library: ObservableObject {
     var canRecover: Bool { disk?.hasSnapshot(true) == true }
 
     init(disk: VaultDisk? = nil, preview: Vault? = nil) {
+        isPreview = preview != nil
         if let preview { vault = preview; return }
         do {
             let repository = try disk ?? VaultDisk.standard()
@@ -149,6 +152,7 @@ final class Library: ObservableObject {
             try body(&candidate)
             guard candidate != vault else { return true }
             let edited = candidate.book != book
+            if edited { try vault.checkMoves(to: candidate.book) }
             try commit(try candidate.checked(validatingBook: edited && !bookValidated))
             if edited {
                 review = nil
@@ -306,6 +310,10 @@ final class Library: ObservableObject {
 
     private func run(_ operation: () async throws -> Void) async {
         guard blocked == nil else { return }
+        guard !isPreview else {
+            syncProblem = "This preview uses temporary tasks. Open a saved workspace to connect a folder or list."
+            return
+        }
         guard !working else { queued = true; return }
         working = true
         let previous = generation
@@ -342,6 +350,7 @@ final class Library: ObservableObject {
 
     private func saveDrive(_ link: DriveConnection, files: DriveFiles, plan: DrivePlan) async throws {
         guard plan.issues.isEmpty else { throw ZenError("Resolve all folder conflicts before syncing.") }
+        try vault.checkMoves(to: plan.merged)
         busyWriting = true
         defer { busyWriting = false }
         try await Task.detached(priority: .userInitiated) {

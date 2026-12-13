@@ -2,7 +2,7 @@ import Foundation
 
 /// Only fields both systems can express participate in the merge. EventKit
 /// alarms, native repeat rules, URLs, flags and structured locations stay put.
-struct ReminderFields: Codable, Equatable, Sendable {
+struct ReminderFields: Codable, Hashable, Sendable {
     var title: String
     var body: String
     var day: String?
@@ -113,7 +113,7 @@ struct ReminderPlan: Sendable {
             let pair = route.links[id]
             let item = local[id]
             if let existing = book.items[id], item == nil {
-                throw ZenError("Task #\(existing.id) moved to \(existing.project). Pause or disconnect the old list before reassigning it.")
+                throw ZenError("Task #\(existing.id) moved to \(existing.project). Disconnect the old list before reassigning it.")
             }
             let saved = item?.custom("zenReminder")?.string
             let external = pair?.fingerprint ?? saved
@@ -134,7 +134,7 @@ struct ReminderPlan: Sendable {
                 continue
             }
             // Brand-new, unlinked work. Never publish archived or cancelled rows.
-            if row == nil && pair == nil && saved == nil, let item {
+            if row == nil && pair == nil, let item {
                 if !item.archived && item.status != .cancelled { pending.append(item) }
                 else { plan.ignored += 1 }
                 continue
@@ -200,15 +200,20 @@ struct ReminderPlan: Sendable {
         // A crash between an EventKit commit and our local atomic save must
         // not double-create a reminder. Only coalesce unique, identical rows.
         let free = rows.filter { !consumed.contains($0.identifier) }
-        let candidates = Dictionary(grouping: free, by: \.fields.title)
-        let newTasks = Dictionary(grouping: pending, by: \.title)
+        let candidates = Dictionary(grouping: free, by: \.fields)
+        let newTasks = Dictionary(grouping: pending, by: ReminderFields.init)
         for item in pending {
-            let matching = candidates[item.title] ?? []
-            if matching.count == 1, newTasks[item.title]?.count == 1,
-               let row = matching.first, row.fields == ReminderFields(item) {
+            let fields = ReminderFields(item)
+            let matching = candidates[fields] ?? []
+            if matching.count == 1, newTasks[fields]?.count == 1, let row = matching.first {
                 consumed.insert(row.identifier)
                 try plan.bind(item.id, to: row)
                 plan.linked += 1
+            } else if item.custom("zenReminder") != nil && choices[item.id] != .here {
+                // A portable key may refer to a different list. This route
+                // has never seen that reminder, so absence is not a deletion.
+                plan.issues.append(Disagreement(id: item.id, here: item, there: nil,
+                                                  fields: ["Unmatched reminder link"], allowsRemote: false))
             } else { plan.write(item, row: nil) }
         }
         for row in free.sorted(by: { $0.identifier < $1.identifier }) where !consumed.contains(row.identifier) {
@@ -231,6 +236,9 @@ struct ReminderPlan: Sendable {
         let item = try merged.item(id)
         route.links[id] = Pair(identifier: row.identifier, fingerprint: row.fingerprint,
                                created: item.text("created"), previous: row.fields)
-        if let fingerprint = row.fingerprint { merged.items[id]?.setCustom("zenReminder", .text(fingerprint)) }
+        merged.items[id]?.setCustom("zenReminder", row.fingerprint.map(Value.text))
+        // Keep the source of the shared note in Markdown, too. If another
+        // editor clears a description, separate annotations must stay private.
+        if !item.text("description").isEmpty { merged.items[id]?.setCustom("zenUseDescription", .flag(true)) }
     }
 }

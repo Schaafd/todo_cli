@@ -2,11 +2,11 @@
 
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 launcher = Path(__file__).resolve().parents[1] / "TaskZenTools" / "todo-zen"
 checker = Path(sys.argv[1])
@@ -17,11 +17,12 @@ with tempfile.TemporaryDirectory() as temp:
     home = Path(temp).resolve()
     folder = home / "Sam's shared plans"
     source = home / ".todo"
-    env = dict(os.environ, HOME=str(home), TASK_ZEN_DIR=str(folder),
-               PYTHON_KEYRING_BACKEND="keyring.backends.null.Keyring")
+    env = dict(
+        os.environ, HOME=str(home), TASK_ZEN_DIR=str(folder), PYTHON_KEYRING_BACKEND="keyring.backends.null.Keyring"
+    )
 
     def zen(*args, expect=True):
-        process = subprocess.run(["bash", launcher, *args], env=env, capture_output=True, text=True)
+        process = subprocess.run(["bash", launcher, *args], env=env, capture_output=True, text=True, check=False)
         assert (process.returncode == 0) == expect, (args, process.stdout, process.stderr)
         return process.stdout
 

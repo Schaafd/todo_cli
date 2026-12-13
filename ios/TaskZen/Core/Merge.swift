@@ -9,6 +9,7 @@ struct Disagreement: Equatable, Identifiable, Sendable {
     var here: Item?
     var there: Item?
     var fields: [String]
+    var allowsRemote = true
 
     var canDuplicate: Bool {
         guard let here, let there else { return false }
@@ -78,7 +79,14 @@ struct DrivePlan: Sendable {
             let here = local.items[id], there = remote.items[id], original = base.items[id]
             var problem = Reconcile()
             var chosen: Item?
-            if here == there || there == original {
+            if here == there {
+                chosen = here
+            } else if original != nil, let here, let there,
+                      !Day.sameInstant(here.text("created"), there.text("created")) {
+                // The CLI may allocate a deleted task's number again. Never
+                // attach the previous task's edits to a new task with that ID.
+                problem.collisions = ["Task ID reused"]
+            } else if there == original {
                 chosen = here
             } else if there == nil {
                 problem.collisions = ["Missing from Drive"]
@@ -112,6 +120,22 @@ struct DrivePlan: Sendable {
             result.merged.items[id] = chosen
         }
         guard result.issues.isEmpty else { return result }
+
+        // A task completed in the desktop TUI bypasses Book.toggle. Advance
+        // only a known, open Task Zen recurrence that just became complete.
+        // Wait until all IDs are assigned so new CLI tasks cannot be replaced.
+        for id in keys.sorted() {
+            guard let task = result.merged.items[id], task.done,
+                  task.custom("zenManagedRepeat") == .flag(true), task.custom("zenNextID") == nil,
+                  let previous = base.items[id], previous.open,
+                  Day.sameInstant(previous.text("created"), task.text("created")) else { continue }
+            let count = result.merged.items.count
+            try result.merged.advance(task, now: now)
+            if result.merged.items.count > count {
+                result.sent += 1
+                if task == remote.items[id] { result.sent += 1 }
+            }
+        }
 
         _ = try result.merged.validated()
         let localGroups = result.merged.byProject, remoteGroups = remote.byProject

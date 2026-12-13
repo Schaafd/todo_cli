@@ -24,10 +24,11 @@ struct Edit: Codable, Equatable, Sendable {
             var restore = before[key]
             // Pairing after an edit only attaches an opaque sync key. Preserve
             // the new key across undo, but still refuse to undo any newer edit.
-            if let link = current.items[key]?.custom("zenReminder"),
-               expected?.custom("zenReminder") == nil {
-                expected?.setCustom("zenReminder", link)
-                restore?.setCustom("zenReminder", link)
+            for field in ["zenReminder", "zenUseDescription"] {
+                if let link = current.items[key]?.custom(field), expected?.custom(field) == nil {
+                    expected?.setCustom(field, link)
+                    restore?.setCustom(field, link)
+                }
             }
             guard current.items[key] == expected else {
                 throw ZenError("Task #\(key) changed since that action. Reload and review it before undoing.")
@@ -203,7 +204,7 @@ struct Book: Equatable, Codable, Sendable {
         items[id] = nil
     }
 
-    private mutating func advance(_ previous: Item, now: Date) throws {
+    mutating func advance(_ previous: Item, now: Date) throws {
         guard !previous.recurrence.isEmpty, previous.meta["parent_recurring_id"] == nil,
               previous.meta["recurring_template"] != .flag(true), !previous.archived,
               previous.custom("zenNextID") == nil, previous.custom("zenManagedRepeat") == .flag(true),

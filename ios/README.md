@@ -2,6 +2,14 @@
 
 Use [Task Zen](TaskZenGuide/README.md) for iPhone and iPhone Duo. Open `TaskZen.xcodeproj` for the offline SwiftUI app, Calm and Terminal modes, iCloud Drive and Apple Reminders. The two projects have separate app identities and storage.
 
+<p>
+  <img src="../docs/images/task-zen/Calm.jpg" width="31%" alt="Today over the lake in Calm, with four tasks left and two completed">
+  <img src="../docs/images/task-zen/Projects.jpg" width="31%" alt="Round portals into Personal, Studio and Weekend">
+  <img src="../docs/images/task-zen/Terminal.png" width="31%" alt="The same four tasks in Terminal, with numbered views and the command line">
+</p>
+
+[Setup and sync](TaskZenGuide/README.md) · [Listen to the scores](TaskZenGuide/README.md#landscapes-and-music) · [Test Task Zen](TaskZenGuide/Testing.md)
+
 ## Original Todo CLI client
 
 The instructions below apply to `TodoCLI.xcodeproj`.

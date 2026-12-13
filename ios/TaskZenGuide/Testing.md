@@ -12,6 +12,8 @@ The script builds a temporary Swift executable. A Python fixture sends real `Pro
 
 The [Actions workflow](https://github.com/Schaafd/todo_cli/actions/workflows/task-zen.yml) selects available simulators with `simctl`. The phone and Duo run in separate jobs. Each job captures example screens from the compiled app, runs unit and UI tests, then uploads previews. The Duo job also builds an unsigned Release for physical devices and packages a Debug simulator app. No private signing keys are required by CI.
 
+The Duo presents two screens to the screenshot utility. The workflow requests both, so an inactive screen can yield a black image. Separately, the layout test renders the same workspace at compact and regular sizes in both modes, checking selection and content across changes. Its `task-zen-layouts` artifact contains SwiftUI renders at the tested sizes. Changing simulated sizes does not exercise the device hinge or the interaction between displays.
+
 ## Where to look
 
 | Files | Responsibility |
@@ -30,7 +32,7 @@ The authoritative exchange files are `projects/<name>.md` in a user-selected fol
 
 A project uses YAML front matter followed by prose and checkbox rows. Checked titles support 1–500 single-line characters. The visible checkbox, inline tokens and HTML metadata must travel together. Leave the `<!-- id:… -->` and `<!-- todo:… -->` comments intact. A task date is a calendar label. The original time and offset are retained when changing a day. Timestamps for edits and completions represent instants.
 
-Task Zen uses `custom_fields.zenReminder` for a SHA-256 digest of the external reminder ID when available. The raw local EventKit identifiers and each route’s previous shared fields are stored in the app. `zenUseDescription` protects separate notes after a shared description is cleared. `zenManagedRepeat` and `zenNextID` prevent repeated creation of an occurrence. The CLI preserves these custom fields.
+Task Zen uses `custom_fields.zenReminder` for a SHA-256 digest of the external reminder ID when available. The raw local EventKit identifiers and each route’s previous shared fields are stored in the app. `zenUseDescription` keeps a previously shared description from falling back to separate notes if the description is cleared in any of the three editors. `zenManagedRepeat` and `zenNextID` prevent repeated creation of an occurrence. The CLI preserves these custom fields.
 
 An atomic local file in Application Support stores the current book, up to 100 reversible changes, preferences, searches, focus data, a Drive bookmark and synchronization bases. A previous version and a manual snapshot are separate files. Recovery saves a copy of the current file and disconnects external services. The format version is checked on load.
 
@@ -40,15 +42,15 @@ The folder uses the [directory picker and security-scoped access](https://develo
 
 ## Test boundaries
 
-Debug launch flags `--zen-sample`, `--zen-terminal`, `--zen-projects` and `--zen-scene=Grove` use example tasks in a simulator. `--zen-blank` uses a separate temporary test folder. `--zen-reset` only resets that test folder when combined with `--zen-blank`. Device releases exclude those fixtures. The optional Mac preview always uses the temporary sample data.
+Debug launch flags `--zen-sample`, `--zen-terminal`, `--zen-projects` and `--zen-scene=Grove` use example tasks in a simulator. `--zen-blank` uses a separate temporary test folder. `--zen-reset` only resets that test folder when combined with `--zen-blank`. Device releases exclude those fixtures. The optional Mac preview always uses the temporary sample data. The preview and sample workspaces cannot connect external folders or lists.
 
-The EventKit integration test requires a disposable simulator. The hosted workflow pre-grants access there and writes a marker in the test app’s container. The test creates a unique calendar on a local source, reads only that calendar, and removes it at teardown. It skips on an ordinary local run and is excluded on physical devices. Folder tests use temporary directories and the real file coordinator. They do not sign in to a cloud account.
+The EventKit integration test requires a disposable simulator. The hosted workflow pre-grants access there and writes a marker in the test app’s container. The test creates a unique calendar on a local source, reads only that calendar, and removes it at teardown. It also reloads the saved links, edits project Markdown separately, changes a reminder in a second EventKit store and checks that all three copies agree. It skips on an ordinary local run and is excluded on physical devices. Folder tests use temporary directories and the real file coordinator. They do not sign in to a cloud account.
 
 ## Before distributing a signed build
 
 Use two test devices and disposable projects. Keep personal tasks out of screenshots, console logs and test reports.
 
-1. Run the [Apple device setup](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices). Check the app icon, launch, safe areas, rotation and folding with an unsaved editor open. Check focus order with VoiceOver and a hardware keyboard.
+1. Run the [Apple device setup](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices). Check the app icon, launch, safe areas and rotation. With an unsaved editor open, switch between Closed, Partially Open and Open in [Device Hub](https://developer.apple.com/documentation/xcode/interacting-with-your-app-in-device-hub). Check focus order with VoiceOver and a hardware keyboard.
 2. Try large text, Increase Contrast, Reduce Motion, Reduce Transparency and Silent Mode. Switch scenes with music playing, then background the app and return.
 3. Choose a fresh iCloud Drive folder on the first phone. Add a task on the Mac and verify its arrival on the phone. Complete it there, wait for Files to deliver it, then reopen it in the TUI.
 4. Disconnect the network. Edit different fields of the same task on two devices, reconnect and verify the merge. Repeat with conflicting titles and verify that neither is replaced before review.

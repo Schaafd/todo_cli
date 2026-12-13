@@ -13,7 +13,8 @@ struct Panel: Identifiable {
 
 struct Pulse: Identifiable, Equatable {
     let id = UUID()
-    var point: CGPoint
+    let start = Date.now
+    let point: CGPoint
 }
 
 @MainActor
@@ -33,6 +34,7 @@ final class Desk: ObservableObject {
     private var nextPanel: Panel.Kind?
     @Published var deletion: Item?
     @Published var pulse: Pulse?
+    private var waveTask: Task<Void, Never>?
     @Published var jump: Int?
     @Published var date = Date.now
     @Published var quoteOffset = 0
@@ -147,7 +149,17 @@ final class Desk: ObservableObject {
     func complete(at point: CGPoint? = nil) {
         sound.complete(library.settings)
         if library.settings.ripples && !reduceMotion {
-            pulse = Pulse(point: point ?? .zero)
+            waveTask?.cancel()
+            let wave = Pulse(point: point ?? .zero)
+            pulse = wave
+            // The animation belongs to the completion, even if the source
+            // row disappears or the display changes size during that frame.
+            waveTask = Task { [weak self] in
+                do {
+                    try await Task.sleep(for: .milliseconds(1300))
+                    if self?.pulse?.id == wave.id { self?.pulse = nil }
+                } catch {}
+            }
         }
     }
 

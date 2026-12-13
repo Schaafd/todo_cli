@@ -52,6 +52,7 @@ enum ZenCheck {
         try searchAndRecovery(root)
         try reminderChecks(root)
         try identityAndNotes()
+        try safeReassignment()
         try inputs()
         try bookAndDrive(root)
         print("\(count) Task Zen checks passed.")
@@ -171,6 +172,27 @@ extension ZenCheck {
         let both = try DrivePlan.make(base: base, local: collision, remote: other, decisions: [4: .both])
         check(both.merged.items.count == 5 && both.merged.items[5]?.title == "A")
 
+        var series = Book()
+        var first = Item("Morning stretch", id: 1, now: now)
+        first.recurrence = "daily"
+        first.due = Day.key(now)
+        first.setCustom("zenManagedRepeat", .flag(true))
+        first.setCustom("zenReminder", .text("original-key"))
+        try series.save(first, now: now)
+        var desktop = series
+        desktop.items[1]?.setStatus(.completed, now: now)
+        try desktop.save(Item("Another task", id: 2, now: now), now: now)
+        let advanced = try DrivePlan.make(base: series, local: series, remote: desktop, now: now)
+        check(advanced.merged.items.count == 3 && advanced.sent == 2)
+        check(advanced.merged.items[1]?.custom("zenNextID") == .int(3))
+        check(advanced.merged.items[2]?.title == "Another task")
+        check(advanced.merged.items[3]?.due == Day.shift(1, from: now))
+        check(advanced.merged.items[3]?.open == true && advanced.merged.items[3]?.custom("zenReminder") == nil)
+        let settled = try DrivePlan.make(base: advanced.merged, local: advanced.merged, remote: advanced.merged)
+        check(settled.updates.isEmpty && settled.merged.items.count == 3)
+        let fresh = try DrivePlan.make(base: Book(), local: Book(), remote: desktop)
+        check(fresh.merged.items.count == 2 && fresh.updates.isEmpty)
+
         let changedFile = root.appendingPathComponent("projects/inbox.md")
         let original = try Data(contentsOf: changedFile)
         let changed = original + Data("\nNew text.\n".utf8)
@@ -196,6 +218,69 @@ extension ZenCheck {
 }
 
 extension ZenCheck {
+    static func safeReassignment() throws {
+        var book = Book()
+        let parent = Item("Kitchen", id: 1, now: now)
+        try book.save(parent, now: now)
+        var child = Item("Order paint", id: 2, now: now)
+        child.parent = parent.id
+        child.notes = ["One coat"]
+        try book.save(child, now: now)
+        let source = Route(id: "a", name: "Original", project: "inbox")
+        let reminder = RemoteRow(identifier: "r", fingerprint: "old", fields: ReminderFields(child))
+        let paired = try ReminderPlan.make(book: book, route: source, rows: [reminder])
+        check(paired.linked == 1 && paired.route.links[2]?.identifier == "r")
+        let vault = Vault(book: paired.merged, routes: [paired.route])
+        var moved = paired.merged
+        var newParent = try moved.item(1)
+        newParent.project = "studio"
+        try moved.save(newParent)
+        mustFail { try vault.checkMoves(to: moved) }
+        try Vault(book: paired.merged).checkMoves(to: moved)
+        let destination = Route(id: "b", name: "Studio", project: "studio")
+        let preview = try ReminderPlan.make(book: moved, route: destination, rows: [])
+        check(preview.issues.map(\.id) == [2] && !preview.issues[0].allowsRemote)
+        check(preview.operations.map(\.id) == [1] && preview.merged.items[2] != nil)
+        let invalid = try ReminderPlan.make(book: moved, route: destination, rows: [], choices: [2: .there])
+        check(!invalid.issues.isEmpty && invalid.merged.items[2] != nil)
+        var copy = try ReminderPlan.make(book: moved, route: destination, rows: [], choices: [2: .here])
+        check(copy.issues.isEmpty && copy.sent == 2 && copy.operations.allSatisfy { $0.original == nil })
+        let fresh = RemoteRow(identifier: "new", fingerprint: "new-key", fields: reminder.fields)
+        try copy.bind(2, to: fresh)
+        check(copy.merged.items[2]?.custom("zenReminder") == .text("new-key"))
+        let reconnected = try ReminderPlan.make(book: moved, route: destination, rows: [fresh])
+        check(reconnected.issues.isEmpty && reconnected.sent == 1 && reconnected.linked == 1)
+
+        // A different note or due day disambiguates otherwise identical titles.
+        var other = child
+        other.id = 3
+        other.notes = ["Two coats"]
+        try book.save(other)
+        let another = RemoteRow(identifier: "s", fingerprint: "another", fields: ReminderFields(other))
+        let unique = try ReminderPlan.make(book: book, route: source, rows: [another, reminder])
+        check(unique.linked == 2 && unique.received == 0)
+        check(unique.route.links[2]?.identifier == "r" && unique.route.links[3]?.identifier == "s")
+
+        // Independent work must not inherit the original row's metadata.
+        var base = Book()
+        try base.save(Item("Old", id: 1, now: now), now: now)
+        var local = base
+        local.items[1]?.pinned = true
+        var remote = base
+        remote.items[1] = Item("Reused number", id: 1, now: now.addingTimeInterval(90))
+        let dispute = try DrivePlan.make(base: base, local: local, remote: remote)
+        check(dispute.issues.first?.fields == ["Task ID reused"] && dispute.updates.isEmpty)
+        let both = try DrivePlan.make(base: base, local: local, remote: remote, decisions: [1: .both])
+        check(both.merged.items[1]?.pinned == false && both.merged.items[2]?.pinned == true)
+        let replacement = try DrivePlan.make(base: base, local: base, remote: remote)
+        check(replacement.issues.count == 1)
+        var equivalent = base
+        equivalent.items[1]?.setText("created", Day.stamp(now).replacingOccurrences(of: "+00:00", with: "Z"))
+        equivalent.items[1]?.title = "Same task"
+        let valid = try DrivePlan.make(base: base, local: local, remote: equivalent)
+        check(valid.issues.isEmpty && valid.merged.items[1]?.title == "Same task" && valid.merged.items[1]?.pinned == true)
+    }
+
     static func reminderChecks(_ cases: URL) throws {
         var book = Book()
         var local = try Capture.parse("Tea #home due tomorrow @family ~low", id: 1, project: "home", now: now)
@@ -342,6 +427,11 @@ extension ZenCheck {
         let linked = try ReminderPlan.make(book: vault.book, route: route, rows: [remote], now: now)
         check(linked.linked == 1 && send.body == "Send this")
         vault.book = linked.merged
+        var fromDesktop = vault.book
+        fromDesktop.items[1]?.setText("description", "")
+        let shared = try ReminderPlan.make(book: fromDesktop, route: linked.route, rows: [remote], now: now)
+        check(shared.operations.first?.fields?.body == "")
+        check(shared.merged.items[1]?.notes == ["Personal annotation"])
         var incoming = send
         incoming.body = ""
         let empty = RemoteRow(identifier: "i", fingerprint: "f", fields: incoming)

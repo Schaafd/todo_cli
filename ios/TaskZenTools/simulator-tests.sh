@@ -16,7 +16,17 @@ capture() {
     shift
     xcrun simctl launch --terminate-running-process "$id" "$bundle" --zen-sample "$@"
     sleep 3
-    xcrun simctl io "$id" screenshot "$RUNNER_TEMP/previews/$phone-$name.png"
+    local output="$RUNNER_TEMP/previews/$phone"
+    if [[ "$phone" == "iPhone Duo" ]]; then
+        # A Duo exposes two displays even when only one panel is lit.
+        # Capture both surfaces without relying on which pose boot selected.
+        local captured=0
+        xcrun simctl io "$id" screenshot --display=1 "$output-$name.png" && captured=1
+        xcrun simctl io "$id" screenshot --display=3 "$output-Inner-$name.png" && captured=1
+        [[ "$captured" -eq 1 ]] || { echo "Neither Duo display was available." >&2; exit 1; }
+    else
+        xcrun simctl io "$id" screenshot "$output-$name.png"
+    fi
 }
 
 case "$1" in
@@ -59,6 +69,10 @@ case "$1" in
                 --only-failures || true
             exit 1
         fi
+        ;;
+    layouts)
+        xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Zen.xcresult" \
+            --output-path "$RUNNER_TEMP/layouts"
         ;;
     *) exit 2 ;;
 esac

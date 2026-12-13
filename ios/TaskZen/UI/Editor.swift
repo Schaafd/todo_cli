@@ -64,11 +64,19 @@ private struct DetailsFields: View {
     @Binding var assignees: String
 
     var body: some View {
-        Section("Notes") {
+        Section {
             TextField("Description", text: Binding(get: { item.text("description") },
                                                    set: { item.setText("description", $0) }), axis: .vertical)
                 .lineLimit(2...12)
             TextField("Additional notes", text: $notes, axis: .vertical).lineLimit(2...14)
+        } header: {
+            Text("Notes")
+        } footer: {
+            if !item.text("description").isEmpty || item.custom("zenUseDescription") == .flag(true) {
+                Text("A connected Reminders list receives the description. Additional notes stay in Task Zen and your project files.")
+            } else {
+                Text("With no description, a connected Reminders list receives the additional notes.")
+            }
         }
         Section {
             LabeledContent("Tags") { TextField("print, art", text: $tags) }
@@ -156,16 +164,20 @@ struct Editor: View {
     @State private var dependencies: String
     @FocusState private var field: Field?
     private let original: Item?
-    private let initial: FormValues
-    private let initialChildren: [ChildDraft]
+    // Re-evaluating a sheet as the library changes must not refresh the
+    // baseline of a draft that the user has already started editing.
+    @State private var initial: FormValues
+    @State private var initialChildren: [ChildDraft]
     private enum Field { case name, child }
 
     init(existing: Item?, starting: Item?, project: String, book: Book) {
         let value = existing ?? starting ?? Item("", id: book.next, project: project)
         let direct = existing.map { book.children(of: $0.id) } ?? []
         original = existing
-        initial = FormValues(value)
-        initialChildren = direct.map { ChildDraft(original: $0, values: FormValues($0)) }
+        let initial = FormValues(value)
+        let initialChildren = direct.map { ChildDraft(original: $0, values: FormValues($0)) }
+        _initial = State(initialValue: initial)
+        _initialChildren = State(initialValue: initialChildren)
         _draft = State(initialValue: initial)
         _children = State(initialValue: initialChildren)
         _dependencies = State(initialValue: value.requirements.map(String.init).joined(separator: ", "))

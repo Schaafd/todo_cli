@@ -2,6 +2,7 @@ import XCTest
 import AVFAudio
 import EventKit
 import UIKit
+import SwiftUI
 @testable import TaskZen
 
 final class AppleTests: XCTestCase {
@@ -63,6 +64,18 @@ final class AppleTests: XCTestCase {
     }
 
     @MainActor
+    func testSamplesCannotConnectToExternalData() async throws {
+        let folder = try scratch()
+        let library = Library(preview: Vault())
+        XCTAssertTrue(library.edit("Sample") { try $0.save(Item("Practice", id: 1)) })
+        await library.connectFolder(folder)
+        XCTAssertNotNil(library.syncProblem)
+        XCTAssertNil(library.review)
+        XCTAssertFalse(library.connected)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    }
+
+    @MainActor
     func testAssetsInTheAppBundle() throws {
         for scene in Sanctuary.allCases {
             for suffix in [".jpg", "Wide.jpg"] {
@@ -96,6 +109,57 @@ final class AppleTests: XCTestCase {
         XCTAssertNil(desk.selection)
     }
 
+    #if targetEnvironment(simulator) && DEBUG
+    @MainActor
+    func testBothLayoutsKeepTheSameSelection() throws {
+        let library = SimulatorFixture.sample()
+        let desk = Desk(library)
+        desk.move(1)
+        let chosen = try XCTUnwrap(desk.selection)
+        let before = library.book
+        let host = UIHostingController(rootView: AnyView(EmptyView()))
+        host.overrideUserInterfaceStyle = .dark
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        format.opaque = true
+        let cases: [(String, CGSize, UserInterfaceSizeClass, DynamicTypeSize, Bool)] = [
+            ("Compact", CGSize(width: 466, height: 678), .compact, .large, false),
+            ("Wide", CGSize(width: 951, height: 669), .regular, .large, true),
+            ("Portrait", CGSize(width: 626, height: 890), .regular, .large, true),
+            ("LargerText", CGSize(width: 626, height: 890), .regular, .accessibility3, false),
+            ("Narrow", CGSize(width: 358, height: 709), .compact, .large, false)
+        ]
+        for mode in Mode.allCases {
+            if mode != library.settings.mode { desk.toggleMode() }
+            for (name, size, width, type, split) in cases {
+                XCTAssertEqual(Workspace.usesTwoPanes(size, width: width, text: type), split)
+                host.rootView = AnyView(Workspace()
+                    .environmentObject(library)
+                    .environmentObject(desk)
+                    .environmentObject(desk.sound)
+                    .environment(\.dynamicTypeSize, type)
+                    .environment(\.horizontalSizeClass, width)
+                    .frame(width: size.width, height: size.height))
+                let view = try XCTUnwrap(host.view)
+                view.frame = CGRect(origin: .zero, size: size)
+                view.setNeedsLayout()
+                view.layoutIfNeeded()
+                let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                    view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
+                }
+                XCTAssertEqual(image.size, size)
+                XCTAssertEqual(desk.selection, chosen)
+                XCTAssertEqual(library.book, before)
+                XCTAssertEqual(library.settings.mode, mode)
+                let shot = XCTAttachment(image: image, quality: .original)
+                shot.name = "\(mode.rawValue)-\(name)"
+                shot.lifetime = .keepAlways
+                add(shot)
+            }
+        }
+    }
+    #endif
+
     #if targetEnvironment(simulator)
     /// Only the disposable CI simulator has this marker and the pre-granted
     /// permission. Only a fresh local calendar is created, read and removed.
@@ -104,7 +168,8 @@ final class AppleTests: XCTestCase {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         try XCTSkipUnless(FileManager.default.fileExists(atPath: docs.appendingPathComponent("task-zen-ci").path),
                           "Requires a disposable CI simulator")
-        let library = Library(preview: Vault())
+        let disk = VaultDisk(directory: try scratch())
+        var library = Library(disk: disk)
         library.setActive(false)
         guard library.reminders.authorized else { return XCTFail("CI did not grant Reminders access") }
         let other = EKEventStore()
@@ -144,6 +209,10 @@ final class AppleTests: XCTestCase {
         XCTAssertEqual(try DriveFiles.read(at: folder).book.items[2]?.title, "Outside")
         let route = try XCTUnwrap(library.vault.routes.first, library.syncProblem ?? "Missing route")
         let inside = try XCTUnwrap(route.links[1]?.identifier)
+        library = Library(disk: disk)
+        library.setActive(false)
+        XCTAssertNil(library.blocked)
+        XCTAssertEqual(library.vault.routes.first, route)
         XCTAssertEqual(library.book.items[2]?.title, "Outside")
         XCTAssertEqual(library.book.items[2]?.priority, .low)
         other.reset()

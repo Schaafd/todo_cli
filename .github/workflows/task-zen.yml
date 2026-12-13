@@ -28,7 +28,7 @@ jobs:
             slug: duo
     name: Task Zen on ${{ matrix.phone }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 42
+    timeout-minutes: 52
     env:
       PHONE: ${{ matrix.phone }}
       PYTHON_KEYRING_BACKEND: keyring.backends.null.Keyring
@@ -55,6 +55,7 @@ jobs:
         timeout-minutes: 8
         run: bash ios/TaskZenTools/simulator-tests.sh boot
       - name: Install on clean simulator
+        id: install
         timeout-minutes: 8
         run: bash ios/TaskZenTools/simulator-tests.sh install
       - name: Capture the running app
@@ -68,8 +69,20 @@ jobs:
           path: ${{ runner.temp }}/previews
           retention-days: 14
       - name: Test iOS storage, Reminders and UI
-        timeout-minutes: 12
+        id: tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 16
         run: bash ios/TaskZenTools/simulator-tests.sh test
+      - name: Collect compact and regular app layouts
+        if: ${{ !cancelled() && steps.tests.outcome == 'success' && matrix.slug == 'duo' }}
+        run: bash ios/TaskZenTools/simulator-tests.sh layouts
+      - name: Share app layout checks
+        if: ${{ !cancelled() && steps.tests.outcome == 'success' && matrix.slug == 'duo' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: task-zen-layouts
+          path: ${{ runner.temp }}/layouts
+          retention-days: 14
       - name: Collect failure screenshots
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

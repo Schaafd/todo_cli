@@ -142,39 +142,54 @@ struct Aperture: Shape {
     }
 }
 
-/// Three outward wave fronts originate at the checkbox, even after its row
-/// leaves the filter. The overlay never participates in hit testing.
+/// The overlay lives outside the list so a task can leave the current view
+/// immediately. SwiftUI interpolates three rings, with no per-frame app timer.
 struct CompletionWave: View {
     var pulse: Pulse
     var color: Color
-    @State private var start = Date.now
 
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
             let point = pulse.point == .zero ? CGPoint(x: size.width / 2, y: size.height / 2) : pulse.point
-            let extent = max(180, hypot(max(point.x, size.width-point.x), max(point.y, size.height-point.y)))
-            TimelineView(.animation(minimumInterval: 1.0/60.0)) { frame in
-                let age = frame.date.timeIntervalSince(start)
-                Canvas { context, _ in
-                    for (index, lag) in [0.0, 0.09, 0.19].enumerated() {
-                        let t = min(1, max(0, (age-lag)/1.08))
-                        if t <= 0 || t >= 1 { continue }
-                        let k = 1 - pow(1-t, 1.65)
-                        let radius = 12 + k * extent
-                        let bounds = CGRect(x: point.x-radius, y: point.y-radius, width: radius*2, height: radius*2)
-                        let wave = Path(ellipseIn: bounds)
-                        let opacity = (1-t) * (index == 0 ? 0.85 : 0.37)
-                        context.stroke(wave, with: .color(color.opacity(opacity)), lineWidth: 1.8 - t)
-                        if index == 0 {
-                            context.fill(wave, with: .radialGradient(
-                                Gradient(colors: [color.opacity(0), color.opacity(opacity * 0.16)]),
-                                center: point, startRadius: radius * 0.70, endRadius: radius))
-                        }
-                    }
-                }
+            let extent = max(180, hypot(max(point.x, size.width - point.x), max(point.y, size.height - point.y)))
+            TimelineView(.animation(minimumInterval: 1.0 / 60)) { frame in
+                Wavefronts(phase: max(0, frame.date.timeIntervalSince(pulse.start)),
+                           extent: extent, color: color)
+                    .position(point)
             }
-        }.accessibilityHidden(true).allowsHitTesting(false)
+        }
+        .transition(.identity)
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+}
+
+private struct Wavefronts: View {
+    let phase: Double
+    let extent: CGFloat
+    let color: Color
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<3, id: \.self) { index in
+                let t = min(1, max(0, (phase - Double(index) * 0.10) / 1.04))
+                let radius = 12 + (1 - pow(1 - t, 1.55)) * extent
+                let tint = color.opacity((1 - t) * (index == 0 ? 0.86 : 0.40))
+                Circle()
+                    .fill(RadialGradient(
+                        colors: [.clear, tint.opacity(index == 0 ? 0.18 : 0.08)],
+                        center: .center, startRadius: radius * 0.73, endRadius: radius))
+                    .overlay(Circle().stroke(tint, lineWidth: 1.9 - t))
+                    .frame(width: radius * 2, height: radius * 2)
+            }
+            Image(systemName: "checkmark")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(Color.ink).frame(width: 26, height: 26)
+                .background(color, in: Circle())
+                .scaleEffect(0.9 + 0.26 * min(1, phase * 7))
+                .opacity(min(1, max(0, 1.25 - phase * 8)))
+        }
     }
 }
 

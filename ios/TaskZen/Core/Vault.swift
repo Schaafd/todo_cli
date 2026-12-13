@@ -107,6 +107,19 @@ struct Vault: Codable, Equatable {
         return self
     }
 
+    /// A project move cannot silently publish a linked task to a second
+    /// Reminders list. This also covers a parent's linked descendants.
+    func checkMoves(to next: Book) throws {
+        for route in routes {
+            for id in route.links.keys {
+                if let task = next.items[id], task.project != route.project,
+                   book.items[id]?.project != task.project {
+                    throw ZenError("Disconnect \(route.name) in Sync & backup before moving #\(id) to \(next.label(task.project)). Its original reminder will stay in that list.")
+                }
+            }
+        }
+    }
+
     mutating func edit(_ label: String, action: (inout Book) throws -> Void) throws {
         var candidate = book
         try action(&candidate)
