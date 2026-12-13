@@ -6,7 +6,7 @@ struct Panel: Identifiable {
         case details(Int)
         case batch(CaptureKind, String)
         case plus(PlusFeature)
-        case settings, sync, search, quick, command, focus, help, insights, sound, project
+        case settings, sync, search, quick, command, focus, help, insights, sound, listening, project
     }
     let id = UUID()
     let kind: Kind
@@ -126,7 +126,7 @@ final class Desk: ObservableObject {
     }
 
     func transition(from old: Sanctuary, origin: UnitPoint = .center, traveling: Bool = false) {
-        sound.follow(scene, volume: library.settings.volume)
+        sound.follow(scene, mix: library.settings.mix)
         guard motion.duration > 0 && (old != scene || traveling) else {
             endTransition()
             return

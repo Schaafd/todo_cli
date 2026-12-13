@@ -396,6 +396,31 @@ final class FlowTests: XCTestCase {
     }
 
     @MainActor
+    func testOfflineMixerAndSoloPlaybackOnFreePlan() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        app.launchArguments = ["--zen-sample", "--zen-free", "-AppleLanguages", "(en)"]
+        app.launch()
+        tap(app, "more")
+        tap(app, "Soundscapes")
+        tap(app, "track-Rain")
+        XCTAssertTrue(app.buttons["remove-music"].waitForExistence(timeout: 8))
+        tap(app, "remove-music")
+        XCTAssertTrue(app.sliders["Nature volume"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.sliders["Music volume"].exists)
+        tap(app, "Classical")
+        tap(app, "track-Satie")
+        XCTAssertTrue(app.sliders["Music volume"].waitForExistence(timeout: 6))
+        let pause = app.buttons["play-mix"]
+        let audible = NSPredicate(format: "label CONTAINS[c] %@", "Pause mix")
+        let ready = expectation(for: audible, evaluatedWith: pause)
+        wait(for: [ready], timeout: 8)
+        capture("Soundscapes", in: app)
+        pause.tap()
+    }
+
+    @MainActor
     func testAccountIsOptionalAndIsolatedInSample() {
         continueAfterFailure = false
         let app = XCUIApplication()

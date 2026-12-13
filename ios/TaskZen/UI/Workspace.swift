@@ -120,10 +120,10 @@ struct Workspace: View {
         }
         .onChange(of: phase) { _, state in
             library.setActive(state == .active)
-            if state == .active { desk.refreshDate(); library.pulse() }
+            if state == .active { desk.refreshDate(); library.pulse(); sound.foreground() }
             if state != .active { desk.endTransition(); desk.pulse = nil }
             if state == .background {
-                sound.stop()
+                sound.enterBackground()
                 desk.saveView()
             }
         }
@@ -138,7 +138,7 @@ struct Workspace: View {
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
             if !library.vault.routes.isEmpty { library.scheduleSync() }
         }
-        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in sound.stop() }
+        .modifier(AudioEvents(sound: sound, library: library))
     }
 
     private var confirmingDeletion: Binding<Bool> {
@@ -234,6 +234,7 @@ private struct PanelHost: View {
         case .help: ShortcutsView()
         case .insights: Insights()
         case .sound: SoundView()
+        case .listening: SoundscapeView(initial: library.settings.mix)
         default: EmptyView()
         }
     }

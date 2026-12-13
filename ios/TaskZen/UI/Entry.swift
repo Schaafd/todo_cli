@@ -233,7 +233,8 @@ struct CommandPrompt: View {
                 case "sort": desk.cycleSort()
                 case "projects": desk.showProjects = true; desk.portal = true
                 case "focus": desk.replacePanel(with: .focus); return
-                case "sound": desk.replacePanel(with: .sound); return
+                case "sound", "music": desk.replacePanel(with: .listening); return
+                case "scene": desk.replacePanel(with: .sound); return
                 case "settings": desk.replacePanel(with: .settings); return
                 case "info": desk.replacePanel(with: .insights); return
                 case "sync": desk.replacePanel(with: .sync); return

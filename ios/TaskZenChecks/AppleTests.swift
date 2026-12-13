@@ -193,9 +193,57 @@ final class AppleTests: XCTestCase {
             let song = try AVAudioPlayer(contentsOf: XCTUnwrap(Bundle.main.url(forResource: scene.music.rawValue, withExtension: "m4a")))
             XCTAssertGreaterThan(song.duration, 60)
         }
-        let chime = try AVAudioPlayer(contentsOf: XCTUnwrap(Bundle.main.url(forResource: "Bloom", withExtension: "wav")))
-        XCTAssertGreaterThan(chime.duration, 0.3)
-        XCTAssertLessThan(chime.duration, 6)
+        var tracks = Set(Score.allCases.compactMap { $0.asset(in: .tarn) })
+        tracks.formUnion(Nature.allCases.compactMap(\.asset))
+        XCTAssertEqual(tracks.count, 16)
+        for name in tracks { try assertAudible(name, "m4a", duration: 25...320) }
+        for chime in Chime.allCases { try assertAudible(chime.rawValue, "wav", duration: 0.3...6) }
+    }
+
+    private func assertAudible(_ name: String, _ ext: String, duration: ClosedRange<Double>) throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: name, withExtension: ext), "Missing \(name)")
+        let file = try AVAudioFile(forReading: url)
+        let format = file.processingFormat
+        XCTAssertTrue(duration.contains(Double(file.length) / format.sampleRate), name)
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(format.sampleRate)))
+        try file.read(into: buffer)
+        let first = try XCTUnwrap(buffer.floatChannelData?[0])
+        let samples = UnsafeBufferPointer(start: first, count: Int(buffer.frameLength))
+        let energy = samples.reduce(Float(0)) { $0 + $1 * $1 }
+        XCTAssertGreaterThan(energy / Float(samples.count), 0.00001, "\(name) has a silent lead-in.")
+    }
+
+    @MainActor
+    func testAudibleSessionMixPauseStaleRequestAndChime() async throws {
+        let audio = Playback()
+        addTeardownBlock { await audio.pause(request: 100, reset: true) }
+        var mix = Soundscape(score: .satie, nature: .rain)
+        let started = try await audio.play(mix, scene: .grove, request: 1)
+        XCTAssertTrue(started)
+        XCTAssertEqual(AVAudioSession.sharedInstance().category, .playback)
+        let music = await audio.isPlaying(.score)
+        let rain = await audio.isPlaying(.nature)
+        XCTAssertTrue(music && rain)
+        try await Task.sleep(for: .milliseconds(350))
+        let position = await audio.position(.score)
+        XCTAssertGreaterThan(position, 0)
+        mix.nature = .off
+        try await audio.play(mix, scene: .tide, request: 2)
+        let continued = await audio.position(.score)
+        let removed = await audio.isPlaying(.nature)
+        XCTAssertGreaterThanOrEqual(continued, position)
+        XCTAssertFalse(removed)
+        try await audio.ring(.drop, audible: false)
+        XCTAssertEqual(AVAudioSession.sharedInstance().category, .playback)
+        await audio.pause(request: 3)
+        let stale = try await audio.play(mix, scene: .tide, request: 2)
+        XCTAssertFalse(stale)
+        let paused = await audio.isPlaying(.score)
+        XCTAssertFalse(paused)
+        try await audio.ring(.bowl, audible: false)
+        XCTAssertEqual(AVAudioSession.sharedInstance().category, .ambient)
+        try await audio.ring(.bloom, audible: true)
+        XCTAssertEqual(AVAudioSession.sharedInstance().category, .playback)
     }
 
     @MainActor

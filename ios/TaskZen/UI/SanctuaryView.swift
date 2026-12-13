@@ -24,15 +24,18 @@ struct Wordmark: View {
                         .frame(width: 44, height: 44)
                 }.accessibilityLabel("Review sync")
             }
-            SurfaceButton(symbol: sound.playing ? "waveform" : "music.note", title: sound.playing ? "Pause music" : "Play music",
+            SurfaceButton(symbol: sound.playing ? "waveform" : "music.note", title: sound.engaged ? "Pause soundscape" : "Play soundscape",
                           tint: sound.playing ? desk.scene.highlight : .white, filled: sound.playing) {
-                sound.toggle(desk.scene, volume: library.settings.volume)
+                sound.toggle(desk.scene, mix: library.settings.mix)
             }.contextMenu {
-                Button("Change scene and sound") { desk.show(.sound) }
-            }.accessibilityIdentifier("music")
+                Button("Soundscapes", systemImage: "waveform") { desk.show(.listening) }
+                Button("Change scene", systemImage: "photo") { desk.show(.sound) }
+            }.accessibilityIdentifier("music").accessibilityHint("Hold to mix music and nature sounds.")
+                .accessibilityAction(named: "Open soundscapes") { desk.show(.listening) }
             Menu {
                 ProfileShortcut(account: desk.account)
                 Button { desk.show(.sound) } label: { Label("Scene & sound", systemImage: "photo") }
+                Button { desk.show(.listening) } label: { Label("Soundscapes", systemImage: "waveform") }
                 Button { desk.show(.insights) } label: { Label("Activity", systemImage: "chart.bar") }
                 Button { desk.show(.sync) } label: { Label("Sync & backup", systemImage: "icloud") }
                 Button { desk.show(.settings) } label: { Label("Settings", systemImage: "gearshape") }

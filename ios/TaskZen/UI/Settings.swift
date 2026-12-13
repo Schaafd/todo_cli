@@ -20,6 +20,7 @@ struct SettingsView: View {
                     ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }.pickerStyle(.segmented)
                 NavigationLink { SoundView() } label: { Label("Scene & sound", systemImage: "photo") }
+                SoundscapeLink()
                 PortalPicker()
                 NavigationLink { SyncView() } label: {
                     HStack {
@@ -58,7 +59,7 @@ struct SettingsView: View {
                 Toggle("Completion chime", isOn: library.binding(\.chime))
                 Toggle("Haptic feedback", isOn: library.binding(\.haptics))
                 Toggle("Ripple", isOn: library.binding(\.ripples)).disabled(reduced)
-                Button { desk.sound.ring() } label: { Label("Preview chime", systemImage: "speaker.wave.2") }
+                ChimeSettings()
             } header: { Text("When a task is done") } footer: {
                 Text(reduced ? "Reduce Motion is on. The app will confirm with text instead of a ripple." :
                         "Reduce Motion, Reduce Transparency and your system text size apply automatically.")

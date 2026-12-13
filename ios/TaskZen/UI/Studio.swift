@@ -22,8 +22,6 @@ struct PortalPicker: View {
 struct SoundView: View {
     @EnvironmentObject private var desk: Desk
     @EnvironmentObject private var library: Library
-    @EnvironmentObject private var sound: Sound
-    @State private var volume = 0.42
     @State private var scope = SceneScope.list
 
     private var choice: Sanctuary? {
@@ -66,14 +64,12 @@ struct SoundView: View {
                 Divider()
                 LabeledContent("Portal animation") { PortalPicker().labelsHidden() }.pickerStyle(.menu)
                 Divider()
-                music
+                SoundscapeLink()
             }.padding(.horizontal, 20).padding(.vertical, 16)
                 .frame(maxWidth: 790).frame(maxWidth: .infinity)
         }
         .background(Color.ink.ignoresSafeArea())
         .navigationTitle("Scene & sound").navigationBarTitleDisplayMode(.inline)
-        .onAppear { volume = library.settings.volume }
-        .onDisappear { if volume != library.settings.volume { library.preference(\.volume, volume) } }
     }
 
     private var previewCard: some View {
@@ -97,32 +93,6 @@ struct SoundView: View {
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.18), lineWidth: 0.8))
             .accessibilityElement(children: .combine)
-    }
-
-    private var music: some View {
-        Group {
-            HStack(spacing: 18) {
-                SurfaceButton(symbol: sound.playing ? "pause.fill" : "play.fill",
-                              title: sound.playing ? "Pause" : "Play", tint: desk.scene.highlight, filled: true) {
-                    sound.toggle(desk.scene, volume: library.settings.volume)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(desk.scene.score).font(.headline)
-                    Text(sound.playing ? "Playing on repeat" : "Ambient music").font(.footnote).foregroundStyle(.secondary)
-                }
-            }
-            HStack {
-                Image(systemName: "speaker.fill")
-                Slider(value: $volume, in: 0...1, onEditingChanged: { active in
-                    if !active { library.preference(\.volume, volume) }
-                })
-                .accessibilityLabel("Music volume").onChange(of: volume) { _, value in sound.setVolume(value) }
-                Image(systemName: "speaker.wave.3.fill")
-            }
-            if let problem = sound.problem { Text(problem).font(.footnote).foregroundStyle(Color.sun) }
-            Text("Four original scores follow your active scene. Music stops when you leave Task Zen.")
-                .font(.footnote).foregroundStyle(.secondary)
-        }
     }
 
     private func set(_ scene: Sanctuary?) {

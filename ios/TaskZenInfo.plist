@@ -26,6 +26,10 @@
     <true/>
     <key>NSRemindersFullAccessUsageDescription</key>
     <string>Connect the lists you choose. Task Zen reads their reminders and writes your edits, new tasks and completions back after you review the connection.</string>
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>audio</string>
+    </array>
     <key>UIApplicationSceneManifest</key>
     <dict>
         <key>UIApplicationSupportsMultipleScenes</key>
