@@ -1,9 +1,11 @@
 """The Mac companion's pipe and workspace invariants also run on Linux."""
 
+import hashlib
 import json
 import os
 import plistlib
 from datetime import date, timedelta
+from pathlib import Path
 
 import click
 import pytest
@@ -16,6 +18,27 @@ from todo_cli.core.errors import ValidationError
 from todo_cli.domain import Project, Todo
 from todo_cli.services.operation_history import OperationHistory
 from todo_cli.storage import Storage
+
+
+def test_mac_shortcut_catalog_matches_the_compiled_module():
+    # Updating the intent definitions requires re-running Apple's metadata
+    # extractor. App-only UI changes don't invalidate the action definitions.
+    root = Path(__file__).resolve().parents[1]
+    actions = spotlight.ASSETS / "MacActions.swift"
+    fingerprint = hashlib.sha256(actions.read_bytes()).hexdigest()
+    assert (root / "macos/shortcuts.sha256").read_text().strip() == (
+        f"{fingerprint}  src/todo_cli/macos/MacActions.swift"
+    )
+    catalog = spotlight.ASSETS / "Metadata.appintents"
+    data = json.loads((catalog / "extract.actionsdata").read_bytes())
+    assert data["generator"]["version"] == json.loads((catalog / "version.json").read_bytes())["toolsVersion"]
+    module = spotlight.EXECUTABLE
+    assert data["autoShortcutProviderMangledName"].startswith(f"{len(module)}{module}")
+    assert set(data["actions"]) == {"MacAddTask", "MacFindTasks", "MacCompleteTask", "MacOpenTask"}
+    assert len(data["autoShortcuts"]) == 4
+    assert {item["actionIdentifier"] for item in data["autoShortcuts"]} == set(data["actions"])
+    assert all(not item["effectiveBundleIdentifiers"] for item in data["actions"].values())
+    assert set(data["entities"]) == {"MacTask"} and set(data["queries"]) == {"MacTaskQuery"}
 
 
 @pytest.fixture

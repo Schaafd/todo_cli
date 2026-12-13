@@ -1,6 +1,7 @@
 """Extract Apple's non-executable action catalog from the Mac companion source."""
 
 import hashlib
+import json
 import shutil
 import subprocess
 import sys
@@ -34,21 +35,43 @@ def build(dest: Path) -> None:
         )
         app = work / "products/Release/TaskZenSearch.app"
         [catalog] = app.glob("Contents/**/Metadata.appintents")
-        data = (catalog / "extract.actionsdata").read_bytes()
-        for name in ACTIONS:
-            if name.encode() not in data:
-                raise SystemExit(f"Mac App Intents metadata is missing {name}.")
-            print(f"Found {name} in the Mac App Intents catalog.")
-        for path in catalog.rglob("*"):
-            if path.is_symlink() or path.suffix in (".p8", ".dylib", ".swift", ".key", ".mobileprovision"):
+        output = dest / "Metadata.appintents"
+        output.mkdir()
+        for name in ("extract.actionsdata", "version.json"):
+            path = catalog / name
+            if path.is_symlink() or not path.is_file() or path.stat().st_size > 512_000:
                 raise SystemExit("Unexpected resource in App Intents catalog.")
-            if path.is_file():
-                print(path.relative_to(app), path.stat().st_size)
-        shutil.copytree(catalog, dest / "Metadata.appintents")
+            data = json.loads(path.read_bytes())
+            if name == "extract.actionsdata":
+                if set(data["actions"]) != set(ACTIONS) or len(data["autoShortcuts"]) != len(ACTIONS):
+                    raise SystemExit("Expected exactly four Mac App Intents and shortcuts.")
+                for action, record in data["actions"].items():
+                    if (
+                        record["fullyQualifiedTypeName"] != f"TaskZenSearch.{action}"
+                        or record["effectiveBundleIdentifiers"]
+                    ):
+                        raise SystemExit("The catalog must work with every local profile.")
+                    print(f"Found {action} in the Mac App Intents catalog.")
+            print(path.relative_to(app), path.stat().st_size)
+            shutil.copyfile(path, output / name)
         (dest / "sources.sha256").write_text(
             "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(ROOT)}\n" for p in FILES)
         )
 
 
+def verify(folder: Path) -> None:
+    shipped = FILES[0].parent / "Metadata.appintents"
+    fresh = folder / "Metadata.appintents"
+    new = json.loads((fresh / "extract.actionsdata").read_bytes())
+    old = json.loads((shipped / "extract.actionsdata").read_bytes())
+    for key in ("actions", "autoShortcuts", "autoShortcutProviderMangledName", "entities", "queries"):
+        if new[key] != old[key]:
+            raise SystemExit(f"The bundled catalog differs in {key}. Refresh it using the Mac build guide.")
+    print("The shipped actions, phrases, entities and queries match the Xcode build.")
+
+
 if __name__ == "__main__":
-    build(Path(sys.argv[1]))
+    if sys.argv[1:] and sys.argv[1] == "--verify":
+        verify(Path(sys.argv[2]))
+    else:
+        build(Path(sys.argv[1]))

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import os
+import platform
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -14,6 +16,62 @@ from tempfile import TemporaryDirectory
 from check_terminal import check
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def check_mac_actions(app: Path, directory: Path, env: dict[str, str]) -> None:
+    """Exercise native actions using the installed resources and an isolated test main."""
+    scratch = directory / "Mac checks"
+    bundle = scratch / "Task Zen Tests.app"
+    contents = bundle / "Contents"
+    executable = contents / "MacOS/TaskZenSearch"
+    executable.parent.mkdir(parents=True)
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    info["CFBundleIdentifier"] += ".smoke"
+    del info["NSServices"]
+    (contents / "Info.plist").write_bytes(plistlib.dumps(info))
+    shutil.copytree(app / "Contents/Resources", contents / "Resources")
+    sources = [
+        shutil.copyfile(path, scratch / path.name)
+        for path in [*sorted((ROOT / "src/todo_cli/macos").glob("*.swift")), ROOT / "scripts/check_mac_actions.swift"]
+    ]
+    sdk = Path(subprocess.check_output(["xcrun", "--sdk", "macosx", "--show-sdk-path"], text=True).strip())
+    if sdk.resolve().name == "MacOSX27.0.sdk" and (sdk.parent / "MacOSX26.5.sdk").is_dir():
+        sdk = sdk.parent / "MacOSX26.5.sdk"
+    subprocess.run(
+        [
+            "xcrun",
+            "swiftc",
+            "-parse-as-library",
+            "-swift-version",
+            "5",
+            "-sdk",
+            sdk,
+            "-target",
+            f"{platform.machine()}-apple-macos14.0",
+            "-module-name",
+            "TaskZenSearch",
+            "-D",
+            "TASK_ZEN_MAC_TESTS",
+            *sources,
+            "-o",
+            executable,
+        ],
+        check=True,
+        timeout=180,
+    )
+    subprocess.run(["/usr/bin/codesign", "--sign", "-", bundle], check=True, timeout=30)
+    result = subprocess.run(
+        [executable],
+        cwd=directory,
+        env={**env, "TASK_ZEN_FIXTURE": str(directory)},
+        capture_output=True,
+        text=True,
+        timeout=90,
+        check=False,
+    )
+    if result.returncode or "reentrant operation" in result.stderr:
+        raise SystemExit(f"Mac shortcut check failed.\n{result.stderr[:1600]}")
+    print(result.stdout, end="")
 
 
 def verify(directory: Path) -> None:
@@ -56,7 +114,9 @@ def verify(directory: Path) -> None:
     server = json.loads(run(zen, "mcp", "--read-only", "--print-config"))["mcpServers"]["task-zen"]
     if server != {"command": str(zen), "args": ["mcp", "--read-only"], "env": {"TASK_ZEN_DIR": str(shared)}}:
         raise SystemExit("The MCP profile lost its selected directory or command.")
-    if "add_task" not in run(zen, "mcp", "--list-tools") or "add_task" in run(zen, "mcp", "--read-only", "--list-tools"):
+    if "add_task" not in run(zen, "mcp", "--list-tools") or "add_task" in run(
+        zen, "mcp", "--read-only", "--list-tools"
+    ):
         raise SystemExit("Unexpected MCP access mode.")
     if "install" not in run(zen, "spotlight", "--help"):
         raise SystemExit("Missing Spotlight commands.")
@@ -84,6 +144,7 @@ def verify(directory: Path) -> None:
             # This additional check publishes only this temporary profile's
             # synthetic titles to the local index, then removes them.
             if os.environ.get("TASK_ZEN_TEST_INDEX") == "1":
+
                 def expect_count(number: int) -> None:
                     for _ in range(15):
                         if run(app / "Contents/MacOS/TaskZenSearch", "--count").strip() == str(number):
@@ -102,6 +163,8 @@ def verify(directory: Path) -> None:
                 run(zen, "spotlight", "disable")
                 expect_count(0)
                 print("Core Spotlight added, refreshed and removed synthetic titles.")
+            if os.environ.get("TASK_ZEN_TEST_ACTIONS") == "1":
+                check_mac_actions(app, directory, env)
         finally:
             run(zen, "spotlight", "uninstall")
         if app.exists() or not (shared / "projects/trial.md").exists():
@@ -121,4 +184,4 @@ def verify(directory: Path) -> None:
 
 if __name__ == "__main__":
     with TemporaryDirectory(prefix="todo lifecycle ") as temp:
-        verify(Path(temp))
+        verify(Path(temp).resolve())

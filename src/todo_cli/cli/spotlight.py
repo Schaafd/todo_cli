@@ -211,6 +211,12 @@ def install(ctx: click.Context) -> None:
         stage.chmod(0o700)
         (contents / "Info.plist").write_bytes(plistlib.dumps(info))
         shutil.copyfile(ASSETS / "Zen.icns", contents / "Resources/Zen.icns")
+        # Apple's extractor needs full Xcode. Its data-only catalog is shared
+        # between workspaces. The Swift module name below must match it.
+        catalog = contents / "Resources/Metadata.appintents"
+        catalog.mkdir()
+        for resource in ("extract.actionsdata", "version.json"):
+            shutil.copyfile(ASSETS / catalog.name / resource, catalog / resource)
         click.echo(f"Building {app.stem}…")
         # Copy both inputs together. A cloud file provider can adjust source
         # timestamps in place while swiftc is still reading the checkout.

@@ -223,6 +223,7 @@ final class SearchModel: ObservableObject {
     @Published var draft = ""
     @Published var capturing = false
     @Published var selection: String?
+    @Published private(set) var revealRequest = 0
     @Published var message = ""
     @Published var warning = ""
     @Published var focusRequest = 0
@@ -253,13 +254,14 @@ final class SearchModel: ObservableObject {
     }
 
     func present(_ id: String) {
-        query = ""
+        if !query.isEmpty { query = "" }
         guard rows.contains(where: { $0.id == id }) else {
             selection = nil
             warning = "That result is no longer open. Choose another task."
             return
         }
         selection = id
+        revealRequest &+= 1
     }
 
     func refreshIfChanged() {
@@ -312,7 +314,8 @@ final class SearchModel: ObservableObject {
         }
         let snapshot = try await command.run()
         lastStamp = stamp
-        rows = snapshot.tasks
+        if let selection, !snapshot.tasks.contains(where: { $0.id == selection }) { self.selection = nil }
+        if rows != snapshot.tasks { rows = snapshot.tasks }
         if let selected = snapshot.selected {
             if originalDraft == draft {
                 if !fromShortcut { draft = "" }
@@ -321,7 +324,6 @@ final class SearchModel: ObservableObject {
             present(selected)
             message = "Added task"
         } else if command.action == "complete" {
-            selection = nil
             message = "Completed · Use \(Settings.shared ? "todo-zen" : "todo") undo to reverse the latest change."
         }
         if let id = revealID {
@@ -427,7 +429,7 @@ struct SearchWindow: View {
                             }.font(.callout).monospacedDigit().foregroundStyle(row.overdue ? .primary : .secondary)
                         }
                     }
-                    .padding(.vertical, 5).tag(row.id).id(row.id)
+                    .padding(.vertical, 5)
                     .contextMenu {
                         Button("Copy title") {
                             NSPasteboard.general.clearContents()
@@ -436,12 +438,17 @@ struct SearchWindow: View {
                         Button("Complete task") { model.request(.complete(row)) }.disabled(model.busy)
                     }
                 }
+                // Restoring the full list and revealing a result in the same
+                // turn must not re-enter the filtered NSTableView's delegate.
+                .id(model.query.isEmpty)
                 .listStyle(.inset).accessibilityLabel("Open tasks")
-                .task(id: model.selection) {
-                    // Scrolling inside the selection callback re-enters
-                    // NSTableView while it is still applying the new rows.
-                    await Task.yield()
-                    if !Task.isCancelled, let value = model.selection { proxy.scrollTo(value, anchor: .center) }
+                .task(id: model.revealRequest) {
+                    // Only explicit reveals scroll. Let the table finish a
+                    // selection or a filter change before moving the viewport.
+                    guard let id = model.selection else { return }
+                    do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
+                    guard model.selection == id, model.filtered.contains(where: { $0.id == id }) else { return }
+                    proxy.scrollTo(id, anchor: .center)
                 }
                 .overlay {
                     if results.isEmpty, !model.busy {
@@ -525,8 +532,10 @@ final class ServiceProvider: NSObject, NSApplicationDelegate {
             error.pointee = "Select a shorter task title."
             return
         }
-        NSApp.activate()
-        NSApp.windows.first(where: { $0.canBecomeMain })?.makeKeyAndOrderFront(nil)
+        if NSApp.activationPolicy() != .prohibited {
+            NSApp.activate()
+            NSApp.windows.first(where: { $0.canBecomeMain })?.makeKeyAndOrderFront(nil)
+        }
         if !SearchModel.shared.draft.isEmpty, SearchModel.shared.draft != draft {
             error.pointee = "Finish your current task draft first."
             return

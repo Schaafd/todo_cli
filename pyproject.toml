@@ -10,7 +10,7 @@ namespaces = true
 [tool.setuptools.package-data]
 todo_cli = [
     "query_syntax.md",
-    "macos/*.swift", "macos/*.icns",
+    "macos/*.swift", "macos/*.icns", "macos/Metadata.appintents/*",
     "theme_presets/*.yaml",
     "tui/*.tcss",
     "web/static/*", "web/static/**/*", "web/templates/*.html",

@@ -4,7 +4,10 @@ on:
     branches: [codex/task-zen, master]
     paths:
       - 'macos/**'
-      - 'src/todo_cli/macos/*.swift'
+      - 'src/todo_cli/macos/**'
+      - 'src/todo_cli/cli/spotlight.py'
+      - 'scripts/check_mac_actions.swift'
+      - 'scripts/check_install.py'
       - '.github/workflows/task-zen-mac.yml'
   workflow_dispatch:
 
@@ -30,3 +33,12 @@ jobs:
           path: ${{ runner.temp }}/mac-shortcuts
           if-no-files-found: error
           retention-days: 14
+      - name: Match the installed catalog and the Xcode build
+        run: |
+          shasum -a 256 -c macos/shortcuts.sha256
+          python3 -I macos/build_shortcuts.py --verify "$RUNNER_TEMP/mac-shortcuts"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Run local Mac actions with a disposable workspace
+        env:
+          TASK_ZEN_TEST_ACTIONS: "1"
+        run: uv run --locked python scripts/check_install.py
