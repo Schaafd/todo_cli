@@ -208,17 +208,21 @@ case "$1" in
         if [[ "$phone" == "iPhone Duo" ]]; then
             [[ -x "$helper" ]] || build_hinge
             pose 0
-            # The hosted target renders fourteen offscreen layouts. Start
-            # XCUI automation with a fresh display server on the 7 GB runner.
-            # Collect evidence from both targets even if one fails.
+            # On a 7 GB runner the Duo render server can hold 3–4 GB after
+            # opening both displays. Give the hosted layouts, ordinary UI
+            # tests and display changes separate boots. Require all three.
             failed=0
             run_tests Hosted -only-testing:TaskZenTests || failed=1
+            fold=TaskZenUITests/FlowTests/testDuoCarriesSelectionAndDraftAcrossDisplays
+            restart_duo
+            pose 0
+            run_tests Zen -skip-testing:TaskZenTests "-skip-testing:$fold" || failed=1
             restart_duo
             pose 0
             watch_poses &
             watcher=$!
             trap 'touch "$RUNNER_TEMP/zen-tests-ended"; wait "$watcher" || true' EXIT
-            run_tests Zen -only-testing:TaskZenUITests || failed=1
+            run_tests Fold "-only-testing:$fold" || failed=1
             exit "$failed"
         else
             run_tests Zen
@@ -235,8 +239,10 @@ case "$1" in
                 --output-path "$RUNNER_TEMP/layouts/hosted"
             grep -q 'Board-LargestText' "$RUNNER_TEMP/layouts/hosted/manifest.json"
             # Require real display transitions in addition to hosted layouts.
-            grep -q 'Duo-Open-Calm' "$RUNNER_TEMP/layouts/manifest.json"
-            grep -q 'Duo-Open-Terminal' "$RUNNER_TEMP/layouts/manifest.json"
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Fold.xcresult" \
+                --output-path "$RUNNER_TEMP/layouts/fold"
+            grep -q 'Duo-Open-Calm' "$RUNNER_TEMP/layouts/fold/manifest.json"
+            grep -q 'Duo-Open-Terminal' "$RUNNER_TEMP/layouts/fold/manifest.json"
         fi
         ;;
     *) exit 2 ;;
