@@ -36,4 +36,4 @@ jobs:
       - name: Check the iOS deployment target
         run: |
           xcrun swiftc -target arm64-apple-ios17.0-simulator -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
-            -swift-version 5 -warnings-as-errors -typecheck ios/TaskZen/Core/*.swift
+            -swift-version 5 -warnings-as-errors -typecheck ios/TaskZen/Core/*.swift ios/TaskZen/Apple/*.swift

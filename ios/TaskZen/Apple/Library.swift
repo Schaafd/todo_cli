@@ -1,0 +1,316 @@
+import Foundation
+import Combine
+
+struct Notice: Identifiable {
+    let id = UUID()
+    let text: String
+    var offersUndo = false
+}
+
+struct SyncReview: Identifiable {
+    enum Source {
+        case drive(DriveConnection, DriveFiles)
+        case list(Route, [RemoteRow])
+    }
+    let id = UUID()
+    let source: Source
+    let local: Book
+    let newConnection: Bool
+    let issues: [Disagreement]
+    let received: Int
+    let sent: Int
+    let linked: Int
+    var title: String {
+        switch source {
+        case let .drive(connection, _): return connection.folder
+        case let .list(route, _): return route.name
+        }
+    }
+    var scope: String {
+        switch source {
+        case .drive: return "All projects ↔ Drive folder"
+        case let .list(route, _): return "\(local.label(route.project)) ↔ Reminders"
+        }
+    }
+    var isDrive: Bool { if case .drive = source { return true }; return false }
+}
+
+@MainActor
+final class Library: ObservableObject {
+    @Published private(set) var vault = Vault()
+    @Published var error: String?
+    @Published private(set) var blocked: String?
+    @Published var notice: Notice?
+    @Published private(set) var working = false
+    @Published private(set) var review: SyncReview?
+    @Published var syncMessage: String?
+    @Published var syncProblem: String?
+
+    let reminders = Reminders()
+    private var disk: VaultDisk?
+    private var scheduled: Task<Void, Never>?
+    private var busyWriting = false
+    private var queued = false
+    private var generation = 0
+    private var lastAttempt = Date.distantPast
+    private var active = true
+    var book: Book { vault.book }
+    var settings: Preferences { vault.preferences }
+    var connected: Bool { vault.drive != nil || vault.routes.contains { !$0.paused } }
+    var canRestore: Bool { disk?.hasSnapshot(false) == true }
+    var canRecover: Bool { disk?.hasSnapshot(true) == true }
+
+    init(disk: VaultDisk? = nil, preview: Vault? = nil) {
+        if let preview { vault = preview; return }
+        do {
+            let repository = try disk ?? VaultDisk.standard()
+            self.disk = repository
+            vault = try repository.load()
+        } catch { blocked = error.localizedDescription }
+    }
+
+    func inform(_ text: String, undo: Bool = false) {
+        let message = Notice(text: text, offersUndo: undo)
+        notice = message
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(undo ? 5 : 3))
+            if self?.notice?.id == message.id { self?.notice = nil }
+        }
+    }
+
+    /// Publish only after the complete snapshot is on disk.
+    private func commit(_ next: Vault) throws {
+        guard blocked == nil else { throw ZenError("Recover the local workspace before making changes.") }
+        try disk?.persist(next)
+        let changed = vault.book != next.book || vault.routes != next.routes || vault.drive != next.drive
+        vault = next
+        if changed { generation += 1 }
+    }
+
+    @discardableResult
+    func change(_ body: (inout Vault) throws -> Void) -> Bool {
+        do {
+            guard !busyWriting else { throw ZenError("Finishing a sync. Try that change again in a moment.") }
+            var candidate = vault
+            try body(&candidate)
+            guard candidate != vault else { return true }
+            let edited = candidate.book != book
+            try commit(try candidate.checked())
+            if edited {
+                review = nil
+                scheduleSync()
+            }
+            return true
+        } catch {
+            self.error = error.localizedDescription
+            return false
+        }
+    }
+
+    @discardableResult
+    func edit(_ label: String, _ body: (inout Book) throws -> Void) -> Bool {
+        let saved = change { try $0.edit(label, action: body) }
+        if saved { inform(label, undo: true) }
+        return saved
+    }
+
+    func undo() {
+        if change({ try $0.undo() }) { inform("Undone") }
+    }
+
+    func preference<T>(_ key: WritableKeyPath<Preferences, T>, _ value: T) {
+        change { $0.preferences[keyPath: key] = value }
+    }
+
+    func saveSnapshot() {
+        do {
+            guard let disk else { throw ZenError("The preview has no persistent workspace.") }
+            try disk.persist(vault, snapshot: true)
+            inform("Saved a local snapshot")
+        } catch { self.error = error.localizedDescription }
+    }
+
+    func restore(previous: Bool) {
+        guard !working, let disk else { return }
+        do {
+            let result = try disk.restore(previous: previous)
+            review = nil
+            syncProblem = nil
+            syncMessage = nil
+            blocked = nil
+            vault = result
+            generation += 1
+            inform("Restored locally. Sync is disconnected.")
+        } catch { self.error = error.localizedDescription }
+    }
+
+    func setActive(_ active: Bool) {
+        self.active = active
+        if active { scheduleSync(delay: 0.3) } else { scheduled?.cancel() }
+    }
+
+    func scheduleSync(delay: Double = 1.2) {
+        guard active, connected, review == nil, blocked == nil else { return }
+        scheduled?.cancel()
+        scheduled = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(delay)) }
+            catch { return }
+            guard let self, !Task.isCancelled, self.active else { return }
+            await self.sync()
+        }
+    }
+
+    func pulse() {
+        if vault.session?.left(at: .now) == 0, !busyWriting {
+            if change({ try $0.endFocus(record: true) }) { inform("Focus session complete") }
+        }
+        if connected && active && !working && review == nil && Date.now.timeIntervalSince(lastAttempt) > 45 {
+            scheduleSync(delay: 0)
+        }
+    }
+
+    func connectFolder(_ url: URL) async {
+        await run {
+            guard self.vault.drive == nil else { throw ZenError("Disconnect the current folder before adding a different one.") }
+            try await self.syncDrive(DriveConnection.make(for: url), initial: true)
+        }
+    }
+
+    func connectList(_ list: ReminderList, project: String) async {
+        await run {
+            guard !self.vault.routes.contains(where: { $0.id == list.id || $0.project == project }) else {
+                throw ZenError("That list or project is already connected.")
+            }
+            try await self.syncList(Route(id: list.id, name: list.name, project: project), initial: true)
+        }
+    }
+
+    func disconnect(_ route: Route?) {
+        guard !working else { return }
+        if change({ state in
+            if let route { state.routes.removeAll { $0.id == route.id } }
+            else { state.drive = nil }
+        }) {
+            review = nil
+            syncProblem = nil
+            syncMessage = "Disconnected. Existing tasks were kept."
+        }
+    }
+
+    func cancelReview() {
+        if !working { review = nil }
+    }
+
+    func confirm(_ choices: [Int: Keep]) async {
+        guard let pending = review else { return }
+        await run {
+            guard pending.local == self.book else { throw ZenError("Tasks changed. Review this sync again.") }
+            self.review = nil
+            switch pending.source {
+            case .drive(let link, let files):
+                let plan = try DrivePlan.make(base: link.baseline, local: self.book, remote: files.book, decisions: choices)
+                try await self.saveDrive(link, files: files, plan: plan)
+            case .list(let route, let rows):
+                let plan = try ReminderPlan.make(book: self.book, route: route, rows: rows, choices: choices)
+                try await self.saveList(plan, rows: rows)
+            }
+            self.queued = true
+        }
+    }
+
+    func sync() async {
+        guard connected, review == nil else { return }
+        await run {
+            if let link = self.vault.drive { try await self.syncDrive(link) }
+            let beforeLists = self.book
+            for route in self.vault.routes where !route.paused {
+                guard self.review == nil else { return }
+                try await self.syncList(route)
+            }
+            if beforeLists != self.book && self.review == nil, let link = self.vault.drive {
+                try await self.syncDrive(link)
+            }
+        }
+    }
+
+    private func run(_ operation: () async throws -> Void) async {
+        guard blocked == nil else { return }
+        guard !working else { queued = true; return }
+        working = true
+        let previous = generation
+        defer {
+            lastAttempt = .now
+            working = false
+            if queued { queued = false; scheduleSync() }
+        }
+        do {
+            try await operation()
+            syncProblem = nil
+            if review == nil {
+                syncMessage = previous == generation ? "Up to date" : "Sync complete"
+            }
+        } catch { syncProblem = error.localizedDescription }
+    }
+
+    private func syncDrive(_ link: DriveConnection, initial: Bool = false) async throws {
+        let version = generation
+        let local = book
+        let (files, plan) = try await Task.detached(priority: .userInitiated) {
+            let files = try link.coordinated(write: false) { try DriveFiles.read(at: $0) }
+            return (files, try DrivePlan.make(base: link.baseline, local: local, remote: files.book))
+        }.value
+        guard generation == version else { queued = true; return }
+        if initial || !plan.issues.isEmpty {
+            review = SyncReview(source: .drive(link, files), local: local, newConnection: initial,
+                                issues: plan.issues, received: plan.received, sent: plan.sent, linked: 0)
+        } else if plan.merged != local || plan.merged != link.baseline || !plan.updates.isEmpty {
+            try await saveDrive(link, files: files, plan: plan)
+        }
+    }
+
+    private func saveDrive(_ link: DriveConnection, files: DriveFiles, plan: DrivePlan) async throws {
+        guard plan.issues.isEmpty else { throw ZenError("Resolve all folder conflicts before syncing.") }
+        busyWriting = true
+        defer { busyWriting = false }
+        try await Task.detached(priority: .userInitiated) {
+            try link.coordinated(write: !plan.updates.isEmpty) { url in
+                if plan.updates.isEmpty {
+                    guard try DriveFiles.read(at: url).originals == files.originals else {
+                        throw ZenError("The folder changed. Review this sync again.")
+                    }
+                } else { try files.apply(plan, at: url) }
+            }
+        }.value
+        var next = vault
+        next.book = plan.merged
+        next.drive = link
+        next.drive?.baseline = plan.merged
+        next.drive?.lastSync = .now
+        try commit(next)
+    }
+
+    private func syncList(_ route: Route, initial: Bool = false) async throws {
+        let version = generation
+        let rows = try await reminders.read(route)
+        guard version == generation else { queued = true; return }
+        let plan = try ReminderPlan.make(book: book, route: route, rows: rows)
+        if initial || !plan.issues.isEmpty {
+            review = SyncReview(source: .list(route, rows), local: book, newConnection: initial,
+                                issues: plan.issues, received: plan.received, sent: plan.sent, linked: plan.linked)
+        } else if !plan.operations.isEmpty || plan.merged != book || plan.route != route {
+            try await saveList(plan, rows: rows)
+        }
+    }
+
+    private func saveList(_ plan: ReminderPlan, rows: [RemoteRow]) async throws {
+        let version = generation
+        busyWriting = true
+        defer { busyWriting = false }
+        let applied = try await reminders.apply(plan, expecting: rows) { self.generation == version }
+        var next = vault
+        next.book = applied.merged
+        next.routes.removeAll { $0.id == plan.route.id }
+        next.routes.append(applied.route)
+        try commit(try next.checked())
+    }
+}

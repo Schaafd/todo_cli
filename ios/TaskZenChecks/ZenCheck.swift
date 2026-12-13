@@ -18,6 +18,8 @@ enum ZenCheck {
     static func main() throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try roundtrip(root)
+        try searchAndRecovery(root)
+        try reminderChecks(root)
         try bookAndDrive(root)
         print("\(count) Task Zen checks passed.")
     }
@@ -148,5 +150,124 @@ extension ZenCheck {
         try book.toggle(4)
         try book.toggle(4)
         check(book.items.count == 5)
+    }
+}
+
+extension ZenCheck {
+    static func reminderChecks(_ cases: URL) throws {
+        var book = Book()
+        var local = try Capture.parse("Tea #home due tomorrow @family ~low", id: 1, project: "home", now: now)
+        local.notes = ["Oolong"]
+        try book.save(local, now: now)
+        try book.save(Item("Do not share", id: 2, project: "work"))
+        let route = Route(id: "test", name: "Weekend", project: "home")
+        let remote = RemoteRow(identifier: "A", fingerprint: "A1", fields: ReminderFields(
+            title: "Walk", body: "Lake", day: nil, priority: .medium, done: true), completedAt: now)
+        var plan = try ReminderPlan.make(book: book, route: route, rows: [remote], now: now)
+        check(plan.operations.count == 1 && plan.operations[0].id == 1)
+        check(plan.received == 1 && plan.merged.items[3]?.done == true && plan.merged.items[3]?.text("description") == "Lake")
+        check(plan.merged.items[3]?.text("completed_date") == Day.stamp(now))
+        let saved = RemoteRow(identifier: "B", fingerprint: "B2", fields: ReminderFields(local))
+        try plan.bind(1, to: saved)
+        let savedBook = plan.merged
+        let linked = plan.route
+        let stable = try ReminderPlan.make(book: savedBook, route: linked, rows: [remote, saved])
+        check(stable.operations.isEmpty && stable.issues.isEmpty && stable.merged == savedBook)
+        check(stable.route.links.count == 2)
+        let recovered = try ReminderPlan.make(book: book, route: route, rows: [saved])
+        check(recovered.operations.isEmpty && recovered.linked == 1 && recovered.received == 0)
+        var edited = savedBook
+        edited.items[1]?.priority = .high
+        var change = saved.fields
+        change.title = "Jasmine tea"
+        change.done = true
+        let incoming = RemoteRow(identifier: "new-local-key", fingerprint: "B2", fields: change, completedAt: now)
+        let merged = try ReminderPlan.make(book: edited, route: linked, rows: [remote, incoming])
+        check(merged.merged.items[1]?.done == true && merged.merged.items[1]?.title == "Jasmine tea")
+        check(merged.merged.items[1]?.strings("tags") == ["family"])
+        check(merged.operations.first?.fields?.priority == .high)
+        edited.items[1]?.title = "Green tea"
+        let conflict = try ReminderPlan.make(book: edited, route: linked, rows: [remote, incoming])
+        check(conflict.issues.first?.fields == ["Title"])
+        let resolved = try ReminderPlan.make(book: edited, route: linked, rows: [remote, incoming], choices: [1: .there])
+        check(resolved.issues.isEmpty && resolved.merged.items[1]?.title == "Jasmine tea")
+        let missing = try ReminderPlan.make(book: savedBook, route: linked, rows: [remote])
+        check(missing.issues.count == 1 && missing.operations.isEmpty && missing.merged.items.count == 3)
+        let removeHere = try ReminderPlan.make(book: savedBook, route: linked, rows: [remote], choices: [1: .there])
+        check(removeHere.merged.items[1] == nil && removeHere.operations.isEmpty)
+        var deleted = savedBook
+        try deleted.delete(1)
+        let blocked = try ReminderPlan.make(book: deleted, route: linked, rows: [remote, saved])
+        check(blocked.issues.first?.here == nil && blocked.operations.isEmpty)
+        let removeThere = try ReminderPlan.make(book: deleted, route: linked, rows: [remote, saved], choices: [1: .here])
+        check(removeThere.operations.count == 1 && removeThere.operations.first?.fields == nil)
+        let duplicate = RemoteRow(identifier: "duplicate", fingerprint: "B2", fields: saved.fields)
+        mustFail { _ = try ReminderPlan.make(book: book, route: route, rows: [remote, remote]) }
+        mustFail { _ = try ReminderPlan.make(book: savedBook, route: linked, rows: [incoming, duplicate]) }
+        let reconnect = try ReminderPlan.make(book: savedBook, route: route, rows: [saved, remote])
+        check(reconnect.received == 0 && reconnect.sent == 0 && reconnect.issues.isEmpty)
+        var reverse = savedBook
+        try reverse.toggle(3)
+        let reopen = try ReminderPlan.make(book: reverse, route: linked, rows: [remote, saved])
+        check(reopen.operations.count == 1 && reopen.operations.first?.fields?.done == false)
+    }
+}
+
+extension ZenCheck {
+    static func searchAndRecovery(_ cases: URL) throws {
+        let directory = cases.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let disk = VaultDisk(directory: directory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var vault = try disk.load()
+        try vault.edit("Three tasks") { book in
+            try book.save(Capture.parse("Listen to rain @home #studio @art ~high due today est:10m",
+                                        id: 1, project: "inbox", now: now), now: now)
+            try book.save(Capture.parse("Ship prints @office #studio ~critical [pin] due tomorrow",
+                                        id: 2, project: "inbox", now: now), now: now)
+            var task = Item("Write a line", id: 3, now: now)
+            task.notes = ["Apple & pear"]
+            task.due = "2026-12-01"
+            task.setStatus(.blocked)
+            try book.save(task, now: now)
+        }
+        let book = vault.book
+        for (query, expected) in [
+            ("", [1, 2, 3]), ("rain", [1]), ("project:stu* NOT tag:art", [2]),
+            ("is:open (due:today OR is:overdue)", [1, 3]), ("priority:high,critical", [1, 2]),
+            ("@office #studio", [2]), ("due:today..tomorrow", [1, 2]), ("id:2..4", [2, 3]),
+            ("context:home estimate:<=10", [1]), ("text:*int?", [2]), ("is:active", [1, 2]),
+            ("\"apple & pear\"", [3]), ("due:this-week", [1, 2]), ("has:estimate", [1]),
+            ("is:blocked", [3]), ("due:<=today AND missing:estimate", [3]), ("#3", [3])
+        ] {
+            let result = Agenda(book, lens: .everything, project: nil, order: .id, query: query, now: now)
+            check(result.rows.map(\.id) == expected && result.problem == nil, query)
+        }
+        for broken in ["is:madeup", "due:13-12", "NOT", "x OR", "(tag:a", "due:tomorrow..today", "text:\"oops", "bad:abc"] {
+            mustFail { _ = try Query.compile(broken, now: now) }
+        }
+        let view = Agenda(book, lens: .open, project: nil, order: .agenda, query: "", now: now)
+        check(view.rows.map(\.id) == [2, 3, 1])
+        check(view.open == 3 && view.counts[.overdue] == 1 && view.counts[.week] == 1)
+        var session = FocusSession(minutes: 10, task: book.items[1], now: now)
+        session.toggle(at: now.addingTimeInterval(75))
+        check(session.left(at: now.addingTimeInterval(300)) == 525)
+        session.toggle(at: now.addingTimeInterval(400))
+        vault.session = session
+        try vault.endFocus(now: now.addingTimeInterval(1100), record: true)
+        check(vault.sessions == 1 && vault.book.items[1]?.spent == 10)
+        try vault.undo()
+        check(vault.book == book)
+        try disk.persist(vault)
+        try disk.persist(vault, snapshot: true)
+        try vault.edit("Completed") { try $0.toggle(1, now: now) }
+        try disk.persist(vault)
+        let reopened = try disk.load()
+        check(reopened == vault && reopened.book.items[1]?.done == true)
+        try Data("corrupt".utf8).write(to: directory.appendingPathComponent("workspace.json"))
+        mustFail { _ = try disk.load() }
+        let recovered = try disk.restore(previous: true)
+        check(recovered.book == book && recovered.routes.isEmpty)
+        let manual = try disk.restore(previous: false)
+        check(manual.book == book)
     }
 }

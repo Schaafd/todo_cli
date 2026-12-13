@@ -1,0 +1,198 @@
+import Foundation
+
+enum Sanctuary: String, CaseIterable, Codable, Identifiable {
+    case tarn = "Tarn", grove = "Grove", tide = "Tide", dune = "Dune"
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .tarn: return "Stillwater"
+        case .grove: return "Cedar light"
+        case .tide: return "Moon tide"
+        case .dune: return "Amber dunes"
+        }
+    }
+    var score: String {
+        switch self {
+        case .tarn: return "First light"
+        case .grove: return "Under the canopy"
+        case .tide: return "Blue hour"
+        case .dune: return "Slow horizons"
+        }
+    }
+}
+
+enum Mode: String, CaseIterable, Codable {
+    case calm = "Calm"
+    case terminal = "Terminal"
+}
+
+struct Preferences: Equatable, Codable {
+    var mode = Mode.calm
+    var landscape = Sanctuary.tarn
+    var projects: [String: Sanctuary] = [:]
+    var chime = true
+    var haptics = true
+    var ripples = true
+    var quotes = true
+    var contrast = false
+    var compact = false
+    var volume = 0.42
+    var focusMinutes = 25
+    var order = Order.agenda
+    var lastLens = Lens.open
+    var lastProject: String?
+
+    func scene(for project: String?) -> Sanctuary {
+        guard let project else { return landscape }
+        return projects[project] ?? landscape
+    }
+}
+
+struct FocusSession: Codable, Equatable {
+    let planned: Int
+    let taskID: Int?
+    let created: String?
+    var remaining: TimeInterval
+    var end: Date?
+
+    init(minutes: Int, task: Item?, now: Date = .now) {
+        taskID = task?.id
+        created = task?.text("created")
+        planned = minutes * 60
+        remaining = Double(planned)
+        end = now.addingTimeInterval(remaining)
+    }
+    func left(at date: Date) -> TimeInterval { max(0, min(Double(planned), end?.timeIntervalSince(date) ?? remaining)) }
+    func elapsedMinutes(at date: Date) -> Int { Int((Double(planned) - left(at: date)) / 60) }
+    mutating func toggle(at date: Date = .now) {
+        if end != nil {
+            remaining = left(at: date)
+            end = nil
+        } else { end = date.addingTimeInterval(remaining) }
+    }
+}
+
+/// One atomic local commit includes the sync bases, edits, focus clock and
+/// UI preferences. Only project Markdown goes to the user-selected folder.
+struct Vault: Codable, Equatable {
+    var version = 1
+    var book = Book()
+    var history: [Edit] = []
+    var drive: DriveConnection?
+    var routes: [Route] = []
+    var preferences = Preferences()
+    var queries: [String: String] = [:]
+    var session: FocusSession?
+    var sessions = 0
+
+    func checked() throws -> Vault {
+        guard version == 1 else { throw ZenError("Update Task Zen to open this newer workspace.") }
+        _ = try book.validated()
+        guard Set(routes.map(\.id)).count == routes.count, Set(routes.map(\.project)).count == routes.count else {
+            throw ZenError("Choose a different Reminders list for each project.")
+        }
+        return self
+    }
+
+    mutating func edit(_ label: String, action: (inout Book) throws -> Void) throws {
+        var candidate = book
+        try action(&candidate)
+        _ = try candidate.validated()
+        let change = Edit(label, from: book, to: candidate)
+        if change.empty { return }
+        book = candidate
+        history.append(change)
+        if history.count > 100 { history.removeFirst(history.count - 100) }
+    }
+
+    mutating func undo() throws {
+        guard let edit = history.last else { throw ZenError("No changes to undo.") }
+        book = try edit.reversing(book)
+        history.removeLast()
+    }
+
+    mutating func endFocus(now: Date = .now, record: Bool) throws {
+        guard let clock = session else { return }
+        if record {
+            let minutes = clock.elapsedMinutes(at: now)
+            if let id = clock.taskID, minutes > 0 {
+                try edit("Focus time") { book in
+                    var item = try book.item(id)
+                    guard item.text("created") == clock.created else {
+                        throw ZenError("The original task changed. Discard this session or log the time manually.")
+                    }
+                    item.spent += minutes
+                    try book.save(item, now: now)
+                }
+            }
+            if clock.left(at: now) == 0 { sessions += 1 }
+        }
+        session = nil
+    }
+}
+
+struct VaultDisk {
+    var directory: URL
+    private var current: URL { directory.appendingPathComponent("workspace.json") }
+    var backup: URL { directory.appendingPathComponent("previous.json") }
+    private var manual: URL { directory.appendingPathComponent("snapshot.json") }
+
+    static func standard() throws -> VaultDisk {
+        let root = try FileManager.default.url(for: .applicationSupportDirectory,
+                                               in: .userDomainMask, appropriateFor: nil, create: true)
+        return VaultDisk(directory: root.appendingPathComponent("TaskZen", isDirectory: true))
+    }
+
+    func load() throws -> Vault {
+        if !FileManager.default.fileExists(atPath: current.path) {
+            if FileManager.default.fileExists(atPath: backup.path) {
+                throw ZenError("The main file is missing. Restore the last saved version before editing.")
+            }
+            return Vault()
+        }
+        return try read(current)
+    }
+
+    private func read(_ url: URL) throws -> Vault {
+        try JSONDecoder().decode(Vault.self, from: Data(contentsOf: url)).checked()
+    }
+
+    private func write(_ data: Data, to url: URL) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        #if os(iOS)
+        try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        #else
+        try data.write(to: url, options: .atomic)
+        #endif
+    }
+
+    func persist(_ vault: Vault, snapshot: Bool = false) throws {
+        let data = try JSONEncoder().encode(vault)
+        if snapshot {
+            try write(data, to: manual)
+        } else {
+            if FileManager.default.fileExists(atPath: current.path) {
+                try write(Data(contentsOf: current), to: backup)
+            }
+            try write(data, to: current)
+        }
+    }
+
+    func hasSnapshot(_ previous: Bool) -> Bool {
+        FileManager.default.fileExists(atPath: (previous ? backup : manual).path)
+    }
+
+    func restore(previous: Bool) throws -> Vault {
+        var saved = try read(previous ? backup : manual)
+        // Restoring a local snapshot must never rewind somebody's cloud or lists.
+        saved.drive = nil
+        saved.routes = []
+        saved.session = nil
+        if FileManager.default.fileExists(atPath: current.path) {
+            let safety = directory.appendingPathComponent("before-restore-\(UUID().uuidString).json")
+            try write(Data(contentsOf: current), to: safety)
+        }
+        try write(JSONEncoder().encode(saved), to: current)
+        return saved
+    }
+}
