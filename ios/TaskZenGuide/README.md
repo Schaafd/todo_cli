@@ -83,6 +83,8 @@ On the outer display, you get one list. Open the Duo for a side-by-side view. In
   <img src="../../docs/images/task-zen/Duo-Inner-Calm.jpg" width="98%" alt="Open Duo showing the selected task over a mountain lake on the left and the Today list on the right">
   <img src="../../docs/images/task-zen/Duo-Inner-Projects.jpg" width="48%" alt="The open Duo’s project portals">
   <img src="../../docs/images/task-zen/Duo-Inner-Terminal.png" width="48%" alt="The open Duo’s Terminal with task details beside the list">
+  <img src="../../docs/images/task-zen/Duo-Inner-Aurora.jpg" width="48%" alt="Polar sky and the Today list on the inner display">
+  <img src="../../docs/images/task-zen/Duo-Inner-Board.jpg" width="48%" alt="To do, In progress and Blocked on the Rice terraces board">
 </p>
 
 Captured on the outer and inner displays of the iPhone Duo simulator using example tasks.
