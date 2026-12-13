@@ -1,0 +1,210 @@
+{
+  "book" : {
+    "highWater" : 2,
+    "items" : {
+      "1" : {
+        "id" : 1,
+        "meta" : {
+          "created" : "2026-12-12T12:00:00+00:00",
+          "custom_fields" : {
+            "zenReminder" : "fixture-external-1"
+          },
+          "due_date" : "2027-01-04T00:00:00+00:00",
+          "modified" : "2026-12-12T12:00:00+00:00"
+        },
+        "pinned" : false,
+        "priority" : "medium",
+        "project" : "studio",
+        "status" : "pending",
+        "title" : "Frame a print"
+      },
+      "2" : {
+        "id" : 2,
+        "meta" : {
+          "created" : "2026-12-12T12:00:00+00:00",
+          "custom_fields" : {
+            "zenReminder" : "fixture-external-2"
+          },
+          "modified" : "2026-12-12T12:00:00+00:00"
+        },
+        "parent" : 1,
+        "pinned" : false,
+        "priority" : "medium",
+        "project" : "studio",
+        "status" : "pending",
+        "title" : "Measure the mat"
+      }
+    },
+    "pages" : {
+      "studio" : {
+        "archived" : false,
+        "id" : "studio",
+        "label" : "Studio",
+        "preface" : ""
+      }
+    }
+  },
+  "drive" : {
+    "baseline" : {
+      "highWater" : 2,
+      "items" : {
+        "1" : {
+          "id" : 1,
+          "meta" : {
+            "created" : "2026-12-12T12:00:00+00:00",
+            "custom_fields" : {
+              "zenReminder" : "fixture-external-1"
+            },
+            "due_date" : "2027-01-04T00:00:00+00:00",
+            "modified" : "2026-12-12T12:00:00+00:00"
+          },
+          "pinned" : false,
+          "priority" : "medium",
+          "project" : "studio",
+          "status" : "pending",
+          "title" : "Frame a print"
+        },
+        "2" : {
+          "id" : 2,
+          "meta" : {
+            "created" : "2026-12-12T12:00:00+00:00",
+            "custom_fields" : {
+              "zenReminder" : "fixture-external-2"
+            },
+            "modified" : "2026-12-12T12:00:00+00:00"
+          },
+          "parent" : 1,
+          "pinned" : false,
+          "priority" : "medium",
+          "project" : "studio",
+          "status" : "pending",
+          "title" : "Measure the mat"
+        }
+      },
+      "pages" : {
+        "studio" : {
+          "archived" : false,
+          "id" : "studio",
+          "label" : "Studio",
+          "preface" : ""
+        }
+      }
+    },
+    "bookmark" : "ZXhhbXBsZSBvbmx5",
+    "folder" : "Example",
+    "lastSync" : 818769600
+  },
+  "history" : [
+    {
+      "addedProjects" : {
+        "studio" : {
+          "archived" : false,
+          "id" : "studio",
+          "label" : "Studio",
+          "preface" : ""
+        }
+      },
+      "after" : {
+        "1" : {
+          "id" : 1,
+          "meta" : {
+            "created" : "2026-12-12T12:00:00+00:00",
+            "custom_fields" : {
+              "zenReminder" : "fixture-external-1"
+            },
+            "due_date" : "2027-01-04T00:00:00+00:00",
+            "modified" : "2026-12-12T12:00:00+00:00"
+          },
+          "pinned" : false,
+          "priority" : "medium",
+          "project" : "studio",
+          "status" : "pending",
+          "title" : "Frame a print"
+        },
+        "2" : {
+          "id" : 2,
+          "meta" : {
+            "created" : "2026-12-12T12:00:00+00:00",
+            "custom_fields" : {
+              "zenReminder" : "fixture-external-2"
+            },
+            "modified" : "2026-12-12T12:00:00+00:00"
+          },
+          "parent" : 1,
+          "pinned" : false,
+          "priority" : "medium",
+          "project" : "studio",
+          "status" : "pending",
+          "title" : "Measure the mat"
+        }
+      },
+      "before" : {
+
+      },
+      "label" : "Plan the exhibition"
+    }
+  ],
+  "preferences" : {
+    "chime" : true,
+    "compact" : false,
+    "contrast" : false,
+    "focusMinutes" : 25,
+    "haptics" : true,
+    "landscape" : "Tarn",
+    "lastLens" : 1,
+    "lastProject" : "studio",
+    "mode" : "Terminal",
+    "order" : "agenda",
+    "projects" : {
+      "studio" : "Tide"
+    },
+    "quotes" : true,
+    "ripples" : true,
+    "volume" : 0.42
+  },
+  "queries" : {
+    "Prints" : "print"
+  },
+  "routes" : [
+    {
+      "id" : "mock-calendar",
+      "lastSync" : 818769600,
+      "links" : {
+        "1" : {
+          "created" : "2026-12-12T12:00:00+00:00",
+          "fingerprint" : "fixture-external-1",
+          "identifier" : "fixture-1",
+          "previous" : {
+            "body" : "",
+            "day" : "2027-01-04",
+            "done" : false,
+            "priority" : "medium",
+            "title" : "Frame a print"
+          }
+        },
+        "2" : {
+          "created" : "2026-12-12T12:00:00+00:00",
+          "fingerprint" : "fixture-external-2",
+          "identifier" : "fixture-2",
+          "previous" : {
+            "body" : "",
+            "done" : false,
+            "priority" : "medium",
+            "title" : "Measure the mat"
+          }
+        }
+      },
+      "name" : "Example list",
+      "paused" : false,
+      "project" : "studio"
+    }
+  ],
+  "session" : {
+    "created" : "2026-12-12T12:00:00+00:00",
+    "planned" : 1500,
+    "remaining" : 1380,
+    "taskID" : 1
+  },
+  "sessions" : 0,
+  "version" : 1
+}

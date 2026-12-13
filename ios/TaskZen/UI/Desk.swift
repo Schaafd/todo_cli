@@ -42,6 +42,8 @@ final class Desk: ObservableObject {
     @Published var date = Date.now
     @Published var quoteOffset = 0
     @Published var sceneOrigin = UnitPoint.center
+    let surface = PortalSurface()
+    private(set) var portalFrame: UIImage?
     @Published var previousScene: Sanctuary?
     @Published var reveal: Double = 1
     @Published var picking = false
@@ -121,10 +123,12 @@ final class Desk: ObservableObject {
         sceneTask?.cancel()
         let duration = motion.duration
         guard duration > 0 && (old != scene || traveling) else {
-            previousScene = nil
-            reveal = 1
+            endTransition()
             return
         }
+        // The new selection hasn't been drawn yet. Capture the previous
+        // frame once, before SwiftUI commits this turn's view changes.
+        portalFrame = motion.warps && traveling && panel == nil ? surface.snapshot() : nil
         previousScene = old
         sceneOrigin = origin
         reveal = 0
@@ -135,10 +139,30 @@ final class Desk: ObservableObject {
                 withAnimation(.easeInOut(duration: duration)) { self?.reveal = 1 }
                 try await Task.sleep(for: .seconds(duration + 0.06))
                 try Task.checkCancellation()
-                self?.previousScene = nil
+                self?.endTransition()
             } catch {}
         }
     }
+
+    func endTransition() {
+        sceneTask?.cancel()
+        sceneTask = nil
+        portalFrame = nil
+        if previousScene != nil { previousScene = nil }
+        if reveal != 1 { reveal = 1 }
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    func previewPortal() {
+        guard library.isPreview, !reduceMotion else { return }
+        let old = scene
+        portalFrame = surface.snapshot()
+        library.preference(\.landscape, .aurora)
+        previousScene = old
+        sceneOrigin = .center
+        reveal = 0.46
+    }
+    #endif
 
     func rotate(_ offset: Int) {
         let views = Lens.dashboard

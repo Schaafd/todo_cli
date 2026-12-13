@@ -32,7 +32,7 @@ struct BoardView: View {
     private var compact: Bool { size.height < 550 || type.isAccessibilitySize }
     private var width: CGFloat {
         if type.isAccessibilitySize { return min(470, max(180, size.width - 40)) }
-        if size.width >= 960 { return min(380, (size.width - 72) / 3) }
+        if size.width >= 960 || (size.width >= 860 && type <= .xLarge) { return min(380, (size.width - 72) / 3) }
         if size.width >= 600 { return (size.width - 56) / 2 }
         return min(450, max(205, size.width - 52))
     }
@@ -73,7 +73,7 @@ struct BoardView: View {
             }
             Dock(compact: compact || size.width < 360)
         }
-        .fontDesign(desk.terminal ? .monospaced : .default)
+        .fontDesign(desk.terminal ? .monospaced : nil)
         .background(LinearGradient(colors: [.black.opacity(0.18), .clear, .black.opacity(0.42)],
                                    startPoint: .top, endPoint: .bottom).ignoresSafeArea())
     }
@@ -126,7 +126,8 @@ struct BoardView: View {
                 Image(systemName: library.review != nil || library.syncProblem != nil ? "exclamationmark.icloud" : "ellipsis")
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }.accessibilityLabel("More options").accessibilityIdentifier("more")
-        }.padding(.leading, 20).padding(.trailing, 10).padding(.vertical, compact ? 0 : 14)
+        }.padding(.leading, 20).padding(.trailing, 10)
+            .padding(.top, compact ? 0 : 13).padding(.bottom, compact ? 0 : 22)
     }
 }
 
@@ -221,9 +222,14 @@ private struct BoardColumn: View {
                 }
             }
         }.frame(maxHeight: .infinity)
-            .background((desk.terminal ? Color.console : desk.scene.shade)
-                .opacity(opaque || contrast == .increased || library.settings.contrast ? 1 : 0.85),
-                        in: RoundedRectangle(cornerRadius: 23))
+            .background {
+                let shade = desk.terminal ? Color.console : desk.scene.shade
+                let solid = opaque || contrast == .increased || library.settings.contrast
+                LinearGradient(colors: [shade.opacity(solid ? 1 : 0.86), shade.opacity(solid ? 1 : 0.42),
+                                        shade.opacity(solid ? 1 : 0.69)],
+                               startPoint: .top, endPoint: .bottom)
+                    .clipShape(RoundedRectangle(cornerRadius: 23))
+            }
             .overlay(RoundedRectangle(cornerRadius: 23)
                 .strokeBorder(hovered ? status.accent : Color.white.opacity(0.17), lineWidth: hovered ? 2 : 0.7))
     }
@@ -275,7 +281,8 @@ private struct BoardCard: View {
                 Image(systemName: "ellipsis").font(.headline).frame(width: 44, height: 44).contentShape(Rectangle())
             }.accessibilityLabel("Move or edit \(item.title)").accessibilityIdentifier("card-menu-\(item.id)")
         }.padding(2)
-            .background(Color.white.opacity(active ? 0.15 : 0.085), in: RoundedRectangle(cornerRadius: 16))
+            .background(Color.white.opacity(active ? 0.13 : 0.075), in: RoundedRectangle(cornerRadius: 16))
+            .background(Color.ink.opacity(0.72), in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16)
                 .strokeBorder(active ? item.status.accent : Color.white.opacity(0.15), lineWidth: active ? 1.4 : 0.6))
             .contentShape(Rectangle())

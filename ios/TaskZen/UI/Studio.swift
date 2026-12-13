@@ -58,7 +58,7 @@ struct SoundView: View {
                             .font(.subheadline).frame(minHeight: 44)
                     }.accessibilityIdentifier("inherit-scene")
                 }
-                SceneGallery(selected: choice, initial: preview.pack) { set($0) }
+                SceneGallery(selected: choice, initial: preview.pack) { set($0) }.id(scope)
                 if preview != desk.scene {
                     Text("This list has its own background. It will keep using \(desk.scene.title).")
                         .font(.footnote).foregroundStyle(Color.dim)

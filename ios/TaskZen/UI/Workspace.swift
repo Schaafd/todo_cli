@@ -46,9 +46,13 @@ struct Workspace: View {
                     }
                 }
             }
+            .background(PortalAnchor(surface: desk.surface))
             .coordinateSpace(name: "workspace")
             .modifier(PortalPass(style: desk.motion, active: desk.previousScene != nil,
-                                 origin: desk.sceneOrigin, size: size, amount: desk.reveal))
+                                 origin: desk.sceneOrigin, frame: desk.portalFrame, amount: desk.reveal))
+            .onChange(of: size) { _, _ in
+                if desk.previousScene != nil { desk.endTransition() }
+            }
             .animation(desk.motion == .off ? nil : .easeInOut(duration: 0.28), value: desk.portal)
             .animation(reduced ? nil : .easeInOut(duration: 0.30), value: library.notice?.id)
         }
@@ -102,6 +106,7 @@ struct Workspace: View {
         .onChange(of: phase) { _, state in
             library.setActive(state == .active)
             if state == .active { desk.refreshDate(); library.pulse() }
+            if state != .active { desk.endTransition() }
             if state == .background {
                 sound.stop()
                 desk.saveView()

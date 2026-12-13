@@ -123,7 +123,7 @@ struct ShortcutsView: View {
             }
             Section("Commands") {
                 ForEach(["add Take a walk #health due today", "batch Buy bread then call Kai", "steps Weekend: pack, book a train", "quick Keep @work literal", "list -p studio --pinned",
-                         "add Read --due Friday --dry-run", "show 12", "edit 12 Proof cover", "edit 12 --priority high --due none", "done 12", "reopen 12", "pin 12", "delete 12",
+                         "add Read --due Friday --dry-run", "show 12", "edit 12 --at 16:00 --remind 30m", "edit 12 Proof cover", "edit 12 --priority high --due none", "done 12", "reopen 12", "pin 12", "delete 12",
                          "search is:open (due:today OR is:overdue)", "today", "week", "completed", "board", "undo", "sync", "calm"], id: \.self) {
                     Text($0).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                 }

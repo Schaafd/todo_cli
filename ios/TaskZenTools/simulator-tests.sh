@@ -153,7 +153,7 @@ case "$1" in
             capture Board --zen-board --zen-scene=Terraces
             capture Egret --zen-scene=Egret
             capture Waves --zen-scene=wave
-            capture Portal --zen-scene=Aurora --zen-transition
+            capture Portal --zen-transition
         else
             pose 180
             capture Inner-Calm
@@ -164,6 +164,7 @@ case "$1" in
             pose 0
         fi
         xcrun simctl terminate "$id" "$bundle"
+        xcrun swift TaskZenTools/verify-previews.swift "$RUNNER_TEMP/previews/"*.png
         ;;
     test)
         results="$RUNNER_TEMP/Zen.xcresult"

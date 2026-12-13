@@ -103,7 +103,9 @@ struct Portals: View {
                             .foregroundStyle(chosen ? desk.scene.highlight : .white.opacity(0.80))
                     }
                     .padding(.horizontal, 8).frame(minHeight: 52).contentShape(Rectangle())
-                    .overlay(alignment: .bottom) { Divider().overlay(.white.opacity(0.08)) }
+                    .overlay(alignment: .bottom) {
+                        Rectangle().fill(.white.opacity(0.12)).frame(height: 0.7).padding(.leading, 63)
+                    }
                 }
                 .buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : [])
                 .accessibilityIdentifier("view-\(key ?? "all")-\(lens.rawValue)")

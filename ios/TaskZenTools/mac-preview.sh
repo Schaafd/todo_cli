@@ -38,7 +38,7 @@ cat > "$app/Contents/Info.plist" <<'INFO'
     <key>CFBundleIconFile</key><string>Preview.icns</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleExecutable</key><string>Preview</string>
-    <key>CFBundleShortVersionString</key><string>1.0</string>
+    <key>CFBundleShortVersionString</key><string>1.1</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>UIUserInterfaceStyle</key><string>Dark</string>
     <key>UIApplicationSceneManifest</key>

@@ -14,7 +14,7 @@ extension Color {
 
 extension Sanctuary {
     var shade: Color {
-        if self == .black { return .black }
+        if let solid { return solid }
         switch music {
         case .tide: return Color(red: 0.073, green: 0.053, blue: 0.137)
         case .grove: return Color(red: 0.025, green: 0.078, blue: 0.059)
@@ -86,16 +86,18 @@ struct Scenery: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                if let old = desk.previousScene {
+                if let old = desk.previousScene, desk.portalFrame == nil {
                     landscape(old, in: geo.size)
                 }
                 landscape(desk.scene, in: geo.size)
                     .mask {
-                        if desk.previousScene == nil { Color.white }
+                        if desk.previousScene == nil || desk.portalFrame != nil { Color.white }
                         else if desk.motion == .dissolve { Color.white.opacity(desk.reveal) }
                         else { Aperture(origin: desk.sceneOrigin, amount: desk.reveal) }
                     }
             }
+            .modifier(PortalRefraction(style: desk.motion, origin: desk.sceneOrigin, size: geo.size,
+                                       amount: desk.previousScene == nil ? 1 : desk.reveal))
         }
         .accessibilityHidden(true).allowsHitTesting(false)
     }
@@ -104,18 +106,19 @@ struct Scenery: View {
         let darken = library.settings.contrast || contrast == .increased || opaque
         let wide = size.width > 0.74 * size.height
         let bright = scene == .dune || scene == .grove || scene.premium
+        let shade = darken && scene.solid != nil ? Color.black : scene.shade
         return SceneArt(scene: scene, panorama: wide)
             .frame(width: max(0, size.width), height: max(0, size.height), alignment: .center)
             .clipped()
             .overlay {
                 LinearGradient(stops: [
-                    .init(color: scene.shade.opacity(darken ? 0.90 : bright ? 0.63 : 0.46), location: 0),
-                    .init(color: scene.shade.opacity(darken ? 0.86 : bright ? 0.61 : 0.43), location: 0.27),
-                    .init(color: darken ? scene.shade.opacity(0.76) : .clear, location: wide ? 0.4 : 0.36),
-                    .init(color: darken ? scene.shade.opacity(0.75) : .clear, location: wide ? 0.55 : 0.40),
-                    .init(color: scene.shade.opacity(darken ? 1 : 0.68), location: wide ? 0.72 : 0.52),
-                    .init(color: scene.shade.opacity(darken ? 1 : 0.87), location: wide ? 0.88 : 0.72),
-                    .init(color: scene.shade.opacity(0.97), location: 1)
+                    .init(color: shade.opacity(darken ? 0.90 : bright ? 0.63 : 0.46), location: 0),
+                    .init(color: shade.opacity(darken ? 0.86 : bright ? 0.61 : 0.43), location: 0.27),
+                    .init(color: darken ? shade.opacity(0.76) : .clear, location: wide ? 0.4 : 0.36),
+                    .init(color: darken ? shade.opacity(0.75) : .clear, location: wide ? 0.55 : 0.40),
+                    .init(color: shade.opacity(darken ? 1 : 0.68), location: wide ? 0.72 : 0.52),
+                    .init(color: shade.opacity(darken ? 1 : 0.87), location: wide ? 0.88 : 0.72),
+                    .init(color: shade.opacity(0.97), location: 1)
                 ], startPoint: .top, endPoint: .bottom)
             }
     }

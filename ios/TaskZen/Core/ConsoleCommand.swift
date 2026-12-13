@@ -3,17 +3,20 @@ import Foundation
 /// Leave unspecified fields alone. An explicit "--due none" clears the date
 /// even when adding to Today.
 struct CommandFields: Equatable {
-    enum Due: Equatable { case set(String), clear }
+    enum Setting: Equatable { case set(String), clear }
+    enum Alert: Equatable { case set(AlertLead), clear }
     var title: String?
     var project: String?
     var fromProject: String?
     var priority: Priority?
-    var due: Due?
+    var due: Setting?
+    var clock: Setting?
+    var reminder: Alert?
     var tags: [String] = []
     var contexts: [String] = []
     var preview = false
 
-    func applying(to original: Item, editing: Bool) throws -> Item {
+    func applying(to original: Item, editing: Bool, now: Date = .now) throws -> Item {
         var task = original
         if let fromProject, original.project != fromProject { throw ZenError("No task #\(task.id) in \(fromProject).") }
         if editing {
@@ -24,6 +27,26 @@ struct CommandFields: Equatable {
         switch due {
         case .set(let day): task.due = day
         case .clear: task.due = nil
+        case nil: break
+        }
+        switch clock {
+        case .set(let key):
+            guard due != .clear else { throw ZenError("A time needs a due date.") }
+            if task.due == nil {
+                let today = Day.key(now)
+                task.due = (WallClock.date(key, on: today) ?? now) > now ? today : Day.shift(1, from: now)
+            }
+            let hadTime = task.clock != nil
+            task.clock = key
+            if !hadTime { task.alertLead = .onTime }
+        case .clear: task.clock = nil
+        case nil: break
+        }
+        switch reminder {
+        case .set(let lead):
+            guard task.clock != nil else { throw ZenError("Set a due time with --at before choosing a reminder.") }
+            task.alertLead = lead
+        case .clear: task.alertLead = nil
         case nil: break
         }
         for (key, values) in [("tags", tags), ("context", contexts)] where !values.isEmpty {
@@ -88,7 +111,7 @@ enum ConsoleCommand: Equatable {
             return .lens(.open, project: name.isEmpty || name == "~" ? nil : try name.checkedProject())
         }
         if op == "add" || op == "quick" {
-            let args = try Arguments(tail, values: ["project", "priority", "due", "tag", "context"],
+            let args = try Arguments(tail, values: ["project", "priority", "due", "at", "remind", "tag", "context"],
                                      switches: ["dry-run"])
             let text = args.words.joined(separator: " ").trimmed
             guard !text.isEmpty else { throw ZenError("Give the task a title, like add Hike #weekend.") }
@@ -98,7 +121,7 @@ enum ConsoleCommand: Equatable {
         }
         if ["done", "reopen", "pin", "show", "edit", "delete", "archive"].contains(op) {
             let args = try Arguments(tail, values: op == "edit"
-                                     ? ["project", "priority", "due", "text", "from-project"] : ["project"])
+                                     ? ["project", "priority", "due", "at", "remind", "text", "from-project"] : ["project"])
             if tail.isEmpty { return .action(op, nil) }
             guard let first = args.words.first, let id = Int(first), id > 0 else {
                 throw ZenError("Use the task number, like \(op) 12.")
@@ -233,6 +256,16 @@ private struct Arguments {
             if ["clear", "none", "remove"].contains(due.lowercased()) { fields.due = .clear }
             else if let day = Day.natural(due, now: now) { fields.due = .set(day) }
             else { throw ZenError("Use a due date like today, Friday, 2027-06-12 or none.") }
+        }
+        if let time = self["at"] {
+            fields.clock = time.lowercased() == "none" ? .clear : .set(try SchedulePhrase.explicitTime(time))
+        }
+        if let reminder = self["remind"]?.lowercased() {
+            let leads: [String: AlertLead] = ["on-time": .onTime, "5m": .five, "15m": .fifteen, "30m": .thirty,
+                                               "1h": .hour, "2h": .twoHours, "1d": .day, "2d": .twoDays, "1w": .week]
+            if reminder == "none" { fields.reminder = .clear }
+            else if let lead = leads[reminder] { fields.reminder = .set(lead) }
+            else { throw ZenError("Use on-time, 5m, 15m, 30m, 1h, 2h, 1d, 2d, 1w or none.") }
         }
         fields.tags = try names("tag")
         fields.contexts = try names("context")

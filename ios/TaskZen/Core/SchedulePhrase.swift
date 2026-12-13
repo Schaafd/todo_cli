@@ -28,6 +28,14 @@ enum SchedulePhrase {
         return values
     }
 
+    static func explicitTime(_ value: String) throws -> String {
+        var text = value.trimmed
+        guard let match = take(clock, from: &text), text.trimmed.isEmpty else {
+            throw ZenError("Use a time like 4 pm, 9:30 am or 16:00.")
+        }
+        return try readTime(match[1])
+    }
+
     private static func readTime(_ value: String) throws -> String {
         if value == "noon" { return "12:00" }
         if value == "midnight" { return "00:00" }

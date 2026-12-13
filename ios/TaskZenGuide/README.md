@@ -281,6 +281,7 @@ today
 search is:open (due:today OR is:overdue)
 show 12
 edit 12 Check the second proof
+edit 12 --due tomorrow --at 16:00 --remind 30m
 edit 12 --priority high --due none
 pin 12
 done 12
@@ -293,9 +294,10 @@ calm
 
 | Goal | Syntax |
 | --- | --- |
-| Set fields | `add` reads inline fields. `quick` keeps inline marks literal. Both accept `-p` or `--project`, `--priority`, `--due`, repeatable `-t` tags and `-c` contexts. An inline project wins over the default. |
+| Set fields | `add` reads inline fields. `quick` keeps inline marks literal. Both accept `-p` or `--project`, `--priority`, `--due`, `--at`, `--remind`, repeatable `-t` tags and `-c` contexts. An inline project wins over the default. |
+| Schedule | Try `add Pick up film --due tomorrow --at 16:00 --remind 30m`. A new time defaults to an on-time alert. Choose `on-time`, `5m`, `15m`, `30m`, `1h`, `2h`, `1d`, `2d` or `1w`. Use `--remind none` to keep the time without an alert, `--at none` to keep only the day, or `--due none` to clear the schedule. |
 | Review first | Append `--dry-run` to open the filled editor. Choose Save to add it or Cancel to leave it out. |
-| Change one task | `edit 12` opens the editor. A title, `--text`, `--priority`, `--due` or `-p` applies immediately. Use `--from-project` to check the source. A project move includes subtasks. |
+| Change one task | `edit 12` opens the editor. A title, `--text`, `--priority`, `--due`, `--at`, `--remind` or `-p` applies immediately. Use `--from-project` to check the source. A project move includes subtasks. |
 | Include quotes or flags | Quotes group a name or phrase. Try `quick -- --priority is an option` for a title that starts with a flag. |
 | Find a slice of a list | Use `list` or `ls` with `--today`, `--overdue`, `--pinned`, `--all`, `--status`, `--priority`, `-p` and `-t`. Use `--sort` with `agenda`, `priority`, `id`, `title` or `manual` to change the ordering. |
 | Run a saved search | Type `search @Short reads` for a saved search called Short reads. A name without a matching saved search works as a tag or context. |

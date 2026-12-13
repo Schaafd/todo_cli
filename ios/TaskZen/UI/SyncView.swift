@@ -158,7 +158,7 @@ struct SyncView: View {
                 }.disabled(listID.isEmpty)
             }
         } header: { Text("Apple Reminders") } footer: {
-            Text("iOS requires full access. Task Zen reads task details only from the lists you choose. Each list pairs with one project. Titles, notes, due days, priority and completion sync both ways. Use one phone as the bridge to a given list.")
+            Text("iOS requires full access. Task Zen reads task details only from the lists you choose. Each list pairs with one project. Titles, notes, dates, times, supported alerts, priority and completion sync both ways. Use one phone as the bridge to a given list.")
         }.disabled(request || library.working)
     }
 

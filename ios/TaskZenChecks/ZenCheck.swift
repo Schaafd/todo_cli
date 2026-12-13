@@ -53,6 +53,7 @@ enum ZenCheck {
             return
         }
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        try upgradeFrom1_0(root)
         try roundtrip(root)
         try searchAndRecovery(root)
         try await searchCancellation()
@@ -65,6 +66,49 @@ enum ZenCheck {
         try boardChecks()
         try bookAndDrive(root)
         print("\(count) Task Zen checks passed.")
+    }
+
+    // A real 1.0 encoder produced this synthetic workspace before scheduling,
+    // boards and per-list scenes existed. Never resolve its dummy bookmark.
+    static func upgradeFrom1_0(_ root: URL) throws {
+        let folder = root.appendingPathComponent("upgrade")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: root.appendingPathComponent("Legacy-1.0.json"),
+                                         to: folder.appendingPathComponent("workspace.json"))
+        let disk = VaultDisk(directory: folder)
+        var vault = try disk.load()
+        check(vault.book.items.count == 2 && vault.book.items[2]?.parent == 1)
+        check(vault.queries["Prints"] == "print" && vault.history.first?.label == "Plan the exhibition")
+        check(vault.session?.taskID == 1 && vault.session?.remaining == 1380 && vault.session?.end == nil)
+        check(vault.preferences.mode == .terminal && vault.preferences.lastProject == "studio")
+        check(vault.preferences.scene(for: "studio", lens: .open, plus: false) == .tide)
+        check(vault.preferences.lists == nil && vault.preferences.board == nil && vault.preferences.portalStyle == nil)
+        check(vault.drive?.bookmark == Data("example only".utf8) && vault.drive?.baseline == vault.book)
+        check(vault.routes.count == 1 && vault.routes[0].links.count == 2)
+        let route = vault.routes[0]
+        check(route.links[1]?.previous.clock == nil && route.links[1]?.previous.lead == nil)
+        var rows = route.links.sorted { $0.key < $1.key }.map { _, pair in
+            RemoteRow(identifier: pair.identifier, fingerprint: pair.fingerprint, fields: pair.previous)
+        }
+        let current = try ReminderPlan.make(book: vault.book, route: route, rows: rows, now: now)
+        check(current.issues.isEmpty && current.received == 0 && current.sent == 0 && current.merged == vault.book)
+        var scheduled = rows[0].fields
+        scheduled.clock = "09:15"
+        scheduled.lead = .onTime
+        rows[0] = RemoteRow(identifier: rows[0].identifier, fingerprint: rows[0].fingerprint, fields: scheduled)
+        let update = try ReminderPlan.make(book: vault.book, route: route, rows: rows, now: now)
+        check(update.issues.isEmpty && update.received == 1 && update.sent == 0)
+        let drive = try DrivePlan.make(base: vault.book, local: update.merged, remote: vault.book)
+        check(drive.issues.isEmpty && drive.updates.count == 1 && drive.updates["studio"] != nil)
+        vault.book = drive.merged
+        vault.drive?.baseline = drive.merged
+        vault.routes[0] = update.route
+        try disk.persist(vault)
+        let reopened = try disk.load()
+        check(reopened == vault && reopened.book.items[1]?.clock == "09:15" && reopened.book.items[1]?.alertLead == .onTime)
+        check(reopened.routes[0].links[1]?.identifier == "fixture-1" && reopened.book.items[2]?.parent == 1)
+        let again = try ReminderPlan.make(book: reopened.book, route: reopened.routes[0], rows: rows, now: now)
+        check(again.issues.isEmpty && again.received == 0 && again.sent == 0 && again.linked == 0)
     }
 
     static func boardChecks() throws {
@@ -700,6 +744,21 @@ extension ZenCheck {
     static func scheduleAndCapture() throws {
         func draft(_ text: String) throws -> Item { try Capture.parse(text, id: 1, project: "test", now: now) }
         let bills = try draft("Pay all my bills tomorrow at 4 pm")
+        guard case let .update(id, changes) = try ConsoleCommand.parse("edit 1 --at '4:30 pm' --remind 1d") else {
+            preconditionFailure("Expected a schedule edit")
+        }
+        let scheduled = try changes.applying(to: bills, editing: true, now: now)
+        check(id == 1 && scheduled.due == bills.due && scheduled.clock == "16:30" && scheduled.alertLead == .day)
+        let unscheduled = try CommandFields(clock: .clear).applying(to: scheduled, editing: true, now: now)
+        check(unscheduled.due == bills.due && unscheduled.clock == nil && unscheduled.alertLead == nil)
+        let silent = try CommandFields(reminder: .clear).applying(to: scheduled, editing: true, now: now)
+        check(silent.clock == scheduled.clock && silent.alertLead == nil)
+        let nextClock = try CommandFields(clock: .set("09:00")).applying(to: draft("Wake up"), editing: false, now: now)
+        check(nextClock.due == "2026-12-13" && nextClock.clock == "09:00" && nextClock.alertLead == .onTime)
+        mustFail { _ = try ConsoleCommand.parse("add Test --at '4:61 pm'") }
+        mustFail { _ = try ConsoleCommand.parse("quick Test --at 12:30 --remind 17m") }
+        mustFail { _ = try CommandFields(reminder: .set(.day)).applying(to: unscheduled, editing: true) }
+        mustFail { _ = try CommandFields(due: .clear, clock: .set("10:00")).applying(to: scheduled, editing: true) }
         check(bills.title == "Pay all my bills" && bills.due == "2026-12-13")
         check(bills.clock == "16:00" && bills.alertLead == .onTime && bills.dueInstant == bills.alertInstant)
         for (line, title, day, time, lead) in [

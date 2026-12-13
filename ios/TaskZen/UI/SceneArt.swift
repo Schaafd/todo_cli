@@ -66,7 +66,7 @@ private extension Color {
     }
 }
 
-private extension Sanctuary {
+extension Sanctuary {
     var solid: Color? {
         switch self {
         case .black: return .black
@@ -79,7 +79,7 @@ private extension Sanctuary {
         }
     }
 
-    var palette: [UInt32] {
+    private var palette: [UInt32] {
         switch self {
         case .nebula: return [0x211853, 0x9159BD, 0xF47F90, 0xCC7248, 0x392D62]
         case .lagoon: return [0x054B52, 0x168881, 0xAEF4CF, 0x418F96, 0x203C64]
@@ -98,7 +98,7 @@ private extension Sanctuary {
 
     /// Draw at the destination aspect ratio so circles stay round on a narrow
     /// phone, an unfolded screen, and the little project buttons.
-    func paint(_ context: inout GraphicsContext, size: CGSize) {
+    fileprivate func paint(_ context: inout GraphicsContext, size: CGSize) {
         let w = size.width, h = size.height, unit = min(w, h)
         let bounds = CGRect(origin: .zero, size: size)
         context.fill(Path(bounds), with: .linearGradient(Gradient(colors: palette.map(Color.rgb)),
