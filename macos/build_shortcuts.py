@@ -64,10 +64,19 @@ def verify(folder: Path) -> None:
     fresh = folder / "Metadata.appintents"
     new = json.loads((fresh / "extract.actionsdata").read_bytes())
     old = json.loads((shipped / "extract.actionsdata").read_bytes())
-    # Xcode emits this set in a different order across identical builds.
-    # Keep action, phrase, and parameter order significant.
+    # Xcode serializes unordered sets and dictionaries differently across
+    # identical builds. Keep phrase, parameter and shortcut order significant.
     for document in (new, old):
         for action in document["actions"].values():
+            # This dictionary is an alternating array of key, value pairs.
+            # Sorting the whole array would lose the key/value associations.
+            metadata = action.get("typeSpecificMetadata")
+            if metadata:
+                if len(metadata) % 2 or not all(isinstance(k, str) for k in metadata[::2]):
+                    raise SystemExit("Unexpected action metadata structure.")
+                action["typeSpecificMetadata"] = sorted(
+                    zip(metadata[::2], metadata[1::2]), key=lambda pair: pair[0]
+                )
             for parameter in action.get("parameters", []):
                 if "resolvableInputTypes" in parameter:
                     parameter["resolvableInputTypes"].sort(key=lambda value: json.dumps(value, sort_keys=True))

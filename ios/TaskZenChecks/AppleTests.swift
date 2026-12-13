@@ -598,6 +598,9 @@ final class AppleTests: XCTestCase {
         // Preserve expired history when switching billing periods in this group.
         for plan in PlusPlan.allCases {
             if plan == .yearly {
+                let group = try XCTUnwrap(store.products[plan]?.subscription?.subscriptionGroupID)
+                let consumed = await PlusPlan.usedIntroduction(in: group)
+                XCTAssertTrue(consumed, "A signed trial survives expiration and changing billing periods")
                 await store.loadProducts()
                 XCTAssertTrue(store.trialPlans.isEmpty, "The monthly trial also uses this group's annual offer")
             }
@@ -672,6 +675,9 @@ final class AppleTests: XCTestCase {
             XCTAssertTrue(expired.checked)
             XCTAssertNil(expired.operation)
             XCTAssertTrue(expired.message?.contains("No active Plus plan") == true)
+            await expired.loadProducts()
+            XCTAssertEqual(expired.products.count, 2)
+            XCTAssertTrue(expired.trialPlans.isEmpty, "A fresh store must not offer a second trial")
         }
     }
 

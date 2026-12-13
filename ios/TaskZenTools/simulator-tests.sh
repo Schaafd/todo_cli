@@ -118,6 +118,32 @@ capture() {
     fi
 }
 
+restart_duo() {
+    # Release the Duo display surfaces while keeping the app, test marker
+    # and simulator Reminders grant for the next pass.
+    [[ "$phone" == "iPhone Duo" && -n "$id" ]]
+    xcrun simctl shutdown "$id"
+    xcrun simctl bootstatus "$id" -b
+    local data
+    data="$(xcrun simctl get_app_container "$id" "$bundle" data)"
+    test -f "$data/Documents/task-zen-ci"
+}
+
+run_tests() {
+    local name="$1"
+    shift
+    local results="$RUNNER_TEMP/$name.xcresult"
+    if ! xcodebuild -project TaskZen.xcodeproj -scheme TaskZen -configuration Debug \
+        -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$RUNNER_TEMP/zen-build" \
+        -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 360 \
+        -maximum-test-execution-time-allowance 600 -resultBundlePath "$results" "$@" test-without-building; then
+        # --only-failures omits screenshots taken immediately before XCTFail.
+        mkdir -p "$RUNNER_TEMP/failures"
+        xcrun xcresulttool export attachments --path "$results" --output-path "$RUNNER_TEMP/failures/$name" || true
+        return 1
+    fi
+}
+
 case "$1" in
     boot)
         sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
@@ -137,13 +163,7 @@ case "$1" in
         touch "$data/Documents/task-zen-ci"
         ;;
     restart)
-        # The hosted Duo has limited memory. Drop the simulator processes
-        # from the preview pass but keep the app, test marker and TCC grants.
-        [[ "$phone" == "iPhone Duo" && -n "$id" ]]
-        xcrun simctl shutdown "$id"
-        xcrun simctl bootstatus "$id" -b
-        data="$(xcrun simctl get_app_container "$id" "$bundle" data)"
-        test -f "$data/Documents/task-zen-ci"
+        restart_duo
         ;;
     preview)
         mkdir -p "$RUNNER_TEMP/previews"
@@ -179,22 +199,23 @@ case "$1" in
         xcrun swift TaskZenTools/verify-previews.swift "$RUNNER_TEMP/previews/"*.png
         ;;
     test)
-        results="$RUNNER_TEMP/Zen.xcresult"
         if [[ "$phone" == "iPhone Duo" ]]; then
             [[ -x "$helper" ]] || build_hinge
+            pose 0
+            # The hosted target renders fourteen offscreen layouts. Start
+            # XCUI automation with a fresh display server on the 7 GB runner.
+            # Collect evidence from both targets even if one fails.
+            failed=0
+            run_tests Hosted -only-testing:TaskZenTests || failed=1
+            restart_duo
             pose 0
             watch_poses &
             watcher=$!
             trap 'touch "$RUNNER_TEMP/zen-tests-ended"; wait "$watcher" || true' EXIT
-        fi
-        if ! xcodebuild -project TaskZen.xcodeproj -scheme TaskZen -configuration Debug \
-            -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$RUNNER_TEMP/zen-build" \
-            -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 360 \
-            -maximum-test-execution-time-allowance 600 -resultBundlePath "$results" test-without-building; then
-            # --only-failures omits the screenshots we attach immediately
-            # before XCTFail. The isolated simulator contains sample data only.
-            xcrun xcresulttool export attachments --path "$results" --output-path "$RUNNER_TEMP/failures" || true
-            exit 1
+            run_tests Zen -only-testing:TaskZenUITests || failed=1
+            exit "$failed"
+        else
+            run_tests Zen
         fi
         ;;
     layouts)
@@ -204,6 +225,9 @@ case "$1" in
             grep -q "TaskZen-$screen" "$RUNNER_TEMP/layouts/manifest.json"
         done
         if [[ "$phone" == "iPhone Duo" ]]; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Hosted.xcresult" \
+                --output-path "$RUNNER_TEMP/layouts/hosted"
+            grep -q 'Board-LargestText' "$RUNNER_TEMP/layouts/hosted/manifest.json"
             # Require real display transitions in addition to hosted layouts.
             grep -q 'Duo-Open-Calm' "$RUNNER_TEMP/layouts/manifest.json"
             grep -q 'Duo-Open-Terminal' "$RUNNER_TEMP/layouts/manifest.json"

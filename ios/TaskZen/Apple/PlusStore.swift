@@ -24,7 +24,25 @@ enum PlusPlan: String, CaseIterable, Identifiable {
               let offer = subscription.introductoryOffer, offer.type == .introductory,
               offer.paymentMode == .freeTrial, offer.price == 0, offer.periodCount == 1,
               Self.isWeek(offer.period) else { return false }
-        return await subscription.isEligibleForIntroOffer
+        guard await subscription.isEligibleForIntroOffer else { return false }
+        return await !Self.usedIntroduction(in: subscription.subscriptionGroupID)
+    }
+
+    /// The eligibility flag can lag a just-expired trial. Check both billing
+    /// periods in the current customer's signed history, including renewals.
+    /// Never cache a rejection across App Store account changes.
+    static func usedIntroduction(in group: String) async -> Bool {
+        for await record in Transaction.all {
+            guard case let .verified(sale) = record,
+                  sale.productType == .autoRenewable, sale.ownershipType == .purchased,
+                  sale.subscriptionGroupID == group else { continue }
+            if #available(iOS 17.2, macCatalyst 17.2, *) {
+                if sale.offer?.type == .introductory { return true }
+            } else if sale.offerType == .introductory {
+                return true
+            }
+        }
+        return false
     }
 
     static func isWeek(_ period: Product.SubscriptionPeriod) -> Bool {
