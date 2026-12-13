@@ -241,11 +241,7 @@ final class Desk: ObservableObject {
         let name = fields.project ?? project ?? "inbox"
         if literal { item = Item(try input.checkedTitle(), id: library.book.next, project: name) }
         else { item = try Capture.parse(input, id: library.book.next, project: name) }
-        if lens == .today && item.due == nil { item.due = Day.key() }
-        if lens == .pinned { item.pinned = true }
-        if lens == .inProgress { item.status = .inProgress }
-        if lens == .blocked { item.status = .blocked }
-        if RepeatRule.next(item.recurrence, after: .now) != nil { item.setCustom("zenManagedRepeat", .flag(true)) }
+        item.applyDefaults(for: lens, now: .now)
         return try fields.applying(to: item, editing: false)
     }
 

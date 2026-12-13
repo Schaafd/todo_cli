@@ -17,7 +17,7 @@ enum Capture {
             let lower = word.lowercased()
             let rest = String(word.dropFirst())
             index += 1
-            if word.hasPrefix("\\"), word.count > 1 { title.append(rest); continue }
+            if word.hasPrefix("\\"), word.count > 1 { title.append(word); continue }
             if ["[pin]", "[p]", "[pinned]"].contains(lower) { task.pinned = true; continue }
             if word.hasPrefix("https://") || word.hasPrefix("http://") {
                 if !task.text("url").isEmpty { title.append(word) }
@@ -83,7 +83,10 @@ enum Capture {
             default: title.append(word)
             }
         }
-        task.title = title.joined(separator: " ")
+        let wordsLeft = try SchedulePhrase.recognize(title.joined(separator: " "), item: &task, now: now)
+        task.title = wordsLeft.split(whereSeparator: \.isWhitespace).map {
+            $0.hasPrefix("\\") && $0.count > 1 ? String($0.dropFirst()) : String($0)
+        }.joined(separator: " ")
         return try task.checked()
     }
 }

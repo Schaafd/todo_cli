@@ -49,6 +49,15 @@ final class Reminders {
         return (list, rows)
     }
 
+    /// A single relative time alarm can round-trip. Absolute alarms, locations
+    /// and multi-alarm schedules are managed by Reminders and stay untouched.
+    private func lead(of row: EKReminder) -> AlertLead? {
+        guard let alarms = row.alarms, alarms.count == 1, let alarm = alarms.first,
+              alarm.absoluteDate == nil, alarm.structuredLocation == nil, alarm.proximity == .none,
+              let minutes = Int(exactly: -alarm.relativeOffset / 60) else { return nil }
+        return AlertLead(rawValue: minutes)
+    }
+
     private func snapshot(_ reminder: EKReminder) throws -> RemoteRow {
         let day: String?
         if let parts = reminder.dueDateComponents {
@@ -72,8 +81,12 @@ final class Reminders {
         let fingerprint = external?.nonempty.map {
             Data(SHA256.hash(data: Data($0.utf8))).base64EncodedString()
         }
+        let clock = reminder.dueDateComponents.flatMap { parts in
+            parts.hour.flatMap { WallClock.key(hour: $0, minute: parts.minute ?? 0) }
+        }
         let fields = ReminderFields(title: (reminder.title ?? "").trimmed, body: reminder.notes ?? "",
-                                    day: day, priority: priority, done: reminder.isCompleted)
+                                    day: day, priority: priority, done: reminder.isCompleted,
+                                    clock: clock, lead: lead(of: reminder))
         return RemoteRow(identifier: reminder.calendarItemIdentifier, fingerprint: fingerprint, fields: fields,
                          completedAt: reminder.completionDate, modified: reminder.lastModifiedDate,
                          recurring: reminder.hasRecurrenceRules)
@@ -136,16 +149,30 @@ final class Reminders {
             case .low: row.priority = 9
             }
         }
-        if previous?.day != fields.day {
+        let alarmChanged = previous?.lead != fields.lead
+        if alarmChanged, row.hasAlarms {
+            guard previous?.lead != nil, previous?.lead == lead(of: row), let alarm = row.alarms?.first else {
+                throw ZenError("This reminder has a custom alarm. Edit it in Reminders before changing its alert here.")
+            }
+            row.removeAlarm(alarm)
+        }
+        if previous?.day != fields.day || previous?.clock != fields.clock {
             let prior = row.dueDateComponents
             if let key = fields.day, let date = Day.date(key) {
-                // Preserve an existing time and zone. Task Zen edits calendar days.
+                // Retain an external zone and seconds on an independent day edit.
                 var parts = prior ?? DateComponents()
                 parts.calendar = Calendar(identifier: .gregorian)
                 let next = Day.calendar.dateComponents([.year, .month, .day], from: date)
                 parts.year = next.year
                 parts.month = next.month
                 parts.day = next.day
+                if previous?.clock != fields.clock {
+                    let time = fields.clock.flatMap(WallClock.parts)
+                    parts.hour = time?.hour
+                    parts.minute = time?.minute
+                    parts.second = time == nil ? nil : 0
+                    if time == nil { parts.timeZone = nil }
+                }
                 if row.startDateComponents == nil || row.startDateComponents == prior {
                     row.startDateComponents = parts
                 }
@@ -154,6 +181,9 @@ final class Reminders {
                 row.dueDateComponents = nil
                 if row.startDateComponents == prior { row.startDateComponents = nil }
             }
+        }
+        if alarmChanged, let lead = fields.lead {
+            row.addAlarm(EKAlarm(relativeOffset: -Double(lead.rawValue) * 60))
         }
         if row.isCompleted != fields.done {
             if fields.done { row.completionDate = completion ?? .now }

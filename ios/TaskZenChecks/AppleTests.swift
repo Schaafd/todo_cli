@@ -271,7 +271,7 @@ final class AppleTests: XCTestCase {
         XCTAssertEqual(written.notes, "One\nTwo")
         XCTAssertEqual(written.dueDateComponents?.day, 2)
         XCTAssertEqual(written.priority, 3)
-        // Reminders owns time, alarms and URLs. A day-only edit in the app
+        // Reminders can edit the time, alarm and URL. A day-only edit here
         // should keep all three, including when EventKit normalizes the zone.
         let timed = DateComponents(calendar: Calendar(identifier: .gregorian), timeZone: .current,
                                    year: 2030, month: 1, day: 2, hour: 9, minute: 30)
@@ -298,6 +298,27 @@ final class AppleTests: XCTestCase {
         XCTAssertEqual(moved.dueDateComponents?.timeZone, zone)
         XCTAssertEqual(moved.url?.absoluteString, "https://example.org/notes")
         XCTAssertTrue(moved.alarms?.contains { $0.relativeOffset == -900 } ?? false)
+        XCTAssertEqual(library.book.items[1]?.clock, "09:30")
+        XCTAssertEqual(library.book.items[1]?.alertLead, .fifteen)
+        XCTAssertTrue(library.edit("Change time and reminder") { book in
+            var item = try book.item(1)
+            item.clock = "16:00"
+            item.alertLead = .thirty
+            try book.save(item)
+        })
+        await library.sync()
+        XCTAssertNil(library.syncProblem)
+        other.reset()
+        let adjusted = try XCTUnwrap(other.calendarItem(withIdentifier: inside) as? EKReminder)
+        XCTAssertEqual(adjusted.dueDateComponents?.hour, 16)
+        XCTAssertEqual(adjusted.dueDateComponents?.minute, 0)
+        XCTAssertEqual(adjusted.alarms?.map { $0.relativeOffset }, [-1800])
+        XCTAssertEqual(adjusted.url?.absoluteString, "https://example.org/notes")
+        let updatedDisk = try DriveFiles.read(at: folder)
+        XCTAssertEqual(updatedDisk.book.items[1]?.clock, "16:00")
+        XCTAssertEqual(updatedDisk.book.items[1]?.alertLead, .thirty)
+        await library.sync()
+        XCTAssertNil(library.review)
         let edit = try XCTUnwrap(other.calendarItem(withIdentifier: outside) as? EKReminder)
         edit.title = "Updated in Reminders"
         edit.isCompleted = true

@@ -285,6 +285,7 @@ struct Item: Identifiable, Codable, Equatable, Sendable {
         meta[key] = values.isEmpty ? nil : .list(values.map(Value.int))
     }
     mutating func setDay(_ key: String, _ value: String?) {
+        if key == "due_date", value == nil { clock = nil }
         if day(key) != value {
             let time = String(text(key).dropFirst(10)).nonempty ?? "T00:00:00+00:00"
             meta[key] = value.map { .text($0 + time) }

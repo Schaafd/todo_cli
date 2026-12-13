@@ -62,6 +62,9 @@
 		543659962C0E3FE260F78837 /* Fox.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 240A12BCA9D4E042B13A1485 /* Fox.jpg */; };
 		06BFF403522F36F1C0237616 /* Terraces.jpg in Resources */ = {isa = PBXBuildFile; fileRef = E16F6FF77887DBC7FE4678AB /* Terraces.jpg */; };
 		A3B66D3F5672C57BCA1C82BF /* Waterlily.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 98CE790D8050C8744EA78135 /* Waterlily.jpg */; };
+		9EDF2058F6A2D7527FA65E34 /* Scheduling.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25B73C075C488254424B6A2E /* Scheduling.swift */; };
+		AAF1D8AA1A75A604220D4133 /* SchedulePhrase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 531A8BC3EDB2C5B0900E47C6 /* SchedulePhrase.swift */; };
+		4F016DBC6E0B511EC1080EE3 /* BatchCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = B866DAA8E37E258B99CE46E9 /* BatchCapture.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -139,6 +142,9 @@
 		240A12BCA9D4E042B13A1485 /* Fox.jpg */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.jpeg; path = Fox.jpg; sourceTree = "<group>"; };
 		E16F6FF77887DBC7FE4678AB /* Terraces.jpg */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.jpeg; path = Terraces.jpg; sourceTree = "<group>"; };
 		98CE790D8050C8744EA78135 /* Waterlily.jpg */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = image.jpeg; path = Waterlily.jpg; sourceTree = "<group>"; };
+		25B73C075C488254424B6A2E /* Scheduling.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Scheduling.swift; sourceTree = "<group>"; };
+		531A8BC3EDB2C5B0900E47C6 /* SchedulePhrase.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SchedulePhrase.swift; sourceTree = "<group>"; };
+		B866DAA8E37E258B99CE46E9 /* BatchCapture.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BatchCapture.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -224,6 +230,9 @@
 			children = (
 				28E0B368928E695091DE5E43 /* Agenda.swift */,
 				074EC5A320E6C7064409C349 /* Book.swift */,
+				25B73C075C488254424B6A2E /* Scheduling.swift */,
+				531A8BC3EDB2C5B0900E47C6 /* SchedulePhrase.swift */,
+				B866DAA8E37E258B99CE46E9 /* BatchCapture.swift */,
 				E58812D80B90457366EBAB7F /* Capture.swift */,
 				C09BAAA22B122A2A580CB870 /* ConsoleCommand.swift */,
 				3110CAF95B436DF37C7E4946 /* DriveFiles.swift */,
@@ -478,6 +487,9 @@
 			files = (
 				51280A7888EDB74CA49F5D26 /* Agenda.swift in Sources */,
 				399DC3748056F97615779DED /* Book.swift in Sources */,
+				9EDF2058F6A2D7527FA65E34 /* Scheduling.swift in Sources */,
+				AAF1D8AA1A75A604220D4133 /* SchedulePhrase.swift in Sources */,
+				4F016DBC6E0B511EC1080EE3 /* BatchCapture.swift in Sources */,
 				2C17DDEFC9A9936295C02925 /* Capture.swift in Sources */,
 				75C9D23CA411B3541CAA0027 /* ConsoleCommand.swift in Sources */,
 				B20C97E217E751CF0CCCA89D /* DriveFiles.swift in Sources */,

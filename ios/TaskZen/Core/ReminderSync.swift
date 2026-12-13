@@ -1,13 +1,15 @@
 import Foundation
 
 /// Only fields both systems can express participate in the merge. EventKit
-/// alarms, native repeat rules, URLs, flags and structured locations stay put.
+/// native repeat rules, complex alarms, URLs, flags and locations stay put.
 struct ReminderFields: Codable, Hashable, Sendable {
     var title: String
     var body: String
     var day: String?
     var priority: Priority
     var done: Bool
+    var clock: String?
+    var lead: AlertLead?
 
     init(_ item: Item) {
         title = item.title
@@ -17,16 +19,21 @@ struct ReminderFields: Codable, Hashable, Sendable {
         body = !description.isEmpty || item.custom("zenUseDescription") == .flag(true)
             ? description : item.notes.joined(separator: "\n")
         day = item.due
+        clock = item.clock
+        lead = item.alertLead
         priority = item.priority
         done = item.done
     }
 
-    init(title: String, body: String, day: String?, priority: Priority, done: Bool) {
+    init(title: String, body: String, day: String?, priority: Priority, done: Bool,
+         clock: String? = nil, lead: AlertLead? = nil) {
         self.title = title
         self.body = body
         self.day = day
         self.priority = priority
         self.done = done
+        self.clock = day == nil ? nil : clock
+        self.lead = self.clock == nil ? nil : lead
     }
 
     func applied(to original: Item, completedAt: Date?, now: Date) -> Item {
@@ -41,6 +48,8 @@ struct ReminderFields: Codable, Hashable, Sendable {
             }
         }
         item.due = day
+        if item.clock != clock { item.clock = clock }
+        if item.alertLead != lead { item.alertLead = lead }
         item.priority = priority
         if item.done != done { item.setStatus(done ? .completed : .pending, now: completedAt ?? now) }
         return item
@@ -157,7 +166,15 @@ struct ReminderPlan: Sendable {
                         body: differences.field("Notes", base.body, here.body, there.body),
                         day: differences.field("Due day", base.day, here.day, there.day),
                         priority: differences.field("Priority", base.priority, here.priority, there.priority),
-                        done: differences.field("Completion", base.done, here.done, there.done))
+                        done: differences.field("Completion", base.done, here.done, there.done),
+                        clock: differences.field("Time", base.clock, here.clock, there.clock),
+                        lead: differences.field("Reminder", base.lead, here.lead, there.lead))
+                    if (fields?.day == nil && (here.clock != nil && here.clock != base.clock ||
+                                               there.clock != nil && there.clock != base.clock)) ||
+                        (fields?.clock == nil && (here.lead != nil && here.lead != base.lead ||
+                                                  there.lead != nil && there.lead != base.lead)) {
+                        differences.collisions.append("Schedule")
+                    }
                 } else { differences.collisions = ["No common revision"] }
             } else {
                 differences.collisions = [item == nil ? "Deleted in Task Zen" : "Missing from Reminders"]

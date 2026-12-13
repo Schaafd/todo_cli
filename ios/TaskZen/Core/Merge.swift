@@ -30,6 +30,8 @@ struct Disagreement: Equatable, Identifiable, Sendable {
         guard inDrive else {
             compare("Notes", ReminderFields(here).body, ReminderFields(there).body)
             compare("Due day", here.due ?? "", there.due ?? "")
+            compare("Time", here.clock ?? "", there.clock ?? "")
+            compare("Reminder", here.alertLead?.title ?? "", there.alertLead?.title ?? "")
             compare("Completed", here.done ? "Yes" : "No", there.done ? "Yes" : "No")
             return rows
         }
@@ -80,11 +82,26 @@ struct Reconcile {
         result.parent = field("Parent", old.parent, here.parent, there.parent)
         let keys = Set(here.meta.keys).union(there.meta.keys).union(old.meta.keys)
         for key in keys.sorted() where key != "modified" {
-            if key == "completed_date", here.done && there.done {
+            if key == "custom_fields", [old, here, there].allSatisfy({ task in
+                guard let value = task.meta[key] else { return true }
+                if case .object = value { return true }
+                return false
+            }) {
+                // A reminder identity, an unrelated CLI field and a time edit
+                // can arrive together. Merge each key against the shared base.
+                let names = Set([old, here, there].flatMap { $0.meta[key]?.fields.keys.map { $0 } ?? [] })
+                for name in names.sorted() {
+                    result.setCustom(name, field(name, old.custom(name), here.custom(name), there.custom(name)))
+                }
+            } else if key == "completed_date", here.done && there.done {
                 result.meta[key] = here.meta[key] ?? there.meta[key]
             } else {
                 result.meta[key] = field(key.displayName, old.meta[key], here.meta[key], there.meta[key])
             }
+        }
+        if result.due == nil && result.custom("zenDueTime") != nil ||
+            result.clock == nil && result.custom("zenAlertMinutes") != nil {
+            collisions.append("Schedule")
         }
         if !result.done {
             result.meta["completed_date"] = nil

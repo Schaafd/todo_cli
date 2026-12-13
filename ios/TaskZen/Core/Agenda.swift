@@ -65,9 +65,10 @@ enum Order: String, CaseIterable, Codable, Sendable {
     func sorted(_ rows: [Item]) -> [Item] {
         if self == .agenda {
             // Decode each stored timestamp once instead of several times per comparison.
-            return rows.map { (item: $0, due: $0.due ?? "~") }.sorted { a, b in
+            return rows.map { (item: $0, due: $0.due ?? "~", time: $0.clock ?? "~") }.sorted { a, b in
                 if a.item.pinned != b.item.pinned { return a.item.pinned }
                 if a.due != b.due { return a.due < b.due }
+                if a.time != b.time { return a.time < b.time }
                 return Order.priority.precedes(a.item, b.item)
             }.map(\.item)
         } else { return rows.sorted(by: precedes) }

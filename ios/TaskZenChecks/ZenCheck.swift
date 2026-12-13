@@ -55,6 +55,7 @@ enum ZenCheck {
         try identityAndNotes()
         try safeReassignment()
         try inputs()
+        try scheduleAndCapture()
         try bookAndDrive(root)
         print("\(count) Task Zen checks passed.")
     }
@@ -601,5 +602,102 @@ extension ZenCheck {
                      "add Title --tag 'a b'", "list -t 'OR 1'", "edit 1 --text=", "list --status nope", "ls --sort x"] {
             mustFail { _ = try ConsoleCommand.parse(line) }
         }
+    }
+}
+
+extension ZenCheck {
+    static func scheduleAndCapture() throws {
+        func draft(_ text: String) throws -> Item { try Capture.parse(text, id: 1, project: "test", now: now) }
+        let bills = try draft("Pay all my bills tomorrow at 4 pm")
+        check(bills.title == "Pay all my bills" && bills.due == "2026-12-13")
+        check(bills.clock == "16:00" && bills.alertLead == .onTime && bills.dueInstant == bills.alertInstant)
+        for (line, title, day, time, lead) in [
+            ("Call Dad tomorrow at 4:10 p.m., remind me 30 minutes before", "Call Dad", "2026-12-13", "16:10", AlertLead.thirty),
+            ("Remind me to pick up film on Friday at noon", "pick up film", "2026-12-18", "12:00", .onTime),
+            ("Pay rent due 2027-01-01 at midnight a day before", "Pay rent", "2027-01-01", "00:00", .day),
+            ("Pack in 45 minutes", "Pack", "2026-12-12", "12:45", .onTime),
+            ("Call tomorrow morning", "Call", "2026-12-13", "09:00", .onTime),
+            ("Dinner tonight at 8PM", "Dinner", "2026-12-12", "20:00", .onTime),
+            ("Call at 09:15", "Call", "2026-12-13", "09:15", .onTime),
+            ("Fly in 3 weeks at 06:00 remind 2 hours ahead", "Fly", "2027-01-02", "06:00", .twoHours),
+            ("Review by next Monday 12 am 1 week early", "Review", "2026-12-14", "00:00", .week),
+            ("Ship the book day after tomorrow at 13:30", "Ship the book", "2026-12-14", "13:30", .onTime)
+        ] {
+            let value = try draft(line)
+            check(value.title == title && value.clock == time && value.due == day && value.alertLead == lead,
+                  "\(line) produced \(value.title), \(value.clock ?? "-"), \(value.due ?? "-"), \(value.alertLead?.title ?? "-")")
+        }
+        let plain = try draft("Pay all my bills tomorrow")
+        check(plain.clock == nil && plain.alertLead == nil)
+        check(try draft("Ship \\tomorrow \\4pm").title == "Ship tomorrow 4pm")
+        check(try draft("Get there on time").due == nil)
+        check(try draft("Review https://example.org/12:00 @tomorrow #Friday").due == nil)
+        check(try draft("Meet at 12 pm").clock == "12:00")
+        for input in ["Mail tomorrow 27:00", "Pay at 4pm and 5pm", "Go 12:65", "Go at 18 pm", "Read tomorrow 17 minutes before"] {
+            mustFail { _ = try draft(input) }
+        }
+        for invalid in ["2:05", "24:00", "-1:00", "01:23:00", "15:67", "аа:аа"] { check(WallClock.parts(invalid) == nil) }
+        var chicago = Day.calendar
+        chicago.timeZone = TimeZone(identifier: "America/Chicago")!
+        let due = WallClock.date("16:00", on: "2027-03-14", calendar: chicago)!
+        let previous = AlertLead.day.date(before: due, calendar: chicago)!
+        check(chicago.component(.hour, from: previous) == 16 && due.timeIntervalSince(previous) == 23 * 3600)
+        let early = AlertLead.thirty.date(before: due, calendar: chicago)!
+        check(due.timeIntervalSince(early) == 1800)
+        var reset = bills
+        reset.due = nil
+        check(reset.clock == nil && reset.alertLead == nil && reset.custom("zenDueTime") == nil)
+        reset.due = "2026-12-14"
+        check(reset.alertInstant == nil)
+        let list = BatchCapture.split("Buy bread and butter tomorrow at 4 pm; call Ana then send proofs\n- Book train", kind: .tasks)
+        check(list == ["Buy bread and butter tomorrow at 4 pm", "call Ana", "send proofs", "Book train"], String(describing: list))
+        let steps = BatchCapture.split("Plan dinner #friends: choose menu, buy food, and invite Sam", kind: .steps)
+        check(steps == ["Plan dinner #friends", "choose menu", "buy food", "invite Sam"], String(describing: steps))
+        let tasks = try BatchCapture.prepare(steps, kind: .steps, project: "studio", lens: .today, literal: false, now: now)
+        check(tasks.allSatisfy { $0.project == "friends" && $0.due == Day.key(now) })
+        var vault = Vault()
+        try vault.book.save(bills, now: now)
+        try vault.edit("Batch") { book in try book.insertBatch(tasks, now: now) }
+        check(vault.book.items.count == 5 && vault.book.children(of: 2).count == 3)
+        try vault.undo()
+        check(vault.book.items.count == 1 && vault.book.items[1] == bills)
+        mustFail { _ = try BatchCapture.prepare(["Fly", "Pack #other"], kind: .steps, project: "studio", lens: .open, literal: false) }
+        mustFail { _ = try BatchCapture.prepare(Array(repeating: "a", count: 101), kind: .tasks, project: "studio", lens: .open, literal: false) }
+        var broken = tasks
+        broken[3].title = ""
+        mustFail { try vault.book.insertBatch(broken) }
+        check(vault.book.items.count == 1)
+        check(LocalAlert.upcoming(in: vault, now: now).count == 1)
+        check(LocalAlert.upcoming(in: vault, now: due).isEmpty)
+        var done = vault
+        try done.book.toggle(1)
+        check(LocalAlert.upcoming(in: done, now: now).isEmpty)
+        var native = RemoteRow(identifier: "ek1", fingerprint: "x", fields: ReminderFields(bills))
+        let route = Route(id: "r", name: "Receipts", project: "test")
+        let pair = try ReminderPlan.make(book: vault.book, route: route, rows: [native])
+        check(pair.linked == 1 && pair.sent == 0)
+        vault.routes = [pair.route]
+        check(LocalAlert.upcoming(in: vault, now: now).isEmpty)
+        var movedFields = native.fields
+        movedFields.clock = "16:15"
+        movedFields.lead = .fifteen
+        native = RemoteRow(identifier: "ek1", fingerprint: "x", fields: movedFields)
+        let received = try ReminderPlan.make(book: pair.merged, route: pair.route, rows: [native])
+        check(received.received == 1 && received.sent == 0 && received.merged.items[1]?.clock == "16:15")
+        var edited = received.merged
+        edited.items[1]?.alertLead = .day
+        let next = try ReminderPlan.make(book: edited, route: received.route, rows: [native])
+        check(next.operations.first?.fields?.lead == .day && next.operations.first?.fields?.clock == "16:15")
+        movedFields.lead = .thirty
+        native = RemoteRow(identifier: "ek1", fingerprint: "x", fields: movedFields)
+        let collision = try ReminderPlan.make(book: edited, route: received.route, rows: [native])
+        check(collision.issues.first?.fields == ["Reminder"])
+        var changed = pair.merged
+        changed.items[1]?.setCustom("myExtension", .text("safe"))
+        let independent = try DrivePlan.make(base: pair.merged, local: changed, remote: received.merged)
+        check(independent.issues.isEmpty && independent.merged.items[1]?.custom("myExtension") == .text("safe"))
+        check(independent.merged.items[1]?.alertLead == .fifteen)
+        let legacy = try JSONDecoder().decode(ReminderFields.self, from: Data(#"{"title":"Read","body":"","day":"2026-12-12","priority":"medium","done":false}"#.utf8))
+        check(legacy.clock == nil && legacy.lead == nil)
     }
 }
