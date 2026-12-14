@@ -9,6 +9,11 @@ cd "$(dirname "$0")/.."
 product="$RUNNER_TEMP/zen-build/Build/Products/Debug-iphonesimulator/TaskZen.app"
 bundle=com.schaafd.TaskZen
 phone="$PHONE"
+fold=TaskZenUITests/FlowTests/testDuoCarriesSelectionAndDraftAcrossDisplays
+case "$phone/$ZEN_SUITE" in
+    "iPhone 17/phone"|"iPhone Duo/duo"|"iPhone Duo/duo-hosted"|"iPhone Duo/duo-editor"|"iPhone Duo/duo-lists") ;;
+    *) echo "Unknown device or test group" >&2; exit 2 ;;
+esac
 id="${SIM_ID:-}"
 
 # The hosted runtime predates XCUIHinge. Build only the reviewed MIT
@@ -119,8 +124,7 @@ capture() {
 }
 
 restart_duo() {
-    # Release the Duo display surfaces while keeping the app, test marker
-    # and simulator Reminders grant for the next pass.
+    # Release the test display surfaces before capturing the sample scenes.
     [[ "$phone" == "iPhone Duo" && -n "$id" ]]
     xcrun simctl shutdown "$id"
     xcrun simctl bootstatus "$id" -b
@@ -156,8 +160,10 @@ case "$1" in
     install)
         echo "Installing Task Zen"
         xcrun simctl install "$id" "$product"
-        echo "Granting the test app access to the simulator's Reminders"
-        xcrun simctl privacy "$id" grant reminders "$bundle" || xcrun simctl help privacy
+        if [[ "$ZEN_SUITE" == phone || "$ZEN_SUITE" == duo-hosted ]]; then
+            echo "Granting the test app access to the simulator's Reminders"
+            xcrun simctl privacy "$id" grant reminders "$bundle"
+        fi
         data="$(xcrun simctl get_app_container "$id" "$bundle" data)"
         mkdir -p "$data/Documents"
         touch "$data/Documents/task-zen-ci"
@@ -168,7 +174,7 @@ case "$1" in
     preview)
         mkdir -p "$RUNNER_TEMP/previews"
         if [[ "$phone" == "iPhone Duo" ]]; then
-            build_hinge
+            [[ -x "$helper" ]] || build_hinge
             pose 0
         fi
         capture Calm
@@ -213,64 +219,72 @@ case "$1" in
         xcrun swift TaskZenTools/verify-previews.swift "$RUNNER_TEMP/previews/"*.png
         ;;
     test)
-        if [[ "$phone" == "iPhone Duo" ]]; then
-            [[ -x "$helper" ]] || build_hinge
+        # One clean job per Duo group. Keep unclassified UI tests in the
+        # editor group automatically. No test is retried or skipped on error.
+        if [[ "$phone" == "iPhone Duo" && "$ZEN_SUITE" != duo-hosted ]]; then
+            build_hinge
             pose 0
-            # The Duo render server can keep several GB of display surfaces
-            # on a 7 GB runner. Reboot between groups so a long UI suite
-            # cannot starve the next accessibility query. Each test runs once.
-            failed=0
-            run_tests Hosted -only-testing:TaskZenTests || failed=1
-            fold=TaskZenUITests/FlowTests/testDuoCarriesSelectionAndDraftAcrossDisplays
-            other=()
-            remaining=(-skip-testing:TaskZenTests "-skip-testing:$fold")
-            for test in testLargeTextCanReachBothModes testOfflineMixerAndSoloPlaybackOnFreePlan \
-                testOnlyChosenSongsAppearInFocusAndSoundscapes testPreviewAndReplayPortalOnTheFreePlan \
-                testPreviewDuplicateBeforeImportingAndUndo testTerminalGripChangesOrder \
-                testTodayCanKeepAndReopenACompletion testVisitProjectAndExecuteCommand; do
-                other+=("-only-testing:TaskZenUITests/FlowTests/$test")
-                remaining+=("-skip-testing:TaskZenUITests/FlowTests/$test")
-            done
-            restart_duo
-            pose 0
-            run_tests Zen "${remaining[@]}" || failed=1
-            restart_duo
-            pose 0
-            run_tests Lists "${other[@]}" || failed=1
-            restart_duo
-            pose 0
-            watch_poses &
-            watcher=$!
-            trap 'touch "$RUNNER_TEMP/zen-tests-ended"; wait "$watcher" || true' EXIT
-            run_tests Fold "-only-testing:$fold" || failed=1
-            exit "$failed"
-        else
-            run_tests Zen
         fi
+        case "$ZEN_SUITE" in
+            phone)
+                run_tests Zen
+                ;;
+            duo-hosted)
+                run_tests Zen -only-testing:TaskZenTests
+                ;;
+            duo)
+                watch_poses &
+                watcher=$!
+                trap 'touch "$RUNNER_TEMP/zen-tests-ended"; wait "$watcher" || true' EXIT
+                run_tests Zen "-only-testing:$fold"
+                ;;
+            duo-editor|duo-lists)
+                lists=()
+                editor=(-skip-testing:TaskZenTests "-skip-testing:$fold")
+                for test in testLargeTextCanReachBothModes testOfflineMixerAndSoloPlaybackOnFreePlan \
+                    testOnlyChosenSongsAppearInFocusAndSoundscapes testPreviewAndReplayPortalOnTheFreePlan \
+                    testPreviewDuplicateBeforeImportingAndUndo testTerminalGripChangesOrder \
+                    testTodayCanKeepAndReopenACompletion testVisitProjectAndExecuteCommand; do
+                    lists+=("-only-testing:TaskZenUITests/FlowTests/$test")
+                    editor+=("-skip-testing:TaskZenUITests/FlowTests/$test")
+                done
+                if [[ "$ZEN_SUITE" == "duo-lists" ]]; then
+                    run_tests Zen "${lists[@]}"
+                else
+                    run_tests Zen "${editor[@]}"
+                fi
+                ;;
+            *) exit 2 ;;
+        esac
         ;;
     layouts)
-        xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Zen.xcresult" \
-            --output-path "$RUNNER_TEMP/layouts"
-        for screen in Reminder Plus Batch Focus; do
-            grep -q "TaskZen-$screen" "$RUNNER_TEMP/layouts/manifest.json"
-        done
         views="$RUNNER_TEMP/layouts"
-        if [[ "$phone" == "iPhone Duo" ]]; then
-            views="$RUNNER_TEMP/layouts/lists"
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Lists.xcresult" \
-                --output-path "$views"
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Hosted.xcresult" \
-                --output-path "$RUNNER_TEMP/layouts/hosted"
-            grep -q 'Board-LargestText' "$RUNNER_TEMP/layouts/hosted/manifest.json"
-            # Require real display transitions in addition to hosted layouts.
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Fold.xcresult" \
-                --output-path "$RUNNER_TEMP/layouts/fold"
-            grep -q 'Duo-Open-Calm' "$RUNNER_TEMP/layouts/fold/manifest.json"
-            grep -q 'Duo-Open-Terminal' "$RUNNER_TEMP/layouts/fold/manifest.json"
+        xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Zen.xcresult" --output-path "$views"
+        require_screens() {
+            local name
+            for name in "$@"; do
+                grep -qF "$name" "$views/manifest.json" || {
+                    echo "Missing $name screenshot in $ZEN_SUITE" >&2
+                    return 1
+                }
+            done
+        }
+        if [[ "$ZEN_SUITE" == phone || "$ZEN_SUITE" == duo-editor ]]; then
+            require_screens TaskZen-Reminder TaskZen-Plus TaskZen-Batch TaskZen-Focus
         fi
-        for screen in MySongs Soundscapes Import Export CompletedToday; do
-            grep -q "TaskZen-$screen" "$views/manifest.json"
-        done
+        if [[ "$ZEN_SUITE" == phone || "$ZEN_SUITE" == duo-lists ]]; then
+            require_screens TaskZen-MySongs TaskZen-Soundscapes TaskZen-Import TaskZen-Export TaskZen-CompletedToday
+        fi
+        if [[ "$ZEN_SUITE" == phone || "$ZEN_SUITE" == duo-hosted ]]; then
+            for mode in Calm Terminal; do
+                for size in Compact Wide Portrait LargerText LargestText Narrow Board-LargestText; do
+                    require_screens "$mode-$size"
+                done
+            done
+        fi
+        if [[ "$ZEN_SUITE" == duo ]]; then
+            require_screens Duo-Open-Calm Duo-Open-Terminal
+        fi
         ;;
     *) exit 2 ;;
 esac

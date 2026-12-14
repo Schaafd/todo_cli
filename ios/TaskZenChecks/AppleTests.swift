@@ -868,7 +868,9 @@ final class AppleTests: XCTestCase {
             print("StoreKit Test · external purchase \(plan.name)")
             let sale = try await session.buyProduct(identifier: plan.id)
             XCTAssertEqual(sale.productID, plan.id)
-            let deadline = ContinuousClock.now.advanced(by: .seconds(30))
+            // A loaded hosted Mac can take over 30 seconds to deliver
+            // the transaction. Only the live listener may unlock Plus.
+            let deadline = ContinuousClock.now.advanced(by: .seconds(90))
             while store.current != plan && ContinuousClock.now < deadline {
                 try await Task.sleep(for: .milliseconds(100))
             }

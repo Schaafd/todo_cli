@@ -71,22 +71,40 @@ jobs:
           - phone: iPhone 17
             runner: macos-26
             slug: phone
+            label: ''
+          # Rebooting just the simulator can leave the render server and
+          # XCTest services under pressure. Start each Duo group on a clean Mac.
           - phone: iPhone Duo
             runner: xcode-27
             slug: duo
-    name: Task Zen on ${{ matrix.phone }}
+            label: ''
+          - phone: iPhone Duo
+            runner: xcode-27
+            slug: duo-hosted
+            label: ' (storage and services)'
+          - phone: iPhone Duo
+            runner: xcode-27
+            slug: duo-editor
+            label: ' (editor and boards)'
+          - phone: iPhone Duo
+            runner: xcode-27
+            slug: duo-lists
+            label: ' (lists and sound)'
+    name: Task Zen on ${{ matrix.phone }}${{ matrix.label }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 100
     env:
       PHONE: ${{ matrix.phone }}
+      ZEN_SUITE: ${{ matrix.slug }}
       PYTHON_KEYRING_BACKEND: keyring.backends.null.Keyring
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: matrix.slug == 'phone' || matrix.slug == 'duo'
       - name: Match the Duo toolchain to the TestFlight archive
-        if: matrix.slug == 'duo'
+        if: matrix.phone == 'iPhone Duo'
         run: |
           directory=/Applications/Xcode_27.2.app/Contents/Developer
           test -x "$directory/usr/bin/xcodebuild"
@@ -98,6 +116,7 @@ jobs:
           xcrun simctl list devices available | grep -E 'iOS|iPhone'
           xcrun simctl help | grep -Ei 'pose|fold|rotate|state' || true
       - name: Verify CLI compatibility and sync
+        if: matrix.slug == 'phone' || matrix.slug == 'duo'
         run: |
           if [[ "$PHONE" == "iPhone Duo" ]]; then
             uv run --locked sh ios/TaskZenTools/check-core.sh --stress
@@ -130,28 +149,27 @@ jobs:
         timeout-minutes: 12
         run: bash ios/TaskZenTools/simulator-tests.sh boot
       - name: Install on clean simulator
-        id: install
         timeout-minutes: 15
         run: bash ios/TaskZenTools/simulator-tests.sh install
+      - name: Test on a fresh simulator
+        id: tests
+        timeout-minutes: 40
+        run: bash ios/TaskZenTools/simulator-tests.sh test
+      - name: Restart the Duo after folding with an unsaved edit
+        if: matrix.slug == 'duo'
+        timeout-minutes: 12
+        run: bash ios/TaskZenTools/simulator-tests.sh restart
       - name: Capture the running app
+        if: matrix.slug == 'phone' || matrix.slug == 'duo'
         timeout-minutes: 18
         run: bash ios/TaskZenTools/simulator-tests.sh preview
       - name: Collect simulator screenshots
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (matrix.slug == 'phone' || matrix.slug == 'duo') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: task-zen-previews-${{ matrix.slug }}
           path: ${{ runner.temp }}/previews
           retention-days: 14
-      - name: Restart the Duo after capturing both screens
-        if: matrix.slug == 'duo'
-        timeout-minutes: 12
-        run: bash ios/TaskZenTools/simulator-tests.sh restart
-      - name: Test iOS storage, Reminders and UI
-        id: tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        timeout-minutes: 56
-        run: bash ios/TaskZenTools/simulator-tests.sh test
       - name: Release simulator memory before building for devices
         if: matrix.slug == 'duo' && env.SIM_ID != '' && !cancelled()
         timeout-minutes: 5
@@ -163,7 +181,7 @@ jobs:
         if: ${{ !cancelled() && steps.tests.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ matrix.slug == 'duo' && 'task-zen-layouts' || 'task-zen-phone-layouts' }}
+          name: task-zen-${{ matrix.slug }}-layouts
           path: ${{ runner.temp }}/layouts
           retention-days: 14
       - name: Collect failure screenshots
