@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 # Copy sources so changes in a cloud-synced checkout cannot interrupt the compiler.
-cp TaskZen/Core/*.swift TaskZenChecks/ZenCheck.swift "$work"
+cp TaskZen/Core/*.swift TaskZenChecks/ZenCheck.swift TaskZenChecks/TransferChecks.swift "$work"
 xcrun swiftc -swift-version 5 -warnings-as-errors "$work"/*.swift -o "$work/checks"
 export PYTHONPATH="$PWD/../src"
 python3 TaskZenChecks/roundtrip.py seed "$work/cases"

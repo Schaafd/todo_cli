@@ -104,6 +104,7 @@ enum ZenCheck {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try upgradeFrom1_0(root)
         try soundscapes()
+        try transfers(root)
         try searchIdentity()
         try roundtrip(root)
         try searchAndRecovery(root)

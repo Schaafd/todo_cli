@@ -226,6 +226,11 @@ enum Markdown {
         return (page, try rows.map { try $0.checked() })
     }
 
+    static func declaredProject(in content: String) throws -> String? {
+        let header = content.components(separatedBy: "\n").dropFirst().prefix { $0 != "---" && $0 != "..." }
+        return try scalar("name", in: header)
+    }
+
     /// Read just the scalars the CLI mirrors into project prose. Keep the
     /// original YAML untouched when PyYAML wraps text across multiple lines.
     private static func scalar(_ key: String, in header: ArraySlice<String>) throws -> String? {

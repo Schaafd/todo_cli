@@ -82,6 +82,11 @@
 		D24F007C67B7418E5715C524 /* AppleAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = C967B2418A59E002F791F152 /* AppleAccount.swift */; };
 		DF90E638FE1682AA96945F95 /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83EEEF252B8960ABB5CBA389 /* AccountView.swift */; };
 		9237AFCE3A83D684452A6366 /* Soundscape.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2DBBC37579429D21E0C75B2 /* Soundscape.swift */; };
+		C411A3EB69C86BDA9C201D80 /* TaskImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5FE7C693484FC971C8E75B7 /* TaskImport.swift */; };
+		ED93F9EDADB5F0354FDF6B26 /* TaskCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15371394B50B33F66E97289 /* TaskCalendar.swift */; };
+		4395C9BA6199D6407640B99E /* TaskCSV.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66F04AF3C7880539A1196FA3 /* TaskCSV.swift */; };
+		3BF9560BEC2D0A33218D46C3 /* TaskFields.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3EA2B138B1E1C14A445C6B6 /* TaskFields.swift */; };
+		A5A82BC90824974448D0BBB7 /* TaskTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC8D60CAD7129F72ABB8DA1 /* TaskTransfer.swift */; };
 		599F79807B2B144E7E7511AC /* Bowl.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7FD5F3DEBA7E9661495F1B11 /* Bowl.wav */; };
 		C3FC8B87F7EBC2960AAF99F5 /* Check.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7DD8B76F6BEE738BF9B2F8F6 /* Check.wav */; };
 		5AB134EA18145AFC12EB08ED /* Drop.wav in Resources */ = {isa = PBXBuildFile; fileRef = 37954DBCBA3CBABC08FF95E0 /* Drop.wav */; };
@@ -202,6 +207,11 @@
 		83EEEF252B8960ABB5CBA389 /* AccountView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
 		71443C32B656449759ABF1DA /* TaskZen.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = TaskZen.entitlements; sourceTree = "<group>"; };
 		D2DBBC37579429D21E0C75B2 /* Soundscape.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Soundscape.swift; sourceTree = "<group>"; };
+		C5FE7C693484FC971C8E75B7 /* TaskImport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskImport.swift; sourceTree = "<group>"; };
+		D15371394B50B33F66E97289 /* TaskCalendar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskCalendar.swift; sourceTree = "<group>"; };
+		66F04AF3C7880539A1196FA3 /* TaskCSV.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskCSV.swift; sourceTree = "<group>"; };
+		F3EA2B138B1E1C14A445C6B6 /* TaskFields.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskFields.swift; sourceTree = "<group>"; };
+		4BC8D60CAD7129F72ABB8DA1 /* TaskTransfer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskTransfer.swift; sourceTree = "<group>"; };
 		7FD5F3DEBA7E9661495F1B11 /* Bowl.wav */ = {isa = PBXFileReference; includeInIndex = 1; path = Bowl.wav; sourceTree = "<group>"; };
 		7DD8B76F6BEE738BF9B2F8F6 /* Check.wav */ = {isa = PBXFileReference; includeInIndex = 1; path = Check.wav; sourceTree = "<group>"; };
 		37954DBCBA3CBABC08FF95E0 /* Drop.wav */ = {isa = PBXFileReference; includeInIndex = 1; path = Drop.wav; sourceTree = "<group>"; };
@@ -315,6 +325,11 @@
 			children = (
 				C0AE3F2FAD00ED212007650C /* TaskIdentity.swift */,
 				D2DBBC37579429D21E0C75B2 /* Soundscape.swift */,
+				C5FE7C693484FC971C8E75B7 /* TaskImport.swift */,
+				D15371394B50B33F66E97289 /* TaskCalendar.swift */,
+				66F04AF3C7880539A1196FA3 /* TaskCSV.swift */,
+				F3EA2B138B1E1C14A445C6B6 /* TaskFields.swift */,
+				4BC8D60CAD7129F72ABB8DA1 /* TaskTransfer.swift */,
 				28E0B368928E695091DE5E43 /* Agenda.swift */,
 				074EC5A320E6C7064409C349 /* Book.swift */,
 				25B73C075C488254424B6A2E /* Scheduling.swift */,
@@ -644,6 +659,11 @@
 				D24F007C67B7418E5715C524 /* AppleAccount.swift in Sources */,
 				DF90E638FE1682AA96945F95 /* AccountView.swift in Sources */,
 				9237AFCE3A83D684452A6366 /* Soundscape.swift in Sources */,
+				C411A3EB69C86BDA9C201D80 /* TaskImport.swift in Sources */,
+				ED93F9EDADB5F0354FDF6B26 /* TaskCalendar.swift in Sources */,
+				4395C9BA6199D6407640B99E /* TaskCSV.swift in Sources */,
+				3BF9560BEC2D0A33218D46C3 /* TaskFields.swift in Sources */,
+				A5A82BC90824974448D0BBB7 /* TaskTransfer.swift in Sources */,
 				B59CA82E62111066FB6584F8 /* Playback.swift in Sources */,
 				F2123E23AEE642444814E887 /* SoundscapeView.swift in Sources */,
 				0CE86F237A6D4CFD7B3E0037 /* Glass.swift in Sources */,

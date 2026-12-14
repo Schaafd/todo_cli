@@ -1,11 +1,15 @@
 """Use the shipping Python model at both ends of a Swift read/edit/write."""
 
+import csv
 import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from icalendar import Calendar
+
 from todo_cli.domain import Priority, Project, Todo, TodoStatus
+from todo_cli.services.export import CSVExporter, ICalExporter, JSONExporter, MarkdownExporter
 from todo_cli.storage import ProjectMarkdownFormat
 
 folder = Path(sys.argv[2])
@@ -96,6 +100,14 @@ tasks = [
 ]
 if sys.argv[1] == "seed":
     folder.mkdir(parents=True, exist_ok=True)
+    for kind, exporter in [
+        ("csv", CSVExporter()),
+        ("json", JSONExporter()),
+        ("ics", ICalExporter()),
+        ("md", MarkdownExporter()),
+    ]:
+        raw = exporter.export_todos(tasks, include_completed=True, include_metadata=True)
+        (folder / f"cli.{kind}").write_bytes(raw.encode("utf-8"))
     (folder / "study.md").write_text(ProjectMarkdownFormat.to_markdown(p, tasks))
     travel = Project(name="Grüße漢字🌄", display_name="Long weekend 🌄", created=stamp, modified=stamp)
     (folder / "travel.md").write_text(
@@ -104,6 +116,23 @@ if sys.argv[1] == "seed":
         )
     )
     sys.exit(0)
+
+with (folder / "mobile.csv").open(encoding="utf-8-sig", newline="") as spreadsheet:
+    imported = list(csv.DictReader(spreadsheet))
+    assert len(imported) == len(tasks)
+    assert imported[0]["text"] == tasks[0].text and imported[0]["description"] == tasks[0].description
+mobile = [Todo.from_dict(row) for row in json.loads((folder / "mobile.json").read_text())["todos"]]
+for original, returned in zip(tasks, mobile, strict=True):
+    assert original.text == returned.text and original.status == returned.status
+    assert original.pinned == returned.pinned and original.project == returned.project
+    assert original.created == returned.created and original.completed_date == returned.completed_date
+    assert original.tags == returned.tags and original.notes == returned.notes
+    assert original.parent_id == returned.parent_id and original.depends_on == returned.depends_on
+    assert original.due_date == returned.due_date
+entries = Calendar.from_ical((folder / "mobile.ics").read_bytes()).walk("VTODO")
+assert [str(entry["summary"]) for entry in entries] == [task.text for task in tasks]
+assert entries[0].decoded("due") == tasks[0].due_date.date()
+print("CLI and Task Zen exchanged CSV, JSON and iCalendar tasks.")
 
 travel, rail = ProjectMarkdownFormat.from_markdown((folder / "travel.md").read_text())
 assert travel.name == "Grüße漢字🌄" and travel.display_name == "Long weekend 🌄"
