@@ -24,6 +24,7 @@ struct Preferences: Equatable, Codable {
     var compact = false
     var volume = 0.66
     var soundscape: Soundscape?
+    var selectedSongs: [SavedSong]?
     var chimeStyle: Chime?
     var chimeInSilentMode: Bool?
     var keepCompletedToday: Bool?

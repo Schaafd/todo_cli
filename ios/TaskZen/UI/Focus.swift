@@ -124,11 +124,16 @@ struct FocusView: View {
                             .controlSize(.large).accessibilityIdentifier("start-focus")
                     }
                     Button {
-                        sound.toggle(desk.scene, mix: library.settings.mix)
+                        sound.toggleListening(desk.scene, mix: library.settings.mix)
                     } label: {
-                        Label(sound.engaged ? "Pause soundscape" : "Play \(library.settings.mix.title(in: desk.scene))", systemImage: sound.playing ? "pause.fill" : "music.note")
+                        Label(sound.song != nil || sound.engaged ? sound.listeningTitle : "Play \(library.settings.mix.title(in: desk.scene))",
+                              systemImage: sound.songLoading ? "stop.fill" : sound.listening ? "pause.fill" : "music.note")
+                            .multilineTextAlignment(.center)
                     }.frame(minHeight: 44)
-                    SoundscapeLink()
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 22) { SoundscapeLink(); MySongsLink() }.fixedSize(horizontal: true, vertical: false)
+                        VStack(spacing: 4) { SoundscapeLink(); MySongsLink() }
+                    }.font(.subheadline.weight(.medium))
                     let linked = session.map { $0.taskID != nil } ?? (selection != nil)
                     Text(linked
                          ? "Whole minutes go to the selected task. You can close this view while the clock runs."

@@ -471,6 +471,44 @@ final class FlowTests: XCTestCase {
     }
 
     @MainActor
+    func testOnlyChosenSongsAppearInFocusAndSoundscapes() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        app.launchArguments = ["--zen-sample", "--zen-free", "-AppleLanguages", "(en)"]
+        app.launch()
+        tap(app, "focus")
+        tap(app, "my-songs")
+        XCTAssertTrue(app.buttons["choose-songs"].waitForExistence(timeout: 8))
+        let picks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "pick-library-"))
+        XCTAssertEqual(picks.count, 0)
+        tap(app, "choose-songs")
+        tap(app, "choose-songs")
+        XCTAssertTrue(app.buttons["pick-library-11"].waitForExistence(timeout: 6))
+        XCTAssertEqual(picks.count, 2)
+        tap(app, "add-song-link")
+        enter(app, "Evening", inField: "song-name")
+        enter(app, "https://open.spotify.com/track/abcdefghijklmnopqrstuv", inField: "song-link")
+        tap(app, "save-song")
+        let saved = app.buttons["pick-spotify-abcdefghijklmnopqrstuv"]
+        XCTAssertTrue(saved.waitForExistence(timeout: 8))
+        XCTAssertTrue(saved.label.contains("Spotify"))
+        capture("MySongs", in: app)
+        app.navigationBars["My songs"].buttons.firstMatch.tap()
+        tap(app, "soundscape-link")
+        tap(app, "my-songs")
+        XCTAssertTrue(saved.waitForExistence(timeout: 8))
+        XCTAssertEqual(picks.count, 2)
+        tap(app, "options-library-11")
+        tap(app, "Remove from My songs")
+        let removed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
+                                               object: app.buttons["pick-library-11"])
+        wait(for: [removed], timeout: 8)
+        XCTAssertTrue(app.buttons["pick-library-12"].exists)
+        XCTAssertTrue(saved.exists)
+    }
+
+    @MainActor
     func testOfflineMixerAndSoloPlaybackOnFreePlan() {
         continueAfterFailure = false
         let app = XCUIApplication()

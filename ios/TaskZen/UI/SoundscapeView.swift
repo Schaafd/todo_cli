@@ -78,7 +78,11 @@ struct SoundscapeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 header
-                mixer
+                if sound.song == nil { mixer }
+                else {
+                    Button("Return to mix", systemImage: "slider.horizontal.3") { sound.endSongs() }
+                        .frame(minHeight: 44)
+                }
                 Picker("Sound library", selection: $shelf) {
                     ForEach(Shelf.allCases) { Text($0.rawValue).tag($0) }
                 }
@@ -115,7 +119,8 @@ struct SoundscapeView: View {
         }
         .background(Color.ink.ignoresSafeArea())
         .navigationTitle("Soundscapes").navigationBarTitleDisplayMode(.inline)
-        .onAppear { updateOutput() }
+        .onAppear { mix = library.settings.mix; updateOutput() }
+        .onChange(of: library.settings.mix.background) { _, on in mix.background = on }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) { _ in updateOutput() }
         #if !targetEnvironment(macCatalyst)
         .onReceive(AVAudioSession.sharedInstance().publisher(for: \.outputVolume).receive(on: RunLoop.main)) {
@@ -134,21 +139,27 @@ struct SoundscapeView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let active = sound.song != nil
+        let action = active ? sound.listeningTitle : sound.engaged ? "Pause mix" : "Play mix"
+        return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(sound.starting ? "Starting…" : sound.playing ? "Now playing" : "Your mix")
-                    .font(.subheadline.weight(.medium))
+                MySongsLink().font(.subheadline.weight(.medium))
                 Spacer()
                 timer
             }
-            Text(mix.title(in: desk.scene)).font(.system(.title, design: .serif)).fixedSize(horizontal: false, vertical: true)
+            Text(sound.song?.title ?? mix.title(in: desk.scene))
+                .font(.system(.title, design: .serif)).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 14) {
-                SurfaceButton(symbol: sound.engaged ? "pause.fill" : "play.fill",
-                              title: sound.engaged ? "Pause mix" : "Play mix", tint: .cream, filled: true) {
-                    sound.toggle(desk.scene, mix: mix)
+                SurfaceButton(symbol: sound.songLoading ? "stop.fill" : sound.listening ? "pause.fill" : "play.fill",
+                              title: action, tint: .cream, filled: true) {
+                    sound.toggleListening(desk.scene, mix: mix)
                 }.accessibilityIdentifier("play-mix")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(mix.score == .off ? "Nature only" : mix.score.artist).font(.subheadline)
+                    if let song = sound.song {
+                        Text(song.artist.isEmpty ? "Music library" : song.artist).font(.subheadline)
+                    } else {
+                        Text(mix.score == .off ? "Nature only" : mix.score.artist).font(.subheadline)
+                    }
                     if !route.isEmpty {
                         Label(route, systemImage: "speaker.wave.2").font(.footnote).foregroundStyle(.white.opacity(0.86))
                     }

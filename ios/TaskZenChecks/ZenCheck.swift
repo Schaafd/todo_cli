@@ -15,7 +15,50 @@ enum ZenCheck {
         catch { count += 1 }
     }
 
+    static func savedSongs() throws {
+        var settings = Preferences()
+        check(settings.songs.isEmpty)
+        let track = "abcdefghijklmnopqrstuv"
+        let spotify = try SavedSong(link: " https://open.spotify.com/intl-de/track/\(track)?si=private#secret ", title: "Lake\nFog")
+        check(spotify.destination?.absoluteString == "https://open.spotify.com/track/\(track)")
+        check(spotify.service == "Spotify" && spotify.title == "Lake Fog")
+        let renamed = try SavedSong(link: "spotify:track:\(track)", title: "Still water")
+        let album = try SavedSong(link: "https://music.apple.com/US/album/name/322?other=private&i=321", title: "Day")
+        let single = try SavedSong(link: "https://music.apple.com/gb/song/name/321", title: "Daybreak")
+        check(album.destination?.absoluteString == "https://music.apple.com/us/album/322?i=321")
+        check(single.destination?.absoluteString == "https://music.apple.com/gb/song/321")
+        check(album.id == single.id && album.service == "Apple Music" && album.libraryID == nil)
+        check(SavedSong(libraryID: 0, title: "", artist: nil) == nil)
+        let library = SavedSong(libraryID: UInt64.max, title: "  Respite  ", artist: "Taylor")!
+        check(library.destination == nil && library.title == "Respite" && library.libraryID == UInt64.max)
+        settings.addSongs([spotify, album, spotify, library])
+        check(settings.songs == [spotify, album, library])
+        let file = try JSONEncoder().encode(settings)
+        check(!String(decoding: file, as: UTF8.self).contains("private"))
+        var restored = try JSONDecoder().decode(Preferences.self, from: file)
+        check(restored == settings)
+        restored.addSongs([renamed, single])
+        check(restored.songs == [renamed, single, library])
+        restored.forget(spotify)
+        check(restored.songs == [single, library])
+        restored.forget(library)
+        restored.forget(single)
+        check(restored.selectedSongs == nil)
+        mustFail { _ = try SavedSong(link: "spotify:track:\(track)", title: " ") }
+        for bad in [
+            "file:///tracks/document", "https://other.example/track/\(track)",
+            "http://open.spotify.com/track/\(track)", "https://open.spotify.com:8443/track/\(track)",
+            "https://open.spotify.com@other.test/track/\(track)", "https://other.test@open.spotify.com/track/\(track)",
+            "https://open.spotify.com/track/\(track)/1", "https://open.spotify.com/playlist/\(track)",
+            "https://open.spotify.com/track/short", "spotify:track:\(track)#", "spotify:artist:\(track)",
+            "https://music.apple.com/us/album/name/32", "https://music.apple.com/us/album/name/32?i=12&i=13",
+            "https://music.apple.com/us/playlist/name/123", "https://music.apple.com/us/song/name/0",
+            "https://music.apple.com/us/album/name/32?i=abc", "https://music.apple.com.xx/us/song/34"
+        ] { mustFail { _ = try SavedSong(link: bad, title: "Sea") } }
+    }
+
     static func soundscapes() throws {
+        try savedSongs()
         var settings = Preferences()
         check(settings.completionSound == .check && settings.keepCompletedToday == nil)
         settings.keepCompletedToday = true

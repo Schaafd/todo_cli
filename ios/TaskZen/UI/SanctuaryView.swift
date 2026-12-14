@@ -24,9 +24,9 @@ struct Wordmark: View {
                         .frame(width: 44, height: 44).zenGlass(Circle())
                 }.accessibilityLabel("Review sync")
             }
-            SurfaceButton(symbol: sound.playing ? "waveform" : "music.note", title: sound.engaged ? "Pause soundscape" : "Play soundscape",
-                          tint: sound.playing ? desk.surfaceScene.highlight : .white, filled: sound.playing) {
-                sound.toggle(desk.scene, mix: library.settings.mix)
+            SurfaceButton(symbol: sound.listening ? "waveform" : "music.note", title: sound.listeningTitle,
+                          tint: sound.listening ? desk.surfaceScene.highlight : .white, filled: sound.listening) {
+                sound.toggleListening(desk.scene, mix: library.settings.mix)
             }.contextMenu {
                 Button("Soundscapes", systemImage: "waveform") { desk.show(.listening) }
                 Button("Change scene", systemImage: "photo") { desk.show(.sound) }

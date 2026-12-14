@@ -26,6 +26,8 @@
     <true/>
     <key>LSRequiresIPhoneOS</key>
     <true/>
+    <key>NSAppleMusicUsageDescription</key>
+    <string>Choose songs from your Music library to play in Focus and Soundscapes. Task Zen saves only the songs you select on this device.</string>
     <key>NSRemindersFullAccessUsageDescription</key>
     <string>Connect the lists you choose. Task Zen reads their reminders and writes your edits, new tasks and completions back after you review the connection.</string>
     <key>UIBackgroundModes</key>

@@ -27,7 +27,88 @@ private actor TestIndex: TaskIndexing {
     }
 }
 
+@MainActor
+private final class TestSongPlayer: SongPlayer {
+    var changed: ((SongPlayback) -> Void)?
+    var state: SongPlayback = .stopped
+    var authorized = true
+    var ids: [UInt64] = []
+    var plays = 0
+    var hold = false
+    var pending: CheckedContinuation<Void, Never>?
+    func prepare(_ ids: [UInt64]) async throws {
+        self.ids = ids
+        if hold { await withCheckedContinuation { pending = $0 } }
+    }
+    func play() {
+        plays += 1
+        if case .paused(let id) = state { update(.playing(id)) }
+        else if let id = ids.first { update(.playing(id)) }
+    }
+    func pause() { if case .playing(let id) = state { update(.paused(id)) } }
+    func stop() { state = .stopped }
+    func update(_ next: SongPlayback) { state = next; changed?(next) }
+}
+
 final class AppleTests: XCTestCase {
+    @MainActor
+    func testPersonalQueueContainsOnlyPicksAndCancelsStalePlayback() async throws {
+        let player = TestSongPlayer()
+        let sound = Sound(player: player)
+        let first = try XCTUnwrap(SavedSong(libraryID: 4, title: "Water", artist: "Bay"))
+        let second = try XCTUnwrap(SavedSong(libraryID: 7, title: "Sky", artist: nil))
+        let link = try SavedSong(link: "spotify:track:abcdefghijklmnopqrstuv", title: "Open")
+        let songs = [first, link, second]
+        let mix = Soundscape()
+        sound.listen(to: link, among: songs, mix: mix)
+        sound.listen(to: first, among: [second], mix: mix)
+        XCTAssertNil(sound.song)
+        XCTAssertTrue(player.ids.isEmpty)
+        sound.listen(to: second, among: songs, mix: mix)
+        for _ in 0..<100 where !sound.songPlaying { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(player.ids, [7, 4])
+        XCTAssertEqual(sound.song, second)
+        XCTAssertTrue(sound.listening)
+        XCTAssertFalse(sound.engaged)
+        sound.toggleListening(.grove, mix: mix)
+        XCTAssertEqual(player.state, .paused(7))
+        XCTAssertFalse(sound.listening)
+        sound.toggleListening(.grove, mix: mix)
+        XCTAssertEqual(player.state, .playing(7))
+        player.update(.playing(4))
+        XCTAssertEqual(sound.song, first)
+        sound.enterBackground()
+        XCTAssertEqual(player.state, .paused(4))
+        player.authorized = false
+        sound.foreground()
+        XCTAssertNil(sound.song)
+        XCTAssertEqual(player.state, .stopped)
+
+        player.authorized = true
+        player.hold = true
+        sound.listen(to: first, among: songs, mix: mix)
+        for _ in 0..<100 where player.pending == nil { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNotNil(player.pending)
+        XCTAssertTrue(sound.songLoading)
+        sound.reconcileSongs([second])
+        player.pending?.resume()
+        player.pending = nil
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(player.plays, 2)
+        XCTAssertNil(sound.song)
+        XCTAssertFalse(sound.listening)
+
+        player.hold = false
+        sound.listen(to: first, among: songs, mix: mix)
+        for _ in 0..<100 where !sound.songPlaying { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(sound.songPlaying)
+        sound.play(.grove, mix: mix)
+        XCTAssertEqual(player.state, .stopped)
+        XCTAssertNil(sound.song)
+        sound.stop()
+        XCTAssertNotNil(Bundle.main.object(forInfoDictionaryKey: "NSAppleMusicUsageDescription"))
+    }
+
     @MainActor
     func testTaskFilesPreviewIsPrivateAndImportIsOneUndo() throws {
         let folder = try scratch()

@@ -113,7 +113,7 @@ struct ShortcutsView: View {
                 Text("In Terminal, tap the prompt to run a command. Connect a keyboard for single-key navigation.")
             }
             Section("Sound and shortcuts") {
-                Text("Tap the music note to play or pause. Hold it and choose Soundscapes to blend music and nature. Try the sound command in Terminal.")
+                Text("Tap the music note to play or pause. Hold it and choose Soundscapes to blend music and nature. In Focus or Soundscapes, choose My songs to save songs from Music or links from Spotify and Apple Music.")
                 Text("Open Settings → Siri & Search to try voice commands or let Spotlight find open tasks. You can use Siri even when indexing is off.")
                 Text("For a personal Home list, choose Settings → Account and sign in with Apple. Sync and purchases work without a profile.")
             }
@@ -192,11 +192,13 @@ private struct PrivacyView: View {
                 Text("Spotlight is optional. It indexes open titles, project names and matching identifiers on this device. Turn it off in Siri & Search to remove those results.")
             }
             Section("Soundscapes") {
-                Text("Music and nature recordings play offline. With background playback enabled, the Lock Screen can show the recording title and artist. Task titles stay private.")
+                Text("Built-in recordings play offline. The Lock Screen can show the recording title and artist. Task titles stay private.")
+                Text("My songs saves selected titles, artists and song identifiers on this device. Choosing or playing Music library songs requires permission. Cloud songs can stream through Apple. Links open in Apple Music, Spotify or your browser only when tapped.")
             }
             Section("Files") {
                 Text("Only the folder you choose gets your project Markdown. It includes task metadata, project notes and opaque reminder match keys. Choose a private folder.")
                 Text("Drive providers manage their own transfers and sharing. Disconnecting leaves existing files intact.")
+                Text("Import reads one file at a time. Exports contain readable task data, including notes when the format supports them. Keep exports outside your synced projects folder.")
             }
             Section("Alerts and purchases") {
                 Text("iOS schedules local alerts. A notification can include the task title and due time. You can hide previews in Settings.")

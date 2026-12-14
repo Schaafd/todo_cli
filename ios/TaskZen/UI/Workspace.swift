@@ -108,7 +108,7 @@ struct Workspace: View {
         .modifier(ErrorPresenter(library: library))
     }
 
-    var body: some View {
+    private var navigation: some View {
         workspace.onAppear {
             keyboard = true
             desk.reduceMotion = reduced
@@ -128,6 +128,7 @@ struct Workspace: View {
         .onChange(of: library.settings.portalStyle) { _, _ in desk.transition(from: desk.scene) }
         .onChange(of: library.settings.portalPace) { _, _ in desk.endTransition() }
         .onChange(of: library.settings.portalReveal) { _, _ in desk.endTransition() }
+        .onChange(of: library.settings.selectedSongs) { _, songs in sound.reconcileSongs(songs ?? []) }
         .onChange(of: library.hasPlus) { _, _ in
             desk.transition(from: desk.scene)
             desk.reconcileSelection()
@@ -136,7 +137,10 @@ struct Workspace: View {
             if desk.previousScene != nil { desk.endTransition() }
             desk.reconcileSelection()
         }
-        .task(id: phase) {
+    }
+
+    private var lifecycle: some View {
+        navigation.task(id: phase) {
             if phase == .active { await desk.account.refresh() }
         }
         .task(priority: .utility) {
@@ -163,7 +167,10 @@ struct Workspace: View {
             desk.refreshDate()
             if library.blocked == nil { library.alerts.refresh(library.vault) }
         }
-        .modifier(OpenFromAlert(alerts: library.alerts))
+    }
+
+    var body: some View {
+        lifecycle.modifier(OpenFromAlert(alerts: library.alerts))
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             guard library.settings.spotlight == true,
                   let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }

@@ -10,6 +10,13 @@ final class Sound: ObservableObject {
     @Published private(set) var starting = false
     @Published private(set) var problem: String?
     @Published private(set) var stopAt: Date?
+    @Published private(set) var song: SavedSong?
+    @Published private(set) var songPlaying = false
+    @Published private(set) var songLoading = false
+    private let player: SongPlayer
+    private var playlist: [SavedSong] = []
+    private var loading: Task<Void, Never>?
+    private var loadTimeout: Task<Void, Never>?
     private let playback = Playback()
     private var landscape = Sanctuary.tarn
     private var mix = Soundscape()
@@ -19,6 +26,134 @@ final class Sound: ObservableObject {
     private var remote: ListeningControls?
 
     var engaged: Bool { playing || starting }
+    var listening: Bool { engaged || songPlaying || songLoading }
+    var listeningTitle: String {
+        if let song {
+            return (songLoading ? "Cancel " : songPlaying ? "Pause " : "Resume ") + song.title
+        }
+        return engaged ? "Pause soundscape" : "Play soundscape"
+    }
+
+    init(player: SongPlayer? = nil) {
+        self.player = player ?? MusicOutput()
+        self.player.changed = { [weak self] state in self?.receive(state) }
+    }
+
+    func toggleListening(_ scene: Sanctuary, mix: Soundscape) {
+        if let song { listen(to: song, among: playlist, mix: mix) }
+        else { toggle(scene, mix: mix) }
+    }
+
+    /// Only explicitly selected library tracks are sent to Music. Web links
+    /// require their own tap and never enter an automatic playback queue.
+    func listen(to choice: SavedSong, among songs: [SavedSong], mix: Soundscape) {
+        let tracks = songs.filter { $0.libraryID != nil }
+        guard let start = tracks.firstIndex(where: { $0.id == choice.id }) else { return }
+        if choice.id == song?.id {
+            if songLoading { endSongs() }
+            else if songPlaying { pauseSong() }
+            else if player.authorized {
+                problem = nil
+                startSong()
+            } else {
+                endSongs()
+                problem = SongLibrary.denied.localizedDescription
+            }
+            return
+        }
+        endSongs()
+        let paused = pauseMix(interrupted: false, reset: false)
+        remote = nil
+        self.mix = mix
+        problem = nil
+        song = choice
+        songLoading = true
+        playlist = tracks
+        let queue = Array(tracks[start...]) + Array(tracks[..<start])
+        let ids = queue.compactMap(\.libraryID)
+        expectPlayback(within: 30)
+        loading = Task {
+            // Finish relinquishing any exclusive audio session first.
+            await paused.value
+            guard !Task.isCancelled else { return }
+            do {
+                try await player.prepare(ids)
+                try Task.checkCancellation()
+                startSong()
+            } catch {
+                guard !Task.isCancelled else { return }
+                endSongs()
+                problem = error.localizedDescription
+            }
+        }
+    }
+
+    private func startSong() {
+        songLoading = true
+        expectPlayback(within: 10)
+        player.play()
+        receive(player.state)
+    }
+
+    private func expectPlayback(within seconds: Int) {
+        loadTimeout?.cancel()
+        loadTimeout = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
+            guard let self, songLoading else { return }
+            receive(player.state)
+            if songLoading {
+                endSongs()
+                problem = "Playback didn’t start. Check this song in Music and try again."
+            }
+        }
+    }
+
+    private func receive(_ state: SongPlayback) {
+        guard song != nil else { return }
+        let id: UInt64
+        switch state {
+        case .stopped:
+            if !songLoading { endSongs() }
+            return
+        case .paused(let paused):
+            guard !songLoading else { return }
+            id = paused
+            songPlaying = false
+        case .playing(let playing):
+            id = playing
+            loadTimeout?.cancel()
+            songLoading = false
+            songPlaying = true
+            checkOutput()
+        }
+        guard let current = playlist.first(where: { $0.libraryID == id }) else { endSongs(); return }
+        song = current
+    }
+
+    private func pauseSong() {
+        if songLoading { endSongs(); return }
+        guard songPlaying else { return }
+        songPlaying = false
+        player.pause()
+    }
+
+    func endSongs() {
+        guard song != nil else { return }
+        loadTimeout?.cancel()
+        loadTimeout = nil
+        loading?.cancel()
+        loading = nil
+        song = nil
+        songPlaying = false
+        songLoading = false
+        playlist = []
+        player.stop()
+    }
+
+    func reconcileSongs(_ songs: [SavedSong]) {
+        let allowed = Set(songs.map(\.id))
+        if playlist.contains(where: { !allowed.contains($0.id) }) { endSongs() }
+    }
 
     func complete(_ preferences: Preferences) {
         if preferences.haptics { UINotificationFeedbackGenerator().notificationOccurred(.success) }
@@ -67,6 +202,7 @@ final class Sound: ObservableObject {
             problem = "The mix is muted. Raise a volume in Soundscapes."
             return
         }
+        endSongs()
         resumeAfterCall = false
         revision &+= 1
         let requested = revision
@@ -97,18 +233,23 @@ final class Sound: ObservableObject {
     }
 
     func pause(interrupted: Bool = false, reset: Bool = false) {
+        _ = pauseMix(interrupted: interrupted, reset: reset)
+    }
+
+    private func pauseMix(interrupted: Bool, reset: Bool) -> Task<Void, Never> {
         resumeAfterCall = interrupted && engaged
         revision &+= 1
         let requested = revision
         playing = false
         starting = false
         remote?.update(title: mix.title(in: landscape), playing: false)
-        Task { await playback.pause(request: requested, reset: reset) }
+        return Task { await playback.pause(request: requested, reset: reset) }
     }
 
     func resume() { play(landscape, mix: mix) }
 
     func stop() {
+        endSongs()
         pause(reset: true)
         limit(minutes: nil)
         remote = nil
@@ -128,11 +269,15 @@ final class Sound: ObservableObject {
     }
 
     func enterBackground() {
-        if !mix.background { pause() }
+        if !mix.background { pause(); pauseSong() }
     }
 
     func foreground() {
         if let stopAt, stopAt <= .now { stop() }
+        if song != nil {
+            if player.authorized { receive(player.state) }
+            else { endSongs() }
+        }
     }
 
     func interruption(_ notification: Notification) {
@@ -141,6 +286,7 @@ final class Sound: ObservableObject {
               let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
         if type == .began {
             if engaged { pause(interrupted: true) }
+            pauseSong()
         } else if resumeAfterCall {
             resumeAfterCall = false
             let flags = AVAudioSession.InterruptionOptions(rawValue: info?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
@@ -154,6 +300,7 @@ final class Sound: ObservableObject {
         guard let code = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
               AVAudioSession.RouteChangeReason(rawValue: code) == .oldDeviceUnavailable else { return }
         pause()
+        pauseSong()
     }
 }
 

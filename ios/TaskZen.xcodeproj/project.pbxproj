@@ -82,6 +82,7 @@
 		D24F007C67B7418E5715C524 /* AppleAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = C967B2418A59E002F791F152 /* AppleAccount.swift */; };
 		DF90E638FE1682AA96945F95 /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83EEEF252B8960ABB5CBA389 /* AccountView.swift */; };
 		9237AFCE3A83D684452A6366 /* Soundscape.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2DBBC37579429D21E0C75B2 /* Soundscape.swift */; };
+		75ED0C704988E3935B91B3B1 /* SavedSong.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7324EE329D70A730ADD1AB5 /* SavedSong.swift */; };
 		C411A3EB69C86BDA9C201D80 /* TaskImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5FE7C693484FC971C8E75B7 /* TaskImport.swift */; };
 		ED93F9EDADB5F0354FDF6B26 /* TaskCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15371394B50B33F66E97289 /* TaskCalendar.swift */; };
 		4395C9BA6199D6407640B99E /* TaskCSV.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66F04AF3C7880539A1196FA3 /* TaskCSV.swift */; };
@@ -103,8 +104,10 @@
 		3C9F46F7723B64F78111A872 /* Satie.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 55033E8CCE05A732BF402221 /* Satie.m4a */; };
 		819B3D4FAFB46EB25E2BF05A /* Waltz.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 696BCB6D7CC75C58B07B91B8 /* Waltz.m4a */; };
 		B59CA82E62111066FB6584F8 /* Playback.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE4341EFA8D61FD84007B1AF /* Playback.swift */; };
+		6ECCDF44F2D16ADE2E601FB3 /* SongLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 474FBCD83C1627E18D64CDC9 /* SongLibrary.swift */; };
 		3EB52BDE893AF91000433046 /* TaskDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4698686B03EADAC719D5EFAB /* TaskDocument.swift */; };
 		F2123E23AEE642444814E887 /* SoundscapeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CABF93A109F7860894F532A6 /* SoundscapeView.swift */; };
+		1FDD1764A65BB303925668C7 /* MySongsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A99D7A7AE1206F10D330FDF /* MySongsView.swift */; };
 		8AA87459B9564C080360AE3A /* TaskFilesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F7D8EAC33BDD4352FFA09D2 /* TaskFilesView.swift */; };
 		0CE86F237A6D4CFD7B3E0037 /* Glass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 081E2FDFA4360CE3D499F3FE /* Glass.swift */; };
 		041A20E69C7873E75D8DC62D /* Shortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = E58DEEAA10D16DF7224367ED /* Shortcuts.swift */; };
@@ -209,6 +212,7 @@
 		83EEEF252B8960ABB5CBA389 /* AccountView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
 		71443C32B656449759ABF1DA /* TaskZen.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = TaskZen.entitlements; sourceTree = "<group>"; };
 		D2DBBC37579429D21E0C75B2 /* Soundscape.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Soundscape.swift; sourceTree = "<group>"; };
+		F7324EE329D70A730ADD1AB5 /* SavedSong.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SavedSong.swift; sourceTree = "<group>"; };
 		C5FE7C693484FC971C8E75B7 /* TaskImport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskImport.swift; sourceTree = "<group>"; };
 		D15371394B50B33F66E97289 /* TaskCalendar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskCalendar.swift; sourceTree = "<group>"; };
 		66F04AF3C7880539A1196FA3 /* TaskCSV.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskCSV.swift; sourceTree = "<group>"; };
@@ -230,8 +234,10 @@
 		55033E8CCE05A732BF402221 /* Satie.m4a */ = {isa = PBXFileReference; includeInIndex = 1; path = Satie.m4a; sourceTree = "<group>"; };
 		696BCB6D7CC75C58B07B91B8 /* Waltz.m4a */ = {isa = PBXFileReference; includeInIndex = 1; path = Waltz.m4a; sourceTree = "<group>"; };
 		AE4341EFA8D61FD84007B1AF /* Playback.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Playback.swift; sourceTree = "<group>"; };
+		474FBCD83C1627E18D64CDC9 /* SongLibrary.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SongLibrary.swift; sourceTree = "<group>"; };
 		4698686B03EADAC719D5EFAB /* TaskDocument.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskDocument.swift; sourceTree = "<group>"; };
 		CABF93A109F7860894F532A6 /* SoundscapeView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SoundscapeView.swift; sourceTree = "<group>"; };
+		1A99D7A7AE1206F10D330FDF /* MySongsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MySongsView.swift; sourceTree = "<group>"; };
 		6F7D8EAC33BDD4352FFA09D2 /* TaskFilesView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskFilesView.swift; sourceTree = "<group>"; };
 		081E2FDFA4360CE3D499F3FE /* Glass.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Glass.swift; sourceTree = "<group>"; };
 		E58DEEAA10D16DF7224367ED /* Shortcuts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Shortcuts.swift; sourceTree = "<group>"; };
@@ -295,6 +301,7 @@
 				21E85699B3C3D8DF4CA4AC16 /* Spotlight.swift */,
 				E58DEEAA10D16DF7224367ED /* Shortcuts.swift */,
 				AE4341EFA8D61FD84007B1AF /* Playback.swift */,
+				474FBCD83C1627E18D64CDC9 /* SongLibrary.swift */,
 				4698686B03EADAC719D5EFAB /* TaskDocument.swift */,
 				C967B2418A59E002F791F152 /* AppleAccount.swift */,
 				5C695467DB8CE49405F99A93 /* TaskAlerts.swift */,
@@ -330,6 +337,7 @@
 			children = (
 				C0AE3F2FAD00ED212007650C /* TaskIdentity.swift */,
 				D2DBBC37579429D21E0C75B2 /* Soundscape.swift */,
+				F7324EE329D70A730ADD1AB5 /* SavedSong.swift */,
 				C5FE7C693484FC971C8E75B7 /* TaskImport.swift */,
 				D15371394B50B33F66E97289 /* TaskCalendar.swift */,
 				66F04AF3C7880539A1196FA3 /* TaskCSV.swift */,
@@ -362,6 +370,7 @@
 				FFA34033F4861A3FFD85151E /* SearchSettings.swift */,
 				081E2FDFA4360CE3D499F3FE /* Glass.swift */,
 				CABF93A109F7860894F532A6 /* SoundscapeView.swift */,
+				1A99D7A7AE1206F10D330FDF /* MySongsView.swift */,
 				6F7D8EAC33BDD4352FFA09D2 /* TaskFilesView.swift */,
 				83EEEF252B8960ABB5CBA389 /* AccountView.swift */,
 				BD1CB0A5D101A205A0F739AB /* ReminderControls.swift */,
@@ -665,14 +674,17 @@
 				D24F007C67B7418E5715C524 /* AppleAccount.swift in Sources */,
 				DF90E638FE1682AA96945F95 /* AccountView.swift in Sources */,
 				9237AFCE3A83D684452A6366 /* Soundscape.swift in Sources */,
+				75ED0C704988E3935B91B3B1 /* SavedSong.swift in Sources */,
 				C411A3EB69C86BDA9C201D80 /* TaskImport.swift in Sources */,
 				ED93F9EDADB5F0354FDF6B26 /* TaskCalendar.swift in Sources */,
 				4395C9BA6199D6407640B99E /* TaskCSV.swift in Sources */,
 				3BF9560BEC2D0A33218D46C3 /* TaskFields.swift in Sources */,
 				A5A82BC90824974448D0BBB7 /* TaskTransfer.swift in Sources */,
 				B59CA82E62111066FB6584F8 /* Playback.swift in Sources */,
+				6ECCDF44F2D16ADE2E601FB3 /* SongLibrary.swift in Sources */,
 				3EB52BDE893AF91000433046 /* TaskDocument.swift in Sources */,
 				F2123E23AEE642444814E887 /* SoundscapeView.swift in Sources */,
+				1FDD1764A65BB303925668C7 /* MySongsView.swift in Sources */,
 				8AA87459B9564C080360AE3A /* TaskFilesView.swift in Sources */,
 				0CE86F237A6D4CFD7B3E0037 /* Glass.swift in Sources */,
 				041A20E69C7873E75D8DC62D /* Shortcuts.swift in Sources */,
