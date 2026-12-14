@@ -11,14 +11,17 @@ final class FlowTests: XCTestCase {
     }
 
     @MainActor private func tap(_ app: XCUIApplication, _ id: String, file: StaticString = #filePath, line: UInt = #line) {
-        let button = app.buttons[id].firstMatch
+        // These controls have unique identifiers or labels. On Duo the
+        // firstMatch traversal can stall inside XCTest's snapshot service
+        // even after the indexed lookup has already found the same button.
+        let button = app.buttons[id]
         XCTAssertTrue(button.waitForExistence(timeout: 8), "Can't find \(id)", file: file, line: line)
         button.tap()
     }
 
     @MainActor private func enter(_ app: XCUIApplication, _ text: String, inField id: String,
                                  file: StaticString = #filePath, line: UInt = #line) {
-        let field = app.textFields[id].firstMatch
+        let field = app.textFields[id]
         XCTAssertTrue(field.waitForExistence(timeout: 8), "Can't find \(id)", file: file, line: line)
         field.tap()
         field.typeText(text)
@@ -115,8 +118,8 @@ final class FlowTests: XCTestCase {
         defer { app.terminate() }
         app.launchArguments = ["--zen-sample", "--zen-board", "-AppleLanguages", "(en)"]
         app.launch()
-        let card = app.buttons["task-1"].firstMatch
-        let blocked = app.buttons["column-blocked"].firstMatch
+        let card = app.buttons["task-1"]
+        let blocked = app.buttons["column-blocked"]
         XCTAssertTrue(card.waitForExistence(timeout: 8))
         XCTAssertTrue(blocked.isHittable)
         let before = blocked.value as? String ?? "unknown"
@@ -145,8 +148,8 @@ final class FlowTests: XCTestCase {
         defer { app.terminate() }
         app.launchArguments = ["--zen-sample", "--zen-board", "-AppleLanguages", "(en)"]
         app.launch()
-        let first = app.buttons["task-1"].firstMatch
-        let third = app.buttons["task-3"].firstMatch
+        let first = app.buttons["task-1"]
+        let third = app.buttons["task-3"]
         XCTAssertTrue(third.waitForExistence(timeout: 8))
         XCTAssertTrue(third.isHittable && first.isHittable)
         XCTAssertGreaterThan(third.frame.midY, first.frame.midY)
@@ -184,10 +187,10 @@ final class FlowTests: XCTestCase {
         app.launchArguments = ["--zen-sample", "--zen-manual", "--zen-free", "-AppleLanguages", "(en)"]
         if terminal { app.launchArguments.insert("--zen-terminal", at: 1) }
         app.launch()
-        let grip = app.buttons["reorder-3"].firstMatch
-        let first = app.buttons["task-1"].firstMatch
-        let second = app.buttons["task-2"].firstMatch
-        let third = app.buttons["task-3"].firstMatch
+        let grip = app.buttons["reorder-3"]
+        let first = app.buttons["task-1"]
+        let second = app.buttons["task-2"]
+        let third = app.buttons["task-3"]
         XCTAssertTrue(grip.waitForExistence(timeout: 8))
         XCTAssertTrue(grip.isHittable && first.isHittable)
         XCTAssertGreaterThan(third.frame.midY, second.frame.midY)
@@ -483,12 +486,14 @@ final class FlowTests: XCTestCase {
         app.launch()
         tap(app, "focus")
         tap(app, "my-songs")
-        XCTAssertTrue(app.buttons["choose-songs"].waitForExistence(timeout: 8))
+        let choose = app.buttons["choose-songs"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 8))
         let picks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "pick-library-"))
         XCTAssertEqual(picks.count, 0)
-        tap(app, "choose-songs")
-        tap(app, "choose-songs")
+        choose.tap()
         XCTAssertTrue(app.buttons["pick-library-11"].waitForExistence(timeout: 6))
+        XCTAssertEqual(picks.count, 2)
+        choose.tap()
         XCTAssertEqual(picks.count, 2)
         tap(app, "add-song-link")
         enter(app, "Evening", inField: "song-name")
@@ -502,7 +507,7 @@ final class FlowTests: XCTestCase {
         // outside the navigation bar. Find the system control in either layout.
         let bar = app.navigationBars["My songs"]
         XCTAssertTrue(bar.waitForExistence(timeout: 8))
-        let systemBack = app.buttons["BackButton"].firstMatch
+        let systemBack = app.buttons["BackButton"]
         let back = systemBack.exists ? systemBack : bar.buttons.firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 8))
         back.tap()
