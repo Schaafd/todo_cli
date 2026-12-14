@@ -28,9 +28,18 @@ The iPhone 17 simulator shows the fall, splash and spreading wave during a list 
 2. **Choose a pace.** In the preview, change **Natural** to **Brisk** or **Unhurried**. The preview plays again and saves the speed. Use **Replay** to watch again. Close the preview to try **Prism warp**, **Vortex**, **Soft fade** or **Off**. iOS **Reduce Motion** takes priority over these choices.
 3. **Switch lists.** [Give two lists different backgrounds](README.md#try-a-transition). Try scrolling, switching again or opening a task while the water is moving. On Duo, open or fold the phone mid-transition. You should stay on the selected list.
 4. **Check the rows.** In Terminal mode, switch from **Today** to **All open** and back. The titles should match the new list immediately, even while the drop is falling.
+
 ### Try the other changes
 
-1. **Finish a test task.** Check a task in Today and watch the line cross it. Listen for the Check chime. After a brief pause the row should disappear. In **Today → sliders → Keep completed in Today**, bring it back. Reopen it with one tap and try the same steps in Terminal. You can change the behavior and sound in **Settings → When a task is done**.
+<p>
+  <img src="images/Today.jpg" width="31%" alt="Today keeps a checked item and draws a line through its title">
+  <img src="images/Focus.jpg" width="31%" alt="Tap the center of the Focus clock to start">
+  <img src="images/Review.jpg" width="31%" alt="An import preview skips one duplicate and offers to add one new task">
+</p>
+
+These iPhone simulator examples use sample data. The pictured import skips a duplicate. The Daytrip file below has three tasks.
+
+1. **Finish a test task.** Check a task in Today and watch the line cross it. Listen for [Check](../TaskZen/Media/Check.wav) or your chosen chime. After a brief pause the row should disappear. In **Today → sliders → Keep completed in Today**, bring it back. Reopen it with one tap and try the same steps in Terminal. You can change the behavior and sound in **Settings → When a task is done**.
 2. **Tap the Focus dial.** Tap **25:00** once to start and again to pause. Close the sheet, switch mode and return to Focus. Tap the circle again to resume. Choose **End session** to log whole minutes or discard the time.
 3. **Play a song.** Open **Focus → My songs → Choose from Apple Music**. Pick two songs, play one and pause it. Open **Soundscapes → My songs** and look for the same choices. Add a Spotify song with **Add a song link** and open it. You may need to tap Play in Spotify. Remove one pick and confirm it remains in your music library.
 4. **Try a file.** Save [Daytrip.csv](examples/Daytrip.csv) to Files. Choose **… → Import & export → Import**. Preview three tasks in Daytrip with one complete. Use a new test project if that name is taken. Connected folders and lists can receive imported tasks. Confirm only if you want the sample. Export the full project as JSON outside your synced folder, preview it again, then cancel. Expect three duplicates to be skipped. Tap **… → Undo** to reverse the original import before making another edit. [Format guide](README.md#import-and-export)

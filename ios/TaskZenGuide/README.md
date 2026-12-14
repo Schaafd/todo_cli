@@ -108,7 +108,7 @@ Use the sliders beside the progress ring to sort, filter or select multiple task
 
 ## Finishing tasks
 
-Tap the empty circle in Calm or the brackets in Terminal. The change saves immediately, so you can keep moving through the list. Watch the line cross the title and listen for **Check**. Tap the check again while it’s visible to reopen the task. **Undo** also works after it disappears.
+Tap the empty circle in Calm or the brackets in Terminal. The change saves immediately, so you can keep moving through the list. Watch the line cross the title and listen for the [Check sound](../TaskZen/Media/Check.wav). If you chose a different chime, your choice stays in place. Tap the check again while it’s visible to reopen the task. **Undo** also works after it disappears.
 
 To see what you’ve accomplished alongside what’s left, open **Today**, tap the sliders above the list and turn on **Keep completed in Today**. This includes tasks finished today from other lists or synced devices, even if they were due earlier or had no date. Project and search filters still apply. At local midnight the finished rows leave Today. Open **Portals → Lists → Completed** for the history. The badge counts only open work. On boards, finished cards move into their own column.
 
@@ -243,9 +243,21 @@ A live subscription renews until cancelled through **Manage Subscription** or **
 
 ## Start a focus session
 
+<p>
+  <img src="images/Focus.jpg" width="31%" alt="The 25-minute Focus dial with a Start button inside the circle">
+  <img src="images/Soundscapes.jpg" width="31%" alt="Gymnopédie No. 1 and rain playing together in Soundscapes">
+  <img src="images/My-Songs.jpg" width="31%" alt="My songs shows two sample library picks and a Spotify song link">
+</p>
+
+*Focus and Soundscapes share My songs. The simulator uses sample titles. On your phone, tap **Choose from Apple Music** to pick your own songs.*
+
 Tap **Focus** and choose a task, or use **Open focus** to track time without a task. Tap the duration to pick a preset from one minute to two hours. Use **−** and **+** for one-minute adjustments. To change the default, go to **… → Settings → Focus**.
 
-Tap the **25:00 circle** to start. Tap again to pause and again to resume. The buttons below the dial do the same thing. The timer and music work independently. Choose [My songs](#my-songs) to listen while you work. You can put the timer away with **Done**, switch modes or leave the app. The clock keeps running. Open **Focus** to pause, resume or end the session. Ending early lets you log whole minutes or discard the time. A finished session appears in **Activity** the next time the app checks its clock. Minutes linked to a task appear in its details and sync with the CLI. **Activity → Focus on this device** shows the finished session count and keeps open focus minutes separate from task time.
+Tap the **25:00 circle** to start, tap again to pause and tap once more to resume. The buttons below the dial do the same thing. To finish early, choose **End session** and log whole minutes or discard the time.
+
+- **Listen while you work.** Choose [My songs](#my-songs) or a built-in [soundscape](#soundscapes). The music and timer work independently.
+- **Put the clock away.** Tap **Done**, switch modes or leave the app. The timer keeps running. Open **Focus** to see it again.
+- **Review your time.** Finished sessions appear in **Activity** the next time the app checks its clock. Task minutes appear in its details and sync with the CLI. **Activity → Focus on this device** counts sessions and keeps open focus minutes separate.
 
 In **… → Settings**, adjust contrast, compact rows, reflections, chimes, haptics and ripples. Task Zen also follows iOS text size, Reduce Transparency and Reduce Motion. On iOS 26 and later, supported controls use Liquid Glass. Higher contrast and Reduce Transparency give controls a solid backing. On a small screen or at larger text sizes some dock buttons use icons alone. VoiceOver announces each action and task state. Use the Actions rotor on a task in either mode to edit it, read details, pin it, start focus, archive it or ask to delete it.
 
@@ -278,9 +290,16 @@ Open **… → Scene & sound**. Choose **This list** for the current view, **Pro
   <img src="../../docs/images/task-zen/Portal.jpg" width="31%" alt="Prism warp refracts a band of color between the forest and desert">
 </p>
 
+<p>
+  <img src="images/With-motion.jpg" width="48%" alt="With motion on the unfolded Duo. The sunlit dunes are already visible inside the wave, with the lake still outside it.">
+  <img src="images/After-motion.jpg" width="48%" alt="After motion on the unfolded Duo. The lake stays visible across both panes while the wave passes.">
+</p>
+
+Both images show the switch from **Today** to **All open** on the Duo simulator. On the left, **With motion** reveals the dunes inside the ripple. On the right, **After motion** keeps the lake until the ripple settles. You can use the new task list right away in either case.
+
 [Compare both reveals and completion options](images/Reveal.mp4) · 9 seconds, MP4. Recorded in the Mac preview with sample tasks. The Check chime was added at the tap.
 
-[Watch all four transitions](images/Portals.mp4) · 11 seconds, MP4. The video and stills use Task Zen’s shader over example iPhone screens. From left to right the stills show Tidal ripple, Vortex and Prism warp.
+[Watch all four transitions](images/Portals.mp4) · 11 seconds, MP4. The video and stills use Task Zen’s shader over example iPhone screens. The three portraits above show Tidal ripple, Vortex and Prism warp.
 
 1. In Calm, go to **… → Settings → Portal animation**. You can also find these controls under **Scene & sound**.
 2. Turn on **Vary backgrounds by list** for automatic changes. **All open** keeps the base scene. Other lists draw from the same pack and, for smaller packs, Essentials. A background set for **This list** always wins. Existing custom defaults stay in place unless you enable variation.
@@ -301,8 +320,6 @@ The shorter ripple when you finish a task has its own switch under **Settings �
 
 ## Soundscapes
 
-<img src="images/Soundscapes.jpg" width="300" alt="Gymnopédie No. 1 and rain playing together with separate levels and a sleep timer">
-
 Open **… → Soundscapes** or hold the music note and choose **Soundscapes**. All built-in sounds play offline on the free plan.
 
 1. Pick **Classical → Gymnopédie No. 1**, then **Nature → Rain & distant thunder**. Tap a track to start it. Adjust each layer with its own slider. The minus button removes a layer.
@@ -321,7 +338,7 @@ From **Focus** or **… → Soundscapes**, tap **My songs**. Both places show on
 
 **No sound?** Start a track, press Volume Up and check the output shown under the track name. Check Bluetooth or AirPlay if you expected the phone speaker. Raise at least one layer’s slider. Previews and manually started mixes use media volume even in Silent Mode. If a call or a route change paused playback, tap Play.
 
-[Recording credits and sources](Sound.md) · [Sample classical music](../TaskZen/Media/Satie.m4a) · [Sample the coast](../TaskZen/Media/Coast.m4a) · [Sample the bowl](../TaskZen/Media/Bowl.wav)
+[Recording credits and sources](Sound.md) · [Sample classical music](../TaskZen/Media/Satie.m4a) · [Sample the coast](../TaskZen/Media/Coast.m4a) · [Listen to Check](../TaskZen/Media/Check.wav) · [Sample the bowl](../TaskZen/Media/Bowl.wav)
 
 ## Share projects through iCloud Drive
 
