@@ -97,7 +97,7 @@ struct BoardView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         if !compact {
                             Text(desk.project == nil || desk.lens == .open ? "BOARD" : desk.lens.title.uppercased())
-                                .font(.caption.weight(.semibold)).tracking(2).foregroundStyle(desk.scene.highlight)
+                                .font(.caption.weight(.semibold)).tracking(2).foregroundStyle(desk.surfaceScene.highlight)
                         }
                         Text(heading)
                             .font(.system(compact ? .headline : .title, design: desk.terminal ? .monospaced : .serif))
@@ -248,7 +248,7 @@ private struct BoardColumn: View {
             }
         }.frame(maxHeight: .infinity)
             .background {
-                let shade = desk.terminal ? Color.console : desk.scene.shade
+                let shade = desk.terminal ? Color.console : desk.surfaceScene.shade
                 let solid = opaque || contrast == .increased || library.settings.contrast
                 LinearGradient(colors: [shade.opacity(solid ? 1 : 0.86), shade.opacity(solid ? 1 : 0.42),
                                         shade.opacity(solid ? 1 : 0.69)],

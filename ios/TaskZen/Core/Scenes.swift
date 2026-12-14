@@ -107,7 +107,24 @@ enum PortalStyle: String, CaseIterable, Identifiable, Codable {
         }
     }
     var warps: Bool { self != .off && self != .dissolve }
-    func duration(at pace: PortalPace) -> TimeInterval { duration * pace.scale }
+    func duration(at pace: PortalPace, reveal: PortalReveal = .flow) -> TimeInterval {
+        (duration + (warps && reveal == .after ? PortalReveal.fade : 0)) * pace.scale
+    }
+}
+
+/// Flow uses the moving aperture in the shader. After keeps the old
+/// surface intact through the last crest, then dissolves it in place.
+enum PortalReveal: String, CaseIterable, Codable, Sendable {
+    case flow = "With motion", after = "After motion"
+    static let fade = 0.62
+
+    func phases(at progress: Double, style: PortalStyle) -> (motion: Double, opacity: Double) {
+        let t = min(1, max(0, progress))
+        guard style.warps && self == .after else { return (t, 1 - t) }
+        let elapsed = t * (style.duration + Self.fade)
+        let fade = min(1, max(0, (elapsed - style.duration) / Self.fade))
+        return (min(1, elapsed / style.duration), 1 - fade * fade * (3 - 2 * fade))
+    }
 }
 
 enum PortalPace: String, CaseIterable, Codable {
@@ -128,6 +145,10 @@ enum SceneScope: String, CaseIterable, Identifiable {
 }
 
 extension Preferences {
+    // Preserve an existing custom default on upgrade. A user can opt
+    // into variation with any background, including a Plus selection.
+    var variesByList: Bool { varyScenes ?? (landscape == .tarn) }
+
     /// A list inside a project can be styled independently from that same
     /// list across all projects. Project names may contain punctuation.
     private static func listKey(_ lens: Lens, in project: String?) -> String {
@@ -149,14 +170,29 @@ extension Preferences {
             lists?[Self.listKey(lens, in: project)] = scene
         case .project:
             if let project { projects[project] = scene }
-        case .general: landscape = scene ?? .tarn
+        case .general:
+            landscape = scene ?? .tarn
+            if varyScenes == nil { varyScenes = false }
         }
     }
 
-    func scene(for project: String?, lens: Lens, plus: Bool) -> Sanctuary {
-        for scope in SceneScope.allCases {
-            if let scene = assigned(scope, project: project, lens: lens), !scene.premium || plus { return scene }
+    func scene(for project: String?, lens: Lens, plus: Bool, avoiding previous: Sanctuary? = nil) -> Sanctuary {
+        func available(_ scope: SceneScope) -> Sanctuary? {
+            guard let choice = assigned(scope, project: project, lens: lens), plus || !choice.premium else { return nil }
+            return choice
         }
-        return .tarn
+        if let fixed = available(.list) { return fixed }
+        let base = available(.project) ?? available(.general) ?? .tarn
+        guard variesByList, lens != .open else { return base }
+
+        // Rotate within the chosen family. Two-scene packs get a wider
+        // palette from Essentials. Never select a locked scene.
+        var options = base.pack.scenes
+        if options.count < 4 { options += Sanctuary.originals }
+        let start = options.firstIndex(of: base) ?? 0
+        let offset = 1 + (lens.rawValue - 2) % (options.count - 1)
+        let preferred = options[(start + offset) % options.count]
+        if preferred != previous { return preferred }
+        return options[(start + 1 + offset % (options.count - 1)) % options.count]
     }
 }

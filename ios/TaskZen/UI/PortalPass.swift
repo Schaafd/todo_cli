@@ -41,8 +41,8 @@ struct PortalAnchor: UIViewRepresentable {
 }
 
 extension PortalStyle {
-    func animation(at pace: PortalPace) -> Animation {
-        let time = duration(at: pace)
+    func animation(at pace: PortalPace, reveal: PortalReveal = .flow) -> Animation {
+        let time = duration(at: pace, reveal: reveal)
         // The physics in Metal uses elapsed time, including the acceleration
         // of the falling drop. A second easing curve would speed up the fall.
         return self == .dissolve ? .easeInOut(duration: time) : .linear(duration: time)
@@ -63,6 +63,7 @@ struct PortalPass: ViewModifier, Animatable {
     let origin: UnitPoint
     let frame: UIImage?
     var amount: Double
+    var reveal: PortalReveal = .flow
     var animatableData: Double {
         get { amount }
         set { amount = newValue }
@@ -75,7 +76,7 @@ struct PortalPass: ViewModifier, Animatable {
                     Image(uiImage: frame).resizable()
                         .frame(width: geo.size.width, height: geo.size.height)
                         .modifier(PortalRefraction(style: style, origin: origin, size: geo.size,
-                                                   outgoing: true, completion: false, amount: amount))
+                                                   outgoing: true, completion: false, amount: amount, reveal: reveal))
                 }
                 .ignoresSafeArea()
                 .allowsHitTesting(false).accessibilityHidden(true)
@@ -107,6 +108,7 @@ struct PortalRefraction: ViewModifier, Animatable {
     let outgoing: Bool
     let completion: Bool
     var amount: Double
+    var reveal: PortalReveal = .flow
     var animatableData: Double {
         get { amount }
         set { amount = newValue }
@@ -114,19 +116,24 @@ struct PortalRefraction: ViewModifier, Animatable {
 
     private var shader: Shader {
         let variant: Float = completion ? 3 : (style == .vortex ? 1 : (style == .ripple ? 2 : 0))
+        let phase = reveal.phases(at: amount, style: style)
         return ShaderLibrary.zenPortal(
             .float2(size), .float2(CGPoint(x: origin.x * size.width, y: origin.y * size.height)),
-            .float(Float(amount)), .float(variant), .float(outgoing ? 1.0 : 0.0))
+            .float(Float(phase.motion)), .float(variant), .float(outgoing && reveal == .flow ? 1.0 : 0.0))
     }
 
     @ViewBuilder func body(content: Content) -> some View {
-        if amount > 0 && amount < 1 && style.warps && Self.useShader {
+        let phase = reveal.phases(at: amount, style: style)
+        if phase.motion > 0 && phase.motion < 1 && style.warps && Self.useShader {
             // Includes the bead's inverted image and Prism's spectral split.
             let padding: CGFloat = completion ? 12 : (style == .ripple ? 36 : 52)
             content.layerEffect(shader, maxSampleOffset: CGSize(width: padding, height: padding))
                 .transition(.identity)
         } else {
-            content.opacity(outgoing ? 1 - min(1, max(0, amount)) : 1)
+            // Without Metal, dissolve over the full interval so a user
+            // never has to wait on a still image for the waves to pass.
+            let opacity = Self.useShader ? phase.opacity : 1 - min(1, max(0, amount))
+            content.opacity(outgoing ? opacity : 1)
                 .transition(.identity)
         }
     }

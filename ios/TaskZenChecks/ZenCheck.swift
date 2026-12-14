@@ -279,6 +279,29 @@ enum ZenCheck {
         check(PortalStyle.prism.duration < PortalStyle.vortex.duration)
         check(PortalStyle.vortex.duration < PortalStyle.ripple.duration)
         var p = Preferences()
+        check(p.variesByList)
+        for source in Lens.allCases {
+            let old = p.scene(for: nil, lens: source, plus: false)
+            for target in Lens.allCases where target != source {
+                let next = p.scene(for: nil, lens: target, plus: false, avoiding: old)
+                check(next != old && !next.premium)
+            }
+        }
+        for style in PortalStyle.allCases {
+            for pace in PortalPace.allCases {
+                let length = style.duration(at: pace, reveal: .after)
+                let normal = style.duration(at: pace)
+                check(style.warps ? length > normal : length == normal)
+                guard style.warps else { continue }
+                let tail = normal / length
+                let crest = PortalReveal.after.phases(at: tail * 0.5, style: style)
+                check(abs(crest.motion - 0.5) < 0.0001 && crest.opacity == 1)
+                let mid = PortalReveal.after.phases(at: (tail + 1) / 2, style: style)
+                check(mid.motion == 1 && abs(mid.opacity - 0.5) < 0.0001)
+                let finish = PortalReveal.after.phases(at: 1, style: style)
+                check(finish.motion == 1 && abs(finish.opacity) < 0.0001)
+            }
+        }
         // Old archives do not have list, board or animation fields.
         p = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p))
         check(p.lists == nil && p.portalStyle == nil && p.portalPace == nil && p.board == nil)
@@ -293,6 +316,7 @@ enum ZenCheck {
         check(p.scene(for: "home", lens: .today, plus: true) == .grove)
         p.portalStyle = .vortex
         p.portalPace = .unhurried
+        p.portalReveal = .after
         p.board = true
         let decoded = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p))
         check(decoded == p)
@@ -303,6 +327,10 @@ enum ZenCheck {
         check(p.projects.values.allSatisfy { !$0.premium } && p.projects["work"] == .tide)
         check(p.scene(for: nil, lens: .open, plus: false) == .tarn)
         check(p.scene(for: nil, lens: .open, plus: true) == .aurora)
+        p.varyScenes = true
+        check(p.scene(for: nil, lens: .today, plus: true, avoiding: .fox) == .fox)
+        check(!p.scene(for: nil, lens: .today, plus: false, avoiding: .grove).premium)
+        check(p.scene(for: "work", lens: .open, plus: false) == .tide)
     }
 
     static func roundtrip(_ root: URL) throws {

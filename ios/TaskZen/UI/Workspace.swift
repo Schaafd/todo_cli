@@ -51,7 +51,8 @@ struct Workspace: View {
             .background(PortalAnchor(surface: desk.surface))
             .coordinateSpace(name: "workspace")
             .modifier(PortalPass(style: desk.motion, active: desk.previousScene != nil,
-                                 origin: desk.sceneOrigin, frame: desk.portalFrame, amount: desk.reveal))
+                                 origin: desk.sceneOrigin, frame: desk.portalFrame, amount: desk.reveal,
+                                 reveal: desk.revealStyle))
             .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in
                 if desk.previousScene != nil { desk.endTransition() }
             }, including: desk.previousScene == nil ? .subviews : .all)
@@ -126,6 +127,7 @@ struct Workspace: View {
         }
         .onChange(of: library.settings.portalStyle) { _, _ in desk.transition(from: desk.scene) }
         .onChange(of: library.settings.portalPace) { _, _ in desk.endTransition() }
+        .onChange(of: library.settings.portalReveal) { _, _ in desk.endTransition() }
         .onChange(of: library.hasPlus) { _, _ in
             desk.transition(from: desk.scene)
             desk.reconcileSelection()

@@ -45,7 +45,10 @@ enum SimulatorFixture {
             try sample.book.toggle(5, now: now)
             try sample.book.toggle(6, now: now)
             let slug = args.first(where: { $0.hasPrefix("--zen-scene=") })?.dropFirst("--zen-scene=".count)
-            sample.preferences.landscape = slug.flatMap { Sanctuary(rawValue: String($0)) } ?? .tarn
+            // Today opens on Stillwater. A named scene is an exact fixture.
+            sample.preferences.landscape = slug.flatMap { Sanctuary(rawValue: String($0)) } ?? .dune
+            sample.preferences.varyScenes = slug == nil
+            if args.contains("--zen-after") { sample.preferences.portalReveal = .after }
             sample.preferences.lastLens = args.contains("--zen-open") ? .open : .today
             if args.contains("--zen-manual") { sample.preferences.order = .manual }
             if args.contains("--zen-vortex") { sample.preferences.portalStyle = .vortex }

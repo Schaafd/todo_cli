@@ -15,7 +15,7 @@ struct TaskTitle: View {
             .overlay(alignment: .leading) {
                 if animate {
                     Text(item.title)
-                        .strikethrough(color: desk.terminal ? Color.jade : desk.scene.highlight)
+                        .strikethrough(color: desk.terminal ? Color.jade : desk.surfaceScene.highlight)
                         .mask(alignment: .leading) {
                             Rectangle().scaleEffect(x: drawn ? 1 : 0, y: 1, anchor: .leading)
                         }
@@ -46,7 +46,7 @@ struct CheckButton: View {
                 Group {
                     if desk.picking {
                         Image(systemName: picked ? "checkmark.square.fill" : "square")
-                            .font(.title2).foregroundStyle(desk.scene.highlight)
+                            .font(.title2).foregroundStyle(desk.surfaceScene.highlight)
                     } else if terminal {
                         Text("[\(item.status.mark)]").font(.system(.callout, design: .monospaced).weight(.semibold))
                             .foregroundStyle(item.done ? Color.jade : item.priority.tint)
@@ -54,7 +54,7 @@ struct CheckButton: View {
                     } else {
                         Image(systemName: item.status.symbol)
                             .font(.system(size: 24, weight: .light))
-                            .foregroundStyle(item.done ? desk.scene.highlight :
+                            .foregroundStyle(item.done ? desk.surfaceScene.highlight :
                                               item.status == .blocked ? Color.sun : .white.opacity(0.91))
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
@@ -156,7 +156,7 @@ struct CalmRow: View {
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     if let lead = item.alertLead {
-                        Image(systemName: "bell.fill").font(.caption).foregroundStyle(desk.scene.highlight)
+                        Image(systemName: "bell.fill").font(.caption).foregroundStyle(desk.surfaceScene.highlight)
                             .accessibilityLabel("Reminder · " + lead.title)
                             .accessibilityHidden(lead != .onTime)
                     }
@@ -185,8 +185,8 @@ struct CalmRow: View {
         .overlay(alignment: .bottom) { Divider().overlay(.white.opacity(0.14)).padding(.leading, 48) }
         .background {
             if selected && (wide || desk.picking || desk.keyboardSelection) {
-                RoundedRectangle(cornerRadius: 14).fill(desk.scene.highlight.opacity(0.13))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(desk.scene.highlight.opacity(0.52)))
+                RoundedRectangle(cornerRadius: 14).fill(desk.surfaceScene.highlight.opacity(0.13))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(desk.surfaceScene.highlight.opacity(0.52)))
             }
         }
     }
@@ -218,7 +218,7 @@ struct EmptyAgenda: View {
                         Button("Connect lists") { desk.show(.sync) }
                     }
                 }
-            }.font(.subheadline.weight(.medium)).tint(desk.terminal ? Color.jade : desk.scene.highlight)
+            }.font(.subheadline.weight(.medium)).tint(desk.terminal ? Color.jade : desk.surfaceScene.highlight)
                 .buttonStyle(.bordered).buttonBorderShape(.capsule)
         }.frame(maxWidth: .infinity).padding(.vertical, 26)
     }
@@ -244,7 +244,7 @@ struct ListHeading: View {
                             ZStack {
                                 Circle().stroke(.white.opacity(0.24), lineWidth: 2.6)
                                 Circle().trim(from: 0, to: agenda.listProgress)
-                                    .stroke(desk.scene.highlight, style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+                                    .stroke(desk.surfaceScene.highlight, style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
                                     .rotationEffect(.degrees(-90))
                             }.frame(width: 18, height: 18)
                             ViewThatFits(in: .horizontal) {
@@ -280,7 +280,7 @@ struct ListHeading: View {
                 }.accessibilityLabel("Sort, filter and select tasks")
                     .accessibilityShowsLargeContentViewer { Label("List options", systemImage: "slider.horizontal.3") }
             }
-        }.tint(desk.scene.highlight).padding(.leading, 13)
+        }.tint(desk.surfaceScene.highlight).padding(.leading, 13)
         .padding(.trailing, desk.picking ? 8 : 0)
     }
 }
@@ -296,7 +296,7 @@ struct FilterStrip: View {
             Button { desk.query = ""; desk.selectFirst() } label: {
                 Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
             }.accessibilityLabel("Clear filter")
-        }.padding(.leading, 12).tint(desk.terminal ? Color.jade : desk.scene.highlight)
+        }.padding(.leading, 12).tint(desk.terminal ? Color.jade : desk.surfaceScene.highlight)
     }
 }
 
@@ -328,10 +328,10 @@ struct CalmList: View {
                     if !wide {
                         GeometryReader { size in
                             let first = max(0, min(size.size.height, height - 25))
-                            LinearGradient(colors: [.clear, desk.scene.shade.opacity(opaque || library.settings.contrast ? 1 : 0.72)],
+                            LinearGradient(colors: [.clear, desk.surfaceScene.shade.opacity(opaque || library.settings.contrast ? 1 : 0.72)],
                                            startPoint: .top, endPoint: .bottom)
                                 .frame(height: 72).offset(y: first-40)
-                            desk.scene.shade.opacity(opaque || library.settings.contrast ? 1 : 0.72)
+                            desk.surfaceScene.shade.opacity(opaque || library.settings.contrast ? 1 : 0.72)
                                 .frame(height: max(0, size.size.height - first - 32) + 200).offset(y: first+32)
                         }
                     }

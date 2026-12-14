@@ -11,8 +11,26 @@ struct PortalPicker: View {
         Binding(get: { library.settings.portalPace ?? .natural },
                 set: { library.preference(\.portalPace, $0) })
     }
+    private var reveal: Binding<PortalReveal> {
+        Binding(get: { desk.revealStyle },
+                set: { library.preference(\.portalReveal, $0) })
+    }
+    private var destination: Sanctuary {
+        let next = desk.background(desk.lens == .today ? .week : .today, project: desk.project)
+        if next != desk.scene { return next }
+        return desk.scene == .tide ? .dune : .tide
+    }
 
     var body: some View {
+        Toggle("Vary backgrounds by list", isOn: Binding(
+            get: { library.settings.variesByList },
+            set: { enabled in
+                let old = desk.scene
+                library.preference(\.varyScenes, enabled)
+                desk.transition(from: old)
+            }
+        )).accessibilityIdentifier("vary-scenes")
+            .accessibilityHint("Use different scenes for each view. Backgrounds set for a specific list always take priority.")
         LabeledContent("Portal animation") {
             Picker("", selection: Binding(
                 get: { style }, set: { library.preference(\.portalStyle, $0) }
@@ -31,16 +49,23 @@ struct PortalPicker: View {
                     ForEach(PortalPace.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }.labelsHidden().pickerStyle(.menu).accessibilityIdentifier("portal-speed")
             }
+            if style.warps && PortalRefraction.useShader {
+                LabeledContent("Reveal background") {
+                    Picker("Reveal background", selection: reveal) {
+                        ForEach(PortalReveal.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }.labelsHidden().pickerStyle(.menu).accessibilityIdentifier("portal-reveal")
+                }
+            }
             Button { preview = true } label: {
                 HStack {
                     Label("Preview transition", systemImage: "play.circle")
                     Spacer()
-                    Text("\(style.duration(at: pace.wrappedValue), format: .number.precision(.fractionLength(1...2))) s")
+                    Text("\(style.duration(at: pace.wrappedValue, reveal: reveal.wrappedValue), format: .number.precision(.fractionLength(1...2))) s")
                         .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
                 }.frame(minHeight: 44)
             }.accessibilityIdentifier("preview-portal")
             .fullScreenCover(isPresented: $preview) {
-                PortalPreview(scene: desk.scene, style: style, pace: pace)
+                PortalPreview(scene: desk.scene, destination: destination, style: style, pace: pace, reveal: reveal)
             }
         }
     }
@@ -53,8 +78,10 @@ private struct PortalPreview: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.dynamicTypeSize) private var type
     let scene: Sanctuary
+    let destination: Sanctuary
     let style: PortalStyle
     @Binding var pace: PortalPace
+    @Binding var reveal: PortalReveal
     @State private var replay = UUID()
     @State private var ready = false
 
@@ -62,16 +89,28 @@ private struct PortalPreview: View {
         let controls = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10))
                                                 : AnyLayout(HStackLayout(spacing: 14))
         ZStack {
-            PortalSample(scene: scene, style: style, pace: pace, ready: ready && !reduced)
+            PortalSample(scene: scene, destination: destination, style: style, pace: pace,
+                         reveal: reveal, ready: ready && !reduced)
                 .ignoresSafeArea().id(replay)
             VStack {
                 HStack {
-                    Text(style.rawValue).font(.headline)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(style.rawValue).font(.headline)
+                        Text("\(scene.title) → \(destination.title)").font(.subheadline)
+                    }
                     Spacer()
                     SurfaceButton(symbol: "xmark", title: "Close preview") { dismiss() }
                         .keyboardShortcut(.cancelAction).accessibilityIdentifier("close-portal-preview")
                 }
                 Spacer()
+                if style.warps && PortalRefraction.useShader {
+                    Picker("Reveal background", selection: $reveal) {
+                        ForEach(PortalReveal.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented).frame(maxWidth: 360)
+                    .background(.black.opacity(0.45), in: Capsule())
+                    .accessibilityIdentifier("preview-reveal").padding(.bottom, 6)
+                }
                 controls {
                     Menu {
                         Picker("Animation speed", selection: $pace) {
@@ -98,6 +137,7 @@ private struct PortalPreview: View {
         .preferredColorScheme(.dark)
         .accessibilityAction(.escape) { dismiss() }
         .onChange(of: pace) { _, _ in replay = UUID() }
+        .onChange(of: reveal) { _, _ in replay = UUID() }
         .onChange(of: reduced) { _, active in if active { dismiss() } }
     }
 }
@@ -127,8 +167,10 @@ private struct PreviewArrival: UIViewControllerRepresentable {
 
 private struct PortalSample: View {
     let scene: Sanctuary
+    let destination: Sanctuary
     let style: PortalStyle
     let pace: PortalPace
+    let reveal: PortalReveal
     let ready: Bool
     @State private var progress = 0.0
 
@@ -136,10 +178,11 @@ private struct PortalSample: View {
         GeometryReader { geo in
             let wide = geo.size.width > geo.size.height * 0.74
             ZStack {
-                SceneArt(scene: scene == .tide ? .tarn : .tide, panorama: wide)
+                SceneArt(scene: destination, panorama: wide)
                 SceneArt(scene: scene, panorama: wide)
                     .modifier(PortalRefraction(style: style, origin: style.focalPoint(.center),
-                                               size: geo.size, outgoing: true, completion: false, amount: progress))
+                                               size: geo.size, outgoing: true, completion: false, amount: progress,
+                                               reveal: reveal))
             }
         }
         .overlay {
@@ -151,7 +194,7 @@ private struct PortalSample: View {
             guard ready else { return }
             await Task.yield()
             guard !Task.isCancelled else { return }
-            withAnimation(style.animation(at: pace)) { progress = 1 }
+            withAnimation(style.animation(at: pace, reveal: reveal)) { progress = 1 }
         }
     }
 }
@@ -173,9 +216,10 @@ struct SoundView: View {
         }
     }
     private var preview: Sanctuary {
-        var settings = library.settings
-        if scope != .list { settings.assign(nil, to: .list, project: desk.project, lens: desk.lens) }
-        return settings.scene(for: scope == .general ? nil : desk.project, lens: desk.lens, plus: library.hasPlus)
+        if scope == .list { return desk.scene }
+        if let choice, library.hasPlus || !choice.premium { return choice }
+        let base = library.settings.landscape
+        return library.hasPlus || !base.premium ? base : .tarn
     }
 
     var body: some View {
@@ -194,8 +238,11 @@ struct SoundView: View {
                     }.accessibilityIdentifier("inherit-scene")
                 }
                 SceneGallery(selected: choice, initial: preview.pack) { set($0) }.id(scope)
-                if preview != desk.scene {
-                    Text("This list has its own background. It will keep using \(desk.scene.title).")
+                if library.settings.variesByList && scope != .list {
+                    Text("All open uses the base scene. Other views use variations until you choose a background for This list.")
+                        .font(.footnote).foregroundStyle(Color.dim)
+                } else if preview != desk.scene {
+                    Text("This list will keep using \(desk.scene.title).")
                         .font(.footnote).foregroundStyle(Color.dim)
                 }
                 Divider()
@@ -215,7 +262,9 @@ struct SoundView: View {
             Text(scopeName).font(.subheadline.weight(.medium))
             HStack {
                 Text(preview.title).font(.system(.title, design: .serif))
-                if choice == nil { Text("Inherited").font(.caption.italic()) }
+                if choice == nil {
+                    Text(scope == .list && library.settings.variesByList ? "Automatic" : "Inherited").font(.caption.italic())
+                }
             }
             if choice?.premium == true && !library.hasPlus {
                 Text("Your Plus selection is saved.").font(.footnote)

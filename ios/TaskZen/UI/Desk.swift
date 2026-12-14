@@ -59,6 +59,7 @@ final class Desk: ObservableObject {
     private var sampleProgress: Double?
     #endif
     @Published var previousScene: Sanctuary?
+    private var arrivedFrom: Sanctuary?
     @Published var reveal: Double = 1
     @Published var picking = false
     @Published var picked: Set<Int> = []
@@ -86,11 +87,21 @@ final class Desk: ObservableObject {
     }
 
     func background(_ lens: Lens, project: String?) -> Sanctuary {
-        library.settings.scene(for: project, lens: lens, plus: library.hasPlus)
+        if lens == self.lens && project == self.project { return scene }
+        return library.settings.scene(for: project, lens: lens, plus: library.hasPlus, avoiding: scene)
     }
-    var scene: Sanctuary { background(lens, project: project) }
+    var scene: Sanctuary {
+        library.settings.scene(for: project, lens: lens, plus: library.hasPlus, avoiding: arrivedFrom)
+    }
+    // Include the old tint in the outgoing image. Otherwise the sheet of
+    // color behind the rows changes before the water even lands.
+    var surfaceScene: Sanctuary {
+        if let previousScene, portalFrame == nil && reveal == 0 { return previousScene }
+        return scene
+    }
     var motion: PortalStyle { reduceMotion ? .off : (library.settings.portalStyle ?? .prism) }
     var pace: PortalPace { library.settings.portalPace ?? .natural }
+    var revealStyle: PortalReveal { library.settings.portalReveal ?? .flow }
     // Animate edits on the list, never on individual inserted or removed
     // rows. A portal needs a complete destination image on the first frame.
     var taskEditAnimation: Animation? {
@@ -141,6 +152,7 @@ final class Desk: ObservableObject {
     func choose(_ view: Lens, project name: String? = nil, filter: String = "", origin: UnitPoint = .center) {
         let old = scene
         let traveling = project != name || lens != view || query != filter
+        if project != name || lens != view { arrivedFrom = old }
         if traveling { clearFinishes() }
         keyboardSelection = false
         project = name
@@ -186,7 +198,7 @@ final class Desk: ObservableObject {
             return
         }
         #endif
-        let curve = motion.animation(at: pace)
+        let curve = motion.animation(at: pace, reveal: revealStyle)
         withAnimation(curve, completionCriteria: .logicallyComplete) {
             reveal = 1
         } completion: { [weak self] in
@@ -203,19 +215,19 @@ final class Desk: ObservableObject {
     }
 
     #if DEBUG && targetEnvironment(simulator)
-    func previewPortal(at fraction: Double) {
+    func previewPortal(at fraction: Double, switchLists: Bool = false) {
         guard library.isPreview, !reduceMotion else { return }
         sampleProgress = fraction
-        if terminal {
-            // Terminal has a solid background. Switch actual rows, in both
-            // directions, so a frozen fade cannot hide behind a correct count.
+        if terminal || switchLists {
+            // Switch actual rows in both directions and use the same scenery
+            // rule as a real launch, including the user's chosen reveal.
             choose(lens == .today ? .open : .today)
             return
         }
         let old = scene
         // Exercise the same destination layout, capture and shader as a
         // normal switch. Only the animation clock is frozen for CI.
-        library.preference(\.landscape, .aurora)
+        library.change { $0.preferences.assign(.aurora, to: .list, project: project, lens: lens) }
         transition(from: old, traveling: true)
     }
     #endif

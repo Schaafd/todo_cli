@@ -13,6 +13,8 @@ struct Preferences: Equatable, Codable {
     var lists: [String: Sanctuary]?
     var portalStyle: PortalStyle?
     var portalPace: PortalPace?
+    var portalReveal: PortalReveal?
+    var varyScenes: Bool?
     var board: Bool?
     var chime = true
     var haptics = true

@@ -188,6 +188,10 @@ case "$1" in
             capture Drop --zen-transition --zen-ripple --zen-fall
             capture Impact --zen-transition --zen-ripple --zen-impact
             capture Ripple --zen-transition --zen-ripple
+            capture Wave --zen-transition --zen-ripple --zen-switch
+            capture After --zen-transition --zen-ripple --zen-switch --zen-after
+            capture Arrived --zen-transition --zen-ripple --zen-switch --zen-after --zen-arrived
+            capture AllOpen --zen-open
             capture Terminal-Open --zen-terminal --zen-open
             capture Terminal-ToOpen --zen-terminal --zen-transition --zen-ripple --zen-fall
             capture Terminal-ToToday --zen-terminal --zen-open --zen-transition --zen-ripple --zen-fall
@@ -198,6 +202,10 @@ case "$1" in
             capture Inner-Projects --zen-projects
             capture Inner-Aurora --zen-scene=Aurora
             capture Inner-Ripple --zen-transition --zen-ripple
+            capture Inner-Wave --zen-transition --zen-ripple --zen-switch
+            capture Inner-After --zen-transition --zen-ripple --zen-switch --zen-after
+            capture Inner-Arrived --zen-transition --zen-ripple --zen-switch --zen-after --zen-arrived
+            capture Inner-AllOpen --zen-open
             capture Inner-Board --zen-board --zen-scene=Terraces
             pose 0
         fi

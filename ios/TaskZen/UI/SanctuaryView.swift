@@ -25,7 +25,7 @@ struct Wordmark: View {
                 }.accessibilityLabel("Review sync")
             }
             SurfaceButton(symbol: sound.playing ? "waveform" : "music.note", title: sound.engaged ? "Pause soundscape" : "Play soundscape",
-                          tint: sound.playing ? desk.scene.highlight : .white, filled: sound.playing) {
+                          tint: sound.playing ? desk.surfaceScene.highlight : .white, filled: sound.playing) {
                 sound.toggle(desk.scene, mix: library.settings.mix)
             }.contextMenu {
                 Button("Soundscapes", systemImage: "waveform") { desk.show(.listening) }
@@ -130,8 +130,8 @@ struct Dock: View {
             Button { desk.show(.quick) } label: {
                 Image(systemName: "plus").font(.system(size: 25, weight: .medium)).foregroundStyle(Color.ink)
                     .frame(width: compact ? 51 : 59, height: compact ? 51 : 59)
-                    .zenGlass(Circle(), tint: desk.scene.highlight, prominent: true)
-                    .shadow(color: desk.scene.highlight.opacity(0.16), radius: 12, y: 4)
+                    .zenGlass(Circle(), tint: desk.surfaceScene.highlight, prominent: true)
+                    .shadow(color: desk.surfaceScene.highlight.opacity(0.16), radius: 12, y: 4)
             }
             .buttonStyle(.plain).accessibilityLabel("Add task").accessibilityIdentifier("quick")
             .contextMenu {
@@ -194,7 +194,7 @@ struct BulkActions: View {
             }
         }
         .disabled(desk.picked.isEmpty)
-        .buttonStyle(.bordered).tint(desk.scene.highlight).padding(.vertical)
+        .buttonStyle(.bordered).tint(desk.surfaceScene.highlight).padding(.vertical)
     }
     private func bulk(_ label: String, change: (inout Item) -> Void) {
         if library.edit(label, { book in
@@ -233,12 +233,12 @@ struct SanctuaryView: View {
                     if let item = desk.selection.flatMap({ library.book.items[$0] }) {
                         VStack(spacing: 9) {
                             Text("IN VIEW").tracking(2.5).font(.caption2.weight(.medium))
-                                .foregroundStyle(desk.scene.highlight)
+                                .foregroundStyle(desk.surfaceScene.highlight)
                             Text(item.title).font(.system(.title3, design: .serif))
                                 .multilineTextAlignment(.center).lineLimit(2)
                             Button("View details") { desk.show(.details(item.id)) }
                                 .accessibilityIdentifier("wide-details-\(item.id)")
-                                .font(.subheadline).tint(desk.scene.highlight).frame(minHeight: 44)
+                                .font(.subheadline).tint(desk.surfaceScene.highlight).frame(minHeight: 44)
                         }.padding(.horizontal).padding(.bottom, 16)
                     }
                     if desk.picking { BulkActions() } else { Dock(compact: size.width < 686) }
@@ -253,7 +253,7 @@ struct SanctuaryView: View {
                     }.padding(.horizontal, 28).padding(.top, 18)
                     CalmList(agenda: agenda, height: 0, wide: true).id(scopeID)
                 }
-                .background(desk.scene.shade.opacity(library.settings.contrast ? 1 : 0.90))
+                .background(desk.surfaceScene.shade.opacity(library.settings.contrast ? 1 : 0.90))
                 .clipShape(RoundedRectangle(cornerRadius: 29, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 29, style: .continuous).strokeBorder(.white.opacity(0.12)))
                 .padding(.trailing, 10).padding(.vertical, 10)
