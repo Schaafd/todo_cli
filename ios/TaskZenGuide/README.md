@@ -37,7 +37,7 @@ With recent Apple Command Line Tools on a Mac, run this to build and open an int
 ./ios/TaskZenTools/mac-preview.sh
 ```
 
-The preview uses sample tasks and simulated Plus access in memory, so you can try a project, complete a task or start a focus session without changing your own lists. Purchases, notifications and sync are disabled. The preview uses the iPhone portal effects when the Metal compiler is installed. With Command Line Tools alone it uses a soft fade. You can also [load the matching Mac shader](Testing.md#check-portal-motion) from a successful build. Quit and reopen to reset. You can reopen it from `dist/TaskZen/Task Zen Preview.app`. This is a local build for the Mac that compiled it.
+The preview uses sample tasks and simulated Plus access in memory, so you can try a project, complete a task or start a focus session without changing your own lists. Drag the window narrower for a phone layout or wider for two panes. Try **Import & export → Import → Try a sample file** or **Focus → My songs → Choose sample songs**. Purchases, notifications, real files, your music library and sync are disabled. The preview uses the iPhone portal effects when the Metal compiler is installed. With Command Line Tools alone it uses a soft fade. You can also [load the matching Mac shader](Testing.md#check-portal-motion) from a successful build. Quit and reopen to reset. You can reopen it from `dist/TaskZen/Task Zen Preview.app`. This is a local build for the Mac that compiled it.
 
 ## Run on iPhone
 

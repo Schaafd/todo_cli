@@ -1,6 +1,6 @@
 # Task Zen privacy policy
 
-Effective December 13, 2026 · [Task Zen guide](README.md)
+Effective December 14, 2026 · [Task Zen guide](README.md)
 
 Task Zen works without a Task Zen account. The app stores tasks, notes, preferences, search history you save, focus data, undo history and local snapshots in its own storage on your device. There is no developer-operated task server, advertising, analytics SDK or cross-app tracking. The app processes natural-language entry and batch splitting on the device.
 
@@ -10,13 +10,17 @@ Task Zen works without a Task Zen account. The app stores tasks, notes, preferen
 
 **Siri and Shortcuts** can process spoken or typed requests. Apple handles speech and assistant processing under your device settings. Task Zen provides task titles, projects and task results to the actions you run. Other steps in a shortcut can use those results. Actions require device authentication. **Spotlight** indexing is optional and local to each device. It includes open task titles, project names, display numbers and match identifiers. Task notes are excluded. Turn off **Settings → Siri & Search → Show open tasks in Spotlight** to remove those entries.
 
-**Soundscapes** are bundled. If you enable playback while locked, iOS can show the mix title and artist in Now Playing. Task and project names stay out of playback information.
+**Built-in soundscapes** are bundled. If you enable playback while locked, iOS can show the mix title and artist in Now Playing. Task and project names stay out of playback information.
+
+**My songs** is optional. The Music picker needs Media & Apple Music permission. Task Zen saves the titles, artists and identifiers you choose in local preferences and snapshots. You can remove a saved pick without changing your library. Only songs you select enter the app’s playback queue. Removing Music access in iOS Settings stops future library playback. Saved choices remain until removed.
 
 ## What leaves the device
 
 | Feature you choose | What happens |
 | --- | --- |
 | Files and iCloud Drive | Task Zen reads and writes project Markdown in your chosen folder. It can include titles, notes, assignments, schedules, project metadata, links and opaque reminder match keys. Your Files provider handles transfer, storage and sharing. Anyone with access to that folder may read the projects. |
+| Import and export | Import reads one file for a preview. Confirmed tasks can sync to connected projects. Exports can contain readable titles, notes, schedules and assignments. The chosen destination controls storage and sharing. Exports exclude account data, music choices and sync identifiers. |
+| Music and song links | Apple may stream songs you play through Music. Links are saved as song identifiers without tracking parameters. Tapping a link opens the song in Apple Music, Spotify or a browser. Those services handle playback and account information. Task Zen sends no task data to them. |
 | Apple Reminders | Two-way sync needs full Reminders access. The app reads list names to let you choose a destination. It reads and writes reminders for projects you connect. A paired list can contain titles, a shared description or notes, due dates and times, compatible alerts, priority and completion state. Other people with access to a shared list can see that content. |
 | Notifications | Task Zen gives iOS the title and timing of scheduled local alerts. The system can show previews on the Lock Screen. You can hide previews or disable notifications in Settings. |
 | Task Zen Plus | Apple processes payments and provides signed transaction information to the app through StoreKit. Task Zen uses that information on the device to check access. Task Zen does not send task text to the App Store with a purchase or receive your payment card details. |

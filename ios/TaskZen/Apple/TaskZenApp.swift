@@ -48,6 +48,14 @@ struct TaskZenApp: App {
                 .environmentObject(library)
                 .environmentObject(desk)
                 .environmentObject(desk.sound)
+                #if ZEN_PREVIEW && targetEnvironment(macCatalyst)
+                .onAppear {
+                    // Allow both phone and expanded layouts in the standalone sample.
+                    for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                        scene.sizeRestrictions?.minimumSize = CGSize(width: 320, height: 540)
+                    }
+                }
+                #endif
                 #if DEBUG && targetEnvironment(simulator)
                 .task {
                     let flags = ProcessInfo.processInfo.arguments

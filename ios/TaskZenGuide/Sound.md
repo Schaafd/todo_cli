@@ -1,6 +1,6 @@
 # Sound in Task Zen
 
-All audio is bundled and available offline on the free plan. No account, subscription or streaming service is needed. The recordings below are separate from the software license.
+The 16 built-in tracks and four chimes play offline on the free plan. [My songs](README.md#my-songs) also lets you choose music from your library and save Apple Music and Spotify song links. The recordings below are separate from the software license.
 
 ## Classical recordings
 
@@ -30,7 +30,7 @@ The [National Park Service Sound Gallery](https://www.nps.gov/subjects/sound/gal
 
 ## Original audio and rebuilding
 
-First light, Under the canopy, Blue hour, Slow horizons and the Bloom chime come from [compose.py](../TaskZenTools/compose.py). The Bowl and Drop chimes are synthesized by [soundscapes.py](../TaskZenTools/soundscapes.py).
+First light, Under the canopy, Blue hour, Slow horizons and the Bloom chime come from [compose.py](../TaskZenTools/compose.py). The Check, Bowl and Drop chimes are synthesized by [soundscapes.py](../TaskZenTools/soundscapes.py).
 
 The audio files are checked in. To reauthor them, install FFmpeg, put the originals from the table in one directory using the source filenames shown, then run these commands at the repository root. The scripts replace their own outputs under `ios/TaskZen/Media/`.
 

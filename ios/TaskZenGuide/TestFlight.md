@@ -6,9 +6,13 @@ This beta is invitation only. You can test sync on an iPhone without Xcode, a ca
 2. On your iPhone, open the invitation for **Task Zen – Calm To-Do Lists**. Tap **View in TestFlight**, accept the invitation and tap **Install**. If you already accepted, open TestFlight, find Task Zen under Apps and tap **Update**. Keep the existing installation to preserve its local data.
 3. Open **Task Zen**. It starts with a local workspace. Each connection below has its own preview and confirmation.
 
-## Try Task Zen 1.3
+## Try Task Zen 1.4
 
-In Calm, go to **… → Settings → Portal animation**. Choose **Tidal ripple**, set **Speed → Natural**, then tap **Preview transition**. The preview uses the scenery alone so you can watch the drop without changing lists or editing tasks.
+**Update in place.** This build includes the timestamp fix for shared tasks. If your phone and Mac are already connected, keep the pairing and [try a second sync](#use-an-existing-test-project). You can test the rest locally.
+
+### Watch the background change
+
+In Calm, go to **… → Settings → Portal animation**. Turn on **Vary backgrounds by list**, choose **Tidal ripple**, set **Speed → Natural**, then tap **Preview transition**. The preview uses the scenery alone so you can watch the drop without changing lists or editing tasks.
 
 <p>
   <img src="images/Tidal-Drop.jpg" width="31%" alt="A clear drop falls toward the tree in Stillwater">
@@ -18,13 +22,19 @@ In Calm, go to **… → Settings → Portal animation**. Choose **Tidal ripple*
 
 The iPhone 17 simulator shows the fall, splash and spreading wave during a list transition. [See it across both panes on Duo](images/Tidal-Duo.jpg) or [watch all four effects](images/Portals.mp4).
 
-1. **Choose a pace.** In the preview, change **Natural** to **Brisk** or **Unhurried**. The preview plays again and saves the speed. Use **Replay** to watch again. Close the preview to try **Prism warp**, **Vortex**, **Soft fade** or **Off**. iOS **Reduce Motion** takes priority over these choices.
-2. **Switch lists.** [Give two lists different backgrounds](README.md#try-a-transition). Try scrolling, switching again or opening a task while the water is moving. On Duo, open or fold the phone mid-transition. You should stay on the selected list.
-3. **Check the rows.** In Terminal mode, switch from **Today** to **All open** and back. The titles should match the new list immediately, even while the drop is falling.
-4. **Finish a test task.** The checkmark should change immediately and a smaller ripple should start there. This effect has its own **Ripple** switch under **When a task is done**.
+1. **Compare the reveals.** Choose **With motion** to reveal the next background as it travels. Switch to **After motion** to let the water settle before the new scene fades in. Try both during the preview. Then switch from Today to All open and check that the destination stays visible.
+2. **Choose a pace.** In the preview, change **Natural** to **Brisk** or **Unhurried**. The preview plays again and saves the speed. Use **Replay** to watch again. Close the preview to try **Prism warp**, **Vortex**, **Soft fade** or **Off**. iOS **Reduce Motion** takes priority over these choices.
+3. **Switch lists.** [Give two lists different backgrounds](README.md#try-a-transition). Try scrolling, switching again or opening a task while the water is moving. On Duo, open or fold the phone mid-transition. You should stay on the selected list.
+4. **Check the rows.** In Terminal mode, switch from **Today** to **All open** and back. The titles should match the new list immediately, even while the drop is falling.
+### Try the other changes
+
+1. **Finish a test task.** Check a task in Today and watch the line cross it. Listen for the Check chime. After a brief pause the row should disappear. In **Today → sliders → Keep completed in Today**, bring it back. Reopen it with one tap and try the same steps in Terminal. You can change the behavior and sound in **Settings → When a task is done**.
+2. **Tap the Focus dial.** Tap **25:00** once to start and again to pause. Close the sheet, switch mode and return to Focus. Tap the circle again to resume. Choose **End session** to log whole minutes or discard the time.
+3. **Play a song.** Open **Focus → My songs → Choose from Apple Music**. Pick two songs, play one and pause it. Open **Soundscapes → My songs** and look for the same choices. Add a Spotify song with **Add a song link** and open it. You may need to tap Play in Spotify. Remove one pick and confirm it remains in your music library.
+4. **Try a file.** Save [Daytrip.csv](examples/Daytrip.csv) to Files. Choose **… → Import & export → Import**. Preview three tasks in Daytrip with one complete. Use a new test project if that name is taken. Connected folders and lists can receive imported tasks. Confirm only if you want the sample. Export the full project as JSON outside your synced folder, preview it again, then cancel. Expect three duplicates to be skipped. Tap **… → Undo** to reverse the original import before making another edit. [Format guide](README.md#import-and-export)
 5. **Check sync.** In **… → Sync & backup**, check the project name above your Reminders list. If it matches, use **Sync now**. For a new connection, follow [the trial steps below](#use-an-existing-test-project).
 
-## Try the new controls
+## Check the existing controls
 
 1. **Sound** · In Calm, tap the music note. Press Volume Up and check the route in **… → Soundscapes**. Mix **Classical → Gymnopédie No. 1** with **Nature → Rain & distant thunder**. Remove the music layer to hear rain alone. Turn on **Keep playing when locked**, test the Lock Screen controls, then unplug headphones and check that playback pauses.
 2. **Completion** · In **… → Settings → When a task is done**, preview Bowl and Drop. Complete a disposable task with Silent Mode on and off. Try **Chime in Silent Mode** with the mix paused.
@@ -40,7 +50,7 @@ If the Task Zen folder and trial list are already set up, **skip creation**. The
 1. On the Mac, run `todo-zen info`, then `todo-zen --plain list --project trial --all`. Check the trial tasks in **Reminders → Task Zen Test**. Wait until iCloud Drive and Reminders have delivered them to the iPhone.
 2. On the iPhone, open **Task Zen → … → Sync & backup**. If the folder is already connected, use **Sync now**. Otherwise choose **Choose a folder in Files → iCloud Drive → Task Zen**. Select the parent of `projects`. Review the incoming rows and tap **Connect and sync**. Use **Keep Downloaded** in Files.
 3. Under **Choose a Reminders list**, grant full access. Check that **Preview two-way sync** stays disabled until you choose both **Project → Trial** and **List → Task Zen Test**. Preview and check both names. With two identical tasks on each side and one extra completed task in Trial, expect 2 identical pairs, 1 outgoing and 0 incoming. Confirm, then verify the list appears under **Reminders · Trial**. If already paired correctly, use **Sync now**. Use one phone for this pairing.
-4. On the Mac, run `todo-zen tui` and filter by `#trial`. After each test below, return to Task Zen to sync, wait for iCloud, then press `r` in the terminal. Look for a single copy in all three places.
+4. On the Mac, run `todo-zen tui` and filter by `#trial`. After each test below, return to Task Zen to sync, wait for iCloud, then press `r` in the terminal. Look for a single copy in all three places. Complete a disposable task, note the completion time and sync again without editing. The timestamp should stay put. Check for unexpected conflict prompts, duplicate tasks or a second write when nothing changed. The app can show **Up to date** on an unchanged sync.
 
 | Start here | Try this | Check the other two |
 | --- | --- | --- |
