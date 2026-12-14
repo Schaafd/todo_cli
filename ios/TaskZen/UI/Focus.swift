@@ -7,6 +7,7 @@ struct FocusView: View {
     @State private var minutes = 25
     @State private var selection: Int?
     @State private var stop = false
+    @State private var prepared = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var breathe = false
 
@@ -37,6 +38,57 @@ struct FocusView: View {
             .accessibilityValue(durationName(minutes))
     }
 
+    // The dial and the text buttons share one clock. A second tap pauses
+    // without discarding elapsed time or logging a partial session.
+    private func toggleClock() {
+        let now = Date.now
+        library.change { vault in
+            if let session = vault.session {
+                if session.left(at: now) == 0 { try vault.endFocus(now: now, record: true) }
+                else { vault.session?.toggle(at: now) }
+            } else {
+                let task = selection.flatMap { vault.book.items[$0] }
+                guard selection == nil || task?.open == true else {
+                    throw ZenError("Choose an open task or use Open focus.")
+                }
+                vault.session = FocusSession(minutes: minutes, task: task, now: now)
+            }
+        }
+    }
+
+    private func dial(_ session: FocusSession?) -> some View {
+        let running = session?.end != nil
+        let action = session == nil ? "Start" : running ? "Pause" : "Resume"
+        return TimelineView(.animation(minimumInterval: 1, paused: !running)) { frame in
+            let seconds = Int(ceil(session?.left(at: frame.date) ?? Double(minutes * 60)))
+            let total = session?.planned ?? minutes * 60
+            Button(action: toggleClock) {
+                ZStack {
+                    Circle().fill(.black.opacity(0.24)).overlay(Circle().stroke(.white.opacity(0.38)))
+                    Circle().inset(by: 8).stroke(.white.opacity(0.5), lineWidth: 0.7)
+                        .scaleEffect(!reduced && breathe && running ? 0.91 : 1)
+                    Circle().trim(from: 0, to: 1 - Double(seconds) / Double(max(total, 1)))
+                        .stroke(desk.scene.highlight, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    VStack(spacing: 12) {
+                        Text(String(format: "%02d:%02d", seconds/60, seconds%60))
+                            .font(.system(size: 56, weight: .light, design: .rounded)).monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.5)
+                        Label(action, systemImage: running ? "pause.fill" : "play.fill")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(desk.scene.highlight)
+                    }
+                    .padding(.horizontal, 22)
+                }
+                .frame(maxWidth: 270).aspectRatio(1, contentMode: .fit).contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(action + " focus timer")
+            .accessibilityValue(Duration.seconds(seconds).formatted(.units(allowed: [.minutes, .seconds], width: .wide)))
+            .accessibilityIdentifier("focus-dial")
+        }
+        .padding(.horizontal, 14)
+    }
+
     var body: some View {
         ZStack {
             Scenery().ignoresSafeArea()
@@ -55,32 +107,11 @@ struct FocusView: View {
                             }
                         }.tint(.white)
                     }
-                    TimelineView(.periodic(from: .now, by: 1)) { frame in
-                        let seconds = Int(ceil(session?.left(at: frame.date) ?? Double(minutes * 60)))
-                        let total = session?.planned ?? minutes * 60
-                        ZStack {
-                            Circle().fill(.black.opacity(0.24)).overlay(Circle().stroke(.white.opacity(0.38)))
-                            Circle().inset(by: 8).stroke(.white.opacity(0.5), lineWidth: 0.7)
-                                .scaleEffect(!reduced && breathe && session?.end != nil ? 0.91 : 1)
-                            Circle().trim(from: 0, to: 1-Double(seconds)/Double(max(total, 1)))
-                                .stroke(desk.scene.highlight, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                                .rotationEffect(.degrees(-90))
-                            VStack(spacing: 10) {
-                                Text(String(format: "%02d:%02d", seconds/60, seconds%60))
-                                    .font(.system(size: 56, weight: .light, design: .rounded)).monospacedDigit()
-                                    .lineLimit(1).minimumScaleFactor(0.66)
-                                    .accessibilityLabel(Duration.seconds(seconds).formatted(.units(
-                                        allowed: [.minutes, .seconds], width: .wide)))
-                                Text(session == nil ? "READY" : session?.end == nil ? "PAUSED" : "FOCUS")
-                                    .font(.caption).tracking(3)
-                            }
-                        }.frame(maxWidth: 270).aspectRatio(1, contentMode: .fit).padding(.horizontal, 14)
-                    }
+                    dial(session)
                     if let session {
                         HStack(spacing: 14) {
-                            Button(session.end == nil ? "Resume" : "Pause") {
-                                library.change { $0.session?.toggle() }
-                            }.buttonStyle(.borderedProminent).foregroundStyle(Color.ink)
+                            Button(session.end == nil ? "Resume" : "Pause", action: toggleClock)
+                                .buttonStyle(.borderedProminent).foregroundStyle(Color.ink)
                             Button("End session") { stop = true }.buttonStyle(.bordered)
                         }.controlSize(.large)
                     } else {
@@ -88,11 +119,8 @@ struct FocusView: View {
                             HStack(spacing: 20) { durationMenu; adjustment }.fixedSize(horizontal: true, vertical: false)
                             VStack(spacing: 8) { durationMenu; adjustment }
                         }
-                        Button("Start focus") {
-                            library.change {
-                                $0.session = FocusSession(minutes: minutes, task: selection.flatMap { library.book.items[$0] })
-                            }
-                        }.buttonStyle(.borderedProminent).foregroundStyle(Color.ink)
+                        Button("Start focus", action: toggleClock)
+                            .buttonStyle(.borderedProminent).foregroundStyle(Color.ink)
                             .controlSize(.large).accessibilityIdentifier("start-focus")
                     }
                     Button {
@@ -111,6 +139,8 @@ struct FocusView: View {
         }
         .navigationTitle("Focus").navigationBarTitleDisplayMode(.inline)
         .onAppear {
+            guard !prepared else { return }
+            prepared = true
             minutes = library.settings.focusMinutes
             selection = desk.selection.flatMap { library.book.items[$0]?.open == true ? $0 : nil }
             if !reduced { withAnimation(.easeInOut(duration: 4.5).repeatForever(autoreverses: true)) { breathe = true } }

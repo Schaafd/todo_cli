@@ -372,6 +372,22 @@ final class FlowTests: XCTestCase {
         app.launchArguments = ["--zen-sample", "-AppleLanguages", "(en)"]
         app.launch()
         tap(app, "focus")
+        let dial = app.buttons["focus-dial"]
+        XCTAssertTrue(dial.waitForExistence(timeout: 8))
+        XCTAssertTrue(dial.isHittable)
+        XCTAssertEqual(dial.label, "Start focus timer")
+        XCTAssertTrue((dial.value as? String)?.contains("25") == true)
+        capture("Focus", in: app)
+        dial.tap()
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 6))
+        XCTAssertEqual(dial.label, "Pause focus timer")
+        dial.tap()
+        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 6))
+        XCTAssertEqual(dial.label, "Resume focus timer")
+        dial.tap()
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 6))
+        tap(app, "End session")
+        tap(app, "Discard time")
         let duration = app.descendants(matching: .any)["focus-duration"].firstMatch
         XCTAssertTrue(duration.waitForExistence(timeout: 8))
         duration.tap()
