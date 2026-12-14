@@ -201,6 +201,7 @@ private struct ImportReview: View {
     @State private var reviewed: Request?
     @State private var problem: String?
     @State private var confirm = false
+    @State private var importing = false
     let source: ImportSource
 
     private var request: Request {
@@ -256,7 +257,17 @@ private struct ImportReview: View {
             }
         }
         .navigationTitle("Review import").navigationBarTitleDisplayMode(.inline)
+        .disabled(importing)
+        .interactiveDismissDisabled(importing)
+        .navigationBarBackButtonHidden(importing)
+        .overlay {
+            if importing {
+                ProgressView("Adding tasks…").padding(24)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+            }
+        }
         .task(id: next) {
+            guard !importing else { return }
             confirm = false
             problem = nil
             review = nil
@@ -327,9 +338,11 @@ private struct ImportReview: View {
             library.error = "The workspace changed. Review the preview again."
             return
         }
-        let revision = library.revision
-        let label = plan.rows.count == 1 ? "Imported 1 task" : "Imported \(plan.rows.count) tasks"
-        if library.edit(label, { try plan.insert(into: &$0, revision: revision) }) {
+        let panel = desk.panel?.id
+        importing = true
+        Task {
+            defer { importing = false }
+            guard await library.importTasks(plan), desk.panel?.id == panel else { return }
             if let first = plan.rows.first { desk.revealItem(first.id) }
             desk.panel = nil
         }

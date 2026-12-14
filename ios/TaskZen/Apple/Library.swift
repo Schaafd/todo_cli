@@ -132,10 +132,18 @@ final class Library: ObservableObject {
     /// Publish only after the complete snapshot is on disk.
     private func commit(_ candidate: Vault) throws {
         guard blocked == nil else { throw ZenError("Recover the local workspace before making changes.") }
+        publish(try Self.written(candidate, replacing: vault, on: disk))
+    }
+
+    nonisolated private static func written(_ candidate: Vault, replacing old: Vault, on disk: VaultDisk?) throws -> Vault {
         var next = candidate
-        let projects = Set(next.book.pages.keys).subtracting(vault.book.pages.keys)
+        let projects = Set(next.book.pages.keys).subtracting(old.book.pages.keys)
         next.preferences.assignLandscapes(to: projects)
         try disk?.persist(next)
+        return next
+    }
+
+    private func publish(_ next: Vault) {
         let changed = vault.book != next.book || vault.routes != next.routes || vault.drive != next.drive
         let sessionChanged = vault.session != next.session
         let indexChanged = vault.preferences.spotlight != next.preferences.spotlight
@@ -153,7 +161,7 @@ final class Library: ObservableObject {
 
     private func transaction(bookValidated: Bool = false, _ body: (inout Vault) throws -> Void) -> Bool {
         do {
-            guard !busyWriting else { throw ZenError("Finishing a sync. Try that change again in a moment.") }
+            guard !busyWriting else { throw ZenError("Finishing a save. Try that change again in a moment.") }
             var candidate = vault
             try body(&candidate)
             guard candidate != vault else { return true }
@@ -186,18 +194,59 @@ final class Library: ObservableObject {
                     !(edit.before[item.id] == nil && successors.contains(item.id))
             }) { throw ZenError("Adding subtasks requires Task Zen Plus. Your existing tasks are safe.") }
         }
-        if saved && revision != previous, let edit = vault.history.last {
-            inform(label, undo: true)
-            if edit.after.values.contains(where: { item in
-                guard item.open, item.alertLead != nil, let when = item.alertInstant, when > Date.now else { return false }
-                let old = edit.before[item.id]
-                return old?.open != true || old?.alertInstant != when
-            }) {
-                if alerts.access == .off { inform("Saved · Enable notifications in Settings for alerts", undo: true) }
-                else if alerts.access == .unknown { alerts.refresh(vault, request: true) }
-            }
-        }
+        if saved && revision != previous { announceEdit(label) }
         return saved
+    }
+
+    private func announceEdit(_ label: String) {
+        guard let edit = vault.history.last else { return }
+        inform(label, undo: true)
+        if edit.after.values.contains(where: { item in
+            guard item.open, item.alertLead != nil, let when = item.alertInstant, when > Date.now else { return false }
+            let old = edit.before[item.id]
+            return old?.open != true || old?.alertInstant != when
+        }) {
+            if alerts.access == .off { inform("Saved · Enable notifications in Settings for alerts", undo: true) }
+            else if alerts.access == .unknown { alerts.refresh(vault, request: true) }
+        }
+    }
+
+    /// Reserve the same exclusive write window as sync. Validation, undo
+    /// construction, encoding and disk I/O can take time on a full-size file.
+    /// Once confirmed, finish even if the sheet is closed during the write.
+    func importTasks(_ plan: TaskImport) async -> Bool {
+        guard !working, !busyWriting, blocked == nil, review == nil else {
+            error = "Finish saving, recovery or sync review before importing."
+            return false
+        }
+        guard hasPlus || !plan.requiresPlus else {
+            error = "Import as separate tasks or use Plus to add subtasks."
+            return false
+        }
+        let label = plan.rows.count == 1 ? "Imported 1 task" : "Imported \(plan.rows.count) tasks"
+        let snapshot = vault, repository = disk, current = revision
+        busyWriting = true
+        working = true
+        defer {
+            busyWriting = false
+            working = false
+            if queued || revision != current { queued = false; scheduleSync() }
+        }
+        do {
+            let result = try await Task.detached(priority: .userInitiated) {
+                var candidate = snapshot
+                try candidate.edit(label) { try plan.insert(into: &$0, revision: current) }
+                try snapshot.checkMoves(to: candidate.book)
+                _ = try candidate.checked(validatingBook: false)
+                return try Self.written(candidate, replacing: snapshot, on: repository)
+            }.value
+            publish(result)
+            announceEdit(label)
+            return true
+        } catch {
+            self.error = error.localizedDescription
+            return false
+        }
     }
 
     func undo() {

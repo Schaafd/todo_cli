@@ -110,7 +110,7 @@ final class AppleTests: XCTestCase {
     }
 
     @MainActor
-    func testTaskFilesPreviewIsPrivateAndImportIsOneUndo() throws {
+    func testTaskFilesPreviewIsPrivateAndImportIsOneUndo() async throws {
         let folder = try scratch()
         var sample = Vault()
         sample.preferences.chime = false
@@ -127,8 +127,8 @@ final class AppleTests: XCTestCase {
         XCTAssertEqual(plan.rows.last?.parent, 9)
         XCTAssertEqual(library.book, sample.book)
         XCTAssertEqual(library.vault.history.count, 0)
-        let revision = library.revision
-        XCTAssertTrue(library.edit("Imported") { try plan.insert(into: &$0, revision: revision) })
+        let imported = await library.importTasks(plan)
+        XCTAssertTrue(imported)
         XCTAssertEqual(library.book.items.count, 3)
         XCTAssertEqual(library.vault.history.count, 1)
         XCTAssertThrowsError(try TaskDocument.readFile(folder))
@@ -143,6 +143,39 @@ final class AppleTests: XCTestCase {
         XCTAssertThrowsError(try TaskDocument.readFile(link))
         library.undo()
         XCTAssertEqual(library.book.items, sample.book.items)
+    }
+
+    @MainActor
+    func testImportWriteFailureAndStaleReviewNeverChangeTheBook() async throws {
+        let root = try scratch()
+        let folder = root.appendingPathComponent("Local")
+        let disk = VaultDisk(directory: folder)
+        let library = Library(disk: disk)
+        library.setActive(false)
+        let plan = try TaskImport([Item("Take a walk", id: 8, project: "trip")],
+                                  in: library.book, revision: library.revision)
+        try Data("busy".utf8).write(to: folder)
+        let failed = await library.importTasks(plan)
+        XCTAssertFalse(failed)
+        XCTAssertNotNil(library.error)
+        XCTAssertFalse(library.working)
+        XCTAssertTrue(library.book.items.isEmpty && library.vault.history.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: folder), Data("busy".utf8))
+        try FileManager.default.removeItem(at: folder)
+        library.error = nil
+        let imported = await library.importTasks(plan)
+        XCTAssertTrue(imported)
+        let stored = try disk.load()
+        XCTAssertEqual(stored, library.vault)
+        XCTAssertEqual(stored.history.count, 1)
+        XCTAssertEqual(stored.book.items[1]?.title, "Take a walk")
+        let stale = await library.importTasks(plan)
+        XCTAssertFalse(stale)
+        XCTAssertEqual(try disk.load(), stored)
+        XCTAssertFalse(library.working)
+        library.error = nil
+        library.undo()
+        XCTAssertTrue(try disk.load().book.items.isEmpty)
     }
 
     @MainActor
