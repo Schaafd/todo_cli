@@ -12,6 +12,8 @@ This beta is invitation only. You can test sync on an iPhone without Xcode, a ca
 
 ### Watch the background change
 
+[Watch a nine-second comparison](images/Reveal.mp4) of the two reveals and Today settings. The sample preview includes the Check chime mixed in at the tap.
+
 In Calm, go to **… → Settings → Portal animation**. Turn on **Vary backgrounds by list**, choose **Tidal ripple**, set **Speed → Natural**, then tap **Preview transition**. The preview uses the scenery alone so you can watch the drop without changing lists or editing tasks.
 
 <p>
@@ -22,7 +24,7 @@ In Calm, go to **… → Settings → Portal animation**. Turn on **Vary backgro
 
 The iPhone 17 simulator shows the fall, splash and spreading wave during a list transition. [See it across both panes on Duo](images/Tidal-Duo.jpg) or [watch all four effects](images/Portals.mp4).
 
-1. **Compare the reveals.** Choose **With motion** to reveal the next background as it travels. Switch to **After motion** to let the water settle before the new scene fades in. Try both during the preview. Then switch from Today to All open and check that the destination stays visible.
+1. **Compare the reveals.** Choose **With motion** to see the next background spread inside the wave. Switch to **After motion** to let the water settle before the new scene fades in. Try both during the preview. Then switch from Today to All open and check that the destination stays visible.
 2. **Choose a pace.** In the preview, change **Natural** to **Brisk** or **Unhurried**. The preview plays again and saves the speed. Use **Replay** to watch again. Close the preview to try **Prism warp**, **Vortex**, **Soft fade** or **Off**. iOS **Reduce Motion** takes priority over these choices.
 3. **Switch lists.** [Give two lists different backgrounds](README.md#try-a-transition). Try scrolling, switching again or opening a task while the water is moving. On Duo, open or fold the phone mid-transition. You should stay on the selected list.
 4. **Check the rows.** In Terminal mode, switch from **Today** to **All open** and back. The titles should match the new list immediately, even while the drop is falling.

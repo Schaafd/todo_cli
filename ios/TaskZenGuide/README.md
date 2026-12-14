@@ -278,6 +278,8 @@ Open **… → Scene & sound**. Choose **This list** for the current view, **Pro
   <img src="../../docs/images/task-zen/Portal.jpg" width="31%" alt="Prism warp refracts a band of color between the forest and desert">
 </p>
 
+[Compare both reveals and completion options](images/Reveal.mp4) · 9 seconds, MP4. Recorded in the Mac preview with sample tasks. The Check chime was added at the tap.
+
 [Watch all four transitions](images/Portals.mp4) · 11 seconds, MP4. The video and stills use Task Zen’s shader over example iPhone screens. From left to right the stills show Tidal ripple, Vortex and Prism warp.
 
 1. In Calm, go to **… → Settings → Portal animation**. You can also find these controls under **Scene & sound**.
