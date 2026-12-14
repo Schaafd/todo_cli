@@ -123,7 +123,7 @@ Open **… → Import & export** in Calm, or enter `import` or `export` at the T
 1. Choose **Import → Choose a file**. For a quick test, save [Daytrip.csv](examples/Daytrip.csv) to Files and choose it. You can also paste one title per line and tap **Review list**. Start completed lines with `[x]`.
 2. Review **Destination**. Keep the projects in the file, send everything to an existing project or create a new one. Missing project names go to Inbox. The Daytrip example has three tasks, one already complete.
 3. Leave **Skip likely duplicates** on for the first import. A matching title, project, due day, time and parent title counts as a possible duplicate, even if the notes differ. Turn it off to keep intentional copies. Check the preview for missing relationships, alerts and any connected Reminders lists.
-4. Tap **Import** and confirm **Add tasks**. One **Undo** reverses the batch locally. Changes to connected projects follow the usual sync rules. Cancel before confirmation to leave the workspace untouched.
+4. Tap **Import** and confirm **Add tasks**. To reverse the whole batch, tap **Undo** on the confirmation. If it disappears, choose **… → Undo** in Calm or press **u** in Terminal before your next edit. Changes to connected projects follow the usual sync rules. Cancel before confirmation to leave the workspace untouched.
 
 Every added task gets a new number. Links between imported tasks follow their new numbers. If a referenced task is missing or skipped, you’ll see a warning before the link is left out. Plus lets you bring in subtasks with their parent relationships. You can also import them as separate tasks for free.
 

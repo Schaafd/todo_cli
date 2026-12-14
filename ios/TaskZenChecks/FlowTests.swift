@@ -74,7 +74,14 @@ final class FlowTests: XCTestCase {
         let imported = app.buttons["task-10"]
         XCTAssertTrue(imported.waitForExistence(timeout: 8))
         XCTAssertTrue(imported.label.contains("Walk by the lake"))
-        tap(app, "undo")
+        // Review can take longer than the temporary confirmation. Exercise
+        // the persistent Undo action after the message has gone away.
+        // The create/edit flow above covers the quick action on the message.
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
+                                                  object: app.buttons["undo"])
+        wait(for: [dismissed], timeout: 15)
+        tap(app, "more")
+        tap(app, "Undo")
         let undone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: imported)
         wait(for: [undone], timeout: 8)
         XCTAssertTrue(app.buttons["task-2"].exists)
