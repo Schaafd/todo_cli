@@ -1,19 +1,20 @@
-Task Zen 1.3
+Task Zen 1.4
 
 Update in place to keep your tasks and sync connections.
 
-Watch the water
-In Calm, open … → Settings → Portal animation. Choose Tidal ripple, set Speed to Natural and tap Preview transition. A drop falls, splashes and sends a wave across the screen. At Natural speed it takes 3.15 seconds from the fall to still water. Try Unhurried for a longer look or Brisk for quicker switches. Replay as often as you like. Changing speed saves your choice and leaves your tasks alone.
-
-Switch scenes
-Try Prism warp, Vortex and Soft fade. In … → Scene & sound → This list, set Today to Stillwater and Next 7 days to Moon tide. Both are free. Switch between them in Portals. Try scrolling or opening a task while the view is changing. On Duo, fold or unfold during a transition. Check that you land on the list you chose. In Terminal mode, switch between Today and All open. Titles should be visible immediately, with no overlaps or gaps.
+Compare two reveals
+In Calm, open … → Settings. Turn on Vary backgrounds by list and choose Tidal ripple at Natural speed. Tap Preview transition. Try With motion to reveal the next scene inside the wave, then After motion to let the water settle first. Switch from Today to All open. If both lists have the same manually chosen background, give one a different scene under … → Scene & sound → This list. On Duo, try folding during a transition. Reduce Motion opens the destination immediately.
 
 Finish a task
-The checkmark should change immediately, with a shorter ripple where you tapped. Control this separately under Settings → When a task is done → Ripple. Off disables portal transitions. iOS Reduce Motion disables both effects.
+Check a task in Today. Watch the line cross the title and the row disappear after a beat. Listen for Check or your chosen chime. Existing sound settings stay in place. Use Today’s sliders → Keep completed in Today to keep today’s finished work until midnight. Try reopening one in Terminal. In Settings → When a task is done, turn on Completion chime, preview Check and decide whether to hear it in Silent Mode.
+
+Focus and music
+Tap the 25:00 circle to start, pause and resume. End session lets you log whole minutes or discard them. Open My songs in Focus or Soundscapes. Choose songs from your Music library, play one, then find the same picks in the other view. Add a Spotify or Apple Music song link to open that track in its own app. You may need to press Play there.
+
+Try a file
+Open … → Import & export. Save a test project as CSV or JSON outside your synced projects folder. Preview the file again and check that likely duplicates are skipped. You can cancel without writing anything. Markdown, plain text and iCalendar tasks also work. Check the destination before adding tasks to connected projects.
 
 Check sync
-If you’re already connected, leave the pairing in place. Open … → Sync & backup and check the project name above your Reminders list. Use Sync now. When making a new connection, select both a project and a list. Review the names and expected changes before connecting. No project is preselected.
+New completions keep their fractional timestamps when synced with the terminal. Leave existing connections in place. In a test project, check off one task, use … → Sync & backup → Sync now, then check Completed in Reminders and press r then 9 in the terminal. Sync again without edits. Look for one copy, an unchanged completion time and no new conflict.
 
-In a test project, complete a task on iPhone. After sync, check completed items in Reminders and press r then 9 in the terminal. Look for one copy and the same completion time.
-
-Please send feedback through TestFlight with your device, iOS version, motion style and speed. Leave private task and account details out of recordings.
+Please send feedback through TestFlight with your device, iOS version and steps. Keep private tasks and account details out of recordings.
