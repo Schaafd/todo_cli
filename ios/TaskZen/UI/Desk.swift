@@ -6,6 +6,7 @@ struct Panel: Identifiable {
         case details(Int)
         case batch(CaptureKind, String)
         case plus(PlusFeature?)
+        case files(TaskFilesView.Page)
         case siri, account
         case settings, sync, search, quick, command, focus, help, insights, sound, listening, project
     }

@@ -38,6 +38,7 @@ struct Wordmark: View {
                 Button { desk.show(.listening) } label: { Label("Soundscapes", systemImage: "waveform") }
                 Button { desk.show(.insights) } label: { Label("Activity", systemImage: "chart.bar") }
                 Button { desk.show(.sync) } label: { Label("Sync & backup", systemImage: "icloud") }
+                Button("Import & export", systemImage: "arrow.up.arrow.down") { desk.show(.files(.save)) }
                 Button { desk.show(.settings) } label: { Label("Settings", systemImage: "gearshape") }
                 Divider()
                 Button { desk.show(.batch(.tasks, "")) } label: { Label("Add multiple tasks", systemImage: "text.badge.plus") }

@@ -275,6 +275,7 @@ private struct PanelHost: View {
         case .details(let id): DetailView(id: id)
         case .settings: SettingsView()
         case .sync: SyncView()
+        case .files(let page): TaskFilesView(page: page)
         case .focus: FocusView()
         case .help: ShortcutsView()
         case .insights: Insights()

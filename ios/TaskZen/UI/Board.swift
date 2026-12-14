@@ -114,6 +114,7 @@ struct BoardView: View {
                 Button("Soundscapes", systemImage: "waveform") { desk.show(.listening) }
                 Button("Settings", systemImage: "gearshape") { desk.show(.settings) }
                 Button("Sync & backup", systemImage: "icloud") { desk.show(.sync) }
+                Button("Import & export", systemImage: "arrow.up.arrow.down") { desk.show(.files(.save)) }
                 Button("Activity", systemImage: "chart.bar") { desk.show(.insights) }
                 Divider()
                 Button("Add multiple tasks", systemImage: "text.badge.plus") { desk.show(.batch(.tasks, "")) }

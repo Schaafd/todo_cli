@@ -175,6 +175,9 @@ struct SyncView: View {
 
     private var localData: some View {
         Section {
+            NavigationLink { TaskFilesView() } label: {
+                Label("Import & export", systemImage: "doc.badge.arrow.up")
+            }
             Button {
                 if library.canRestore { confirm = .overwrite }
                 else { library.saveSnapshot() }

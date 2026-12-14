@@ -29,6 +29,42 @@ private actor TestIndex: TaskIndexing {
 
 final class AppleTests: XCTestCase {
     @MainActor
+    func testTaskFilesPreviewIsPrivateAndImportIsOneUndo() throws {
+        let folder = try scratch()
+        var sample = Vault()
+        sample.preferences.chime = false
+        try sample.book.save(Item("Pick up film", id: 8, project: "Travel"))
+        let library = Library(preview: sample)
+        let file = folder.appendingPathComponent("trip.csv")
+        let input = "id,text,project,parent_id\n8,Pick up film,travel,\n3,Look for a cabin,Travel,\n4,Reserve,Travel,3"
+        try Data(input.utf8).write(to: file, options: .atomic)
+        let data = try TaskDocument.readFile(file)
+        let rows = try TaskTransfer.read(data, filename: file.lastPathComponent)
+        let plan = try TaskImport(rows, in: library.book, revision: library.revision)
+        XCTAssertEqual(plan.duplicates, 1)
+        XCTAssertEqual(plan.rows.map(\.id), [9, 10])
+        XCTAssertEqual(plan.rows.last?.parent, 9)
+        XCTAssertEqual(library.book, sample.book)
+        XCTAssertEqual(library.vault.history.count, 0)
+        let revision = library.revision
+        XCTAssertTrue(library.edit("Imported") { try plan.insert(into: &$0, revision: revision) })
+        XCTAssertEqual(library.book.items.count, 3)
+        XCTAssertEqual(library.vault.history.count, 1)
+        XCTAssertThrowsError(try TaskDocument.readFile(folder))
+        XCTAssertEqual(try Data(contentsOf: file), data)
+        for type in TaskFileFormat.allCases {
+            XCTAssertTrue(TaskDocument.writableContentTypes.contains(type.contentType))
+            let encoded = try TaskTransfer.encode(Array(library.book.items.values), as: type)
+            XCTAssertFalse(encoded.isEmpty)
+        }
+        let link = folder.appendingPathComponent("linked.csv")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: file)
+        XCTAssertThrowsError(try TaskDocument.readFile(link))
+        library.undo()
+        XCTAssertEqual(library.book.items, sample.book.items)
+    }
+
+    @MainActor
     func testCheckOffCommitsImmediatelyButOnlyTheRowLingers() async throws {
         var preview = Vault()
         preview.preferences.chime = false

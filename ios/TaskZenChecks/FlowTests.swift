@@ -50,6 +50,34 @@ final class FlowTests: XCTestCase {
     }
 
     @MainActor
+    func testPreviewDuplicateBeforeImportingAndUndo() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        app.launchArguments = ["--zen-sample", "--zen-free", "-AppleLanguages", "(en)"]
+        app.launch()
+        tap(app, "more")
+        tap(app, "Import & export")
+        XCTAssertTrue(app.navigationBars["Import & export"].waitForExistence(timeout: 8))
+        capture("Export", in: app)
+        tap(app, "Import")
+        tap(app, "import-example")
+        let add = app.buttons["confirm-import"]
+        XCTAssertTrue(add.waitForExistence(timeout: 8))
+        XCTAssertEqual(add.label, "Import 1 task")
+        capture("Import", in: app)
+        add.tap()
+        tap(app, "Add tasks")
+        let imported = app.buttons["task-10"]
+        XCTAssertTrue(imported.waitForExistence(timeout: 8))
+        XCTAssertTrue(imported.label.contains("Walk by the lake"))
+        tap(app, "undo")
+        let undone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: imported)
+        wait(for: [undone], timeout: 8)
+        XCTAssertTrue(app.buttons["task-2"].exists)
+    }
+
+    @MainActor
     func testTodayCanKeepAndReopenACompletion() async throws {
         continueAfterFailure = false
         let app = XCUIApplication()

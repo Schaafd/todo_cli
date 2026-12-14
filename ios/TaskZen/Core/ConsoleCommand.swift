@@ -92,7 +92,7 @@ enum ConsoleCommand: Equatable {
         }
         if tail.isEmpty {
             if let index = Int(op), let lens = Lens(rawValue: index) { return .lens(lens) }
-            if ["help", "focus", "sync", "undo", "calm", "info", "projects", "sort", "sound", "music",
+            if ["help", "focus", "sync", "import", "export", "undo", "calm", "info", "projects", "sort", "sound", "music",
                 "scene", "settings", "board", "boards", "siri", "spotlight", "account", "plus"].contains(op) {
                 return .global(op)
             }

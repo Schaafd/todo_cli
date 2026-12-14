@@ -241,6 +241,7 @@ struct CommandPrompt: View {
                 case "settings": desk.replacePanel(with: .settings); return
                 case "info": desk.replacePanel(with: .insights); return
                 case "sync": desk.replacePanel(with: .sync); return
+                case "import", "export": desk.replacePanel(with: .files(name == "import" ? .load : .save)); return
                 default: desk.replacePanel(with: .help); return
                 }
                 dismiss()
