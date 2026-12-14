@@ -2,6 +2,8 @@
 
 Use [Task Zen](TaskZenGuide/README.md) for iPhone and iPhone Duo. Open `TaskZen.xcodeproj` for the offline SwiftUI app, Calm and Terminal modes, timed alerts, iCloud Drive and Apple Reminders. [Task Zen Plus](TaskZenGuide/README.md#task-zen-plus) adds more backgrounds, subtask creation and boards. [Siri and Spotlight](TaskZenGuide/README.md#siri-and-spotlight), [offline soundscapes](TaskZenGuide/README.md#soundscapes) and [Sign in with Apple](TaskZenGuide/README.md#optional-apple-profile) are free. Eligible US customers can try Plus free for seven days. The two projects have separate app identities and storage.
 
+In 1.4, [compare two ways to reveal the next background](TaskZenGuide/README.md#try-a-transition), [keep finished tasks in Today](TaskZenGuide/README.md#finishing-tasks), [import or export a list](TaskZenGuide/README.md#import-and-export), or [tap the Focus clock](TaskZenGuide/README.md#start-a-focus-session) and [play your own songs](TaskZenGuide/README.md#my-songs).
+
 <p>
   <img src="../docs/images/task-zen/Calm.jpg" width="31%" alt="Today over the lake in Calm, with four tasks left and two completed">
   <img src="../docs/images/task-zen/Projects.jpg" width="31%" alt="Round portals into Personal, Studio and Weekend">

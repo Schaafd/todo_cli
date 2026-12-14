@@ -28,7 +28,11 @@ In the dashboard, press `a`, type `Send proofs #press due tomorrow` and press En
 
 [Task Zen](ios/TaskZenGuide/README.md) opens these same Markdown projects on iPhone. Choose a landscape and a score in Calm mode or switch to the keyboard dashboard in Terminal mode. You can also pair a project with an Apple Reminders list. Both connections are optional.
 
-The free app includes timed reminders, natural-language batches, four backgrounds, [full-screen portals with adjustable speed](ios/TaskZenGuide/README.md#try-a-transition), [offline soundscapes](ios/TaskZenGuide/README.md#soundscapes) and [Siri, Shortcuts and Spotlight](ios/TaskZenGuide/README.md#siri-and-spotlight). Sign in with Apple is optional. [Task Zen Plus](ios/TaskZenGuide/README.md#task-zen-plus) adds seven scene packs, subtask creation and boards. Eligible US customers can try either plan free for seven days, then pay $4.99/month or $49.99/year. The CLI works independently of the iPhone subscription.
+The free app includes timed reminders, natural-language batches, four backgrounds, [adjustable portal transitions](ios/TaskZenGuide/README.md#try-a-transition), [offline soundscapes](ios/TaskZenGuide/README.md#soundscapes) and [Siri, Shortcuts and Spotlight](ios/TaskZenGuide/README.md#siri-and-spotlight). Tap the [Focus clock](ios/TaskZenGuide/README.md#start-a-focus-session) to start or pause. [My songs](ios/TaskZenGuide/README.md#my-songs) plays selected Music library tracks and keeps links to songs on Spotify and Apple Music.
+
+For a one-time transfer, use **… → Import & export** on iPhone. [Choose a file format](ios/TaskZenGuide/README.md#import-and-export) and review the tasks before adding them. Keep exports outside your iCloud Drive projects folder.
+
+Sign in with Apple is optional. [Task Zen Plus](ios/TaskZenGuide/README.md#task-zen-plus) adds seven scene packs, subtask creation and boards. Eligible US customers can try either plan free for seven days, then pay $4.99/month or $49.99/year. The CLI works independently of the iPhone subscription.
 
 [See the app and listen](ios/TaskZenGuide/README.md) · [TestFlight for invited testers](ios/TaskZenGuide/TestFlight.md) · [Build in Xcode](ios/TaskZenGuide/README.md#run-on-iphone) · [Share projects through iCloud Drive](ios/TaskZenGuide/README.md#share-projects-through-icloud-drive) · [Try the Mac preview](ios/TaskZenGuide/README.md#try-it-on-a-mac)
 

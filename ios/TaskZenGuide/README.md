@@ -2,7 +2,7 @@
 
 One workspace, two ways to use it. Start with a quiet landscape in Calm, or switch to Terminal for a numbered list, a command prompt and keyboard shortcuts. Both modes edit the same tasks. You can capture, search and finish tasks offline. Sync, Sign in with Apple and Task Zen Plus are optional.
 
-[Preview a transition](#try-a-transition) · [Try Siri or Spotlight](#siri-and-spotlight) · [Mix music and nature](#soundscapes) · [Your Apple profile](#optional-apple-profile) · [Search and MCP on desktop](../../docs/TaskZenSearch.md)
+[Completion options](#finishing-tasks) · [Import and export](#import-and-export) · [My songs](#my-songs) · [Focus timer](#start-a-focus-session) · [Preview a transition](#try-a-transition) · [Try Siri or Spotlight](#siri-and-spotlight) · [Mix music and nature](#soundscapes) · [Your Apple profile](#optional-apple-profile) · [Search and MCP on desktop](../../docs/TaskZenSearch.md)
 
 [Install the beta](TestFlight.md) · [Capture and reminders](#capture-and-reminders) · [Boards](#lists-and-boards) · [Plus](#task-zen-plus) · [Try it on a Mac](#try-it-on-a-mac) · [Build for iPhone](#run-on-iphone) · [Prebuilt simulator app](#use-the-simulator-download) · [Connect the CLI](#share-projects-through-icloud-drive) · [Connect Reminders](#sync-with-apple-reminders) · [Keyboard guide](#use-a-keyboard) · [Recovery](#recover-a-workspace)
 
@@ -98,13 +98,48 @@ Captured on the outer and inner displays of the iPhone Duo simulator using examp
 ## First five minutes
 
 1. Tap **+** and enter `Send proofs #studio @print due Friday ~high est:20m [pin]`. Check the preview and tap **Add**. Turn off **Recognize fields** if the marks are part of the title.
-2. Tap the circle to finish. A ripple, chime and haptic confirm completion. Tap **Undo** on the message or use **… → Undo**. Visit **Portals → Lists → Completed** to reopen older work.
+2. Tap the circle to finish. The title gets a line through it, the check sounds and the row lingers for a moment. Tap **Undo** on the message or use **… → Undo**. Visit **Portals → Lists → Completed** to reopen older work.
 3. Tap a title to edit. Add notes, dates, a repeat schedule, dependencies or time estimates. With Plus, add subtasks. When the keyboard is open, tap **Subtask** to jump to the next subtask field. **Save** commits the parent and staged subtasks together. Touch and hold a row for details, focus, pin, archive or delete.
 4. Tap the heading or **Portals**. **Lists** has the dashboard views and saved searches. **Projects** has a landscape for each project. Choose **+** there to make an empty project. Within a project, the Lists tab offers both project-only and global views. Swipe the landscape horizontally to cycle lists.
 5. Tap the music note to play or pause. Hold it and choose **Soundscapes** to mix tracks. **… → Scene & sound** changes the landscape. From a project you can assign a separate scene. Tap the reflection to read another. Playback pauses when you leave unless you enable **Keep playing when locked**.
 6. Tap **Terminal** for the console. Tap **calm** or type `calm` at the prompt to return. The selected task, list and search carry across.
 
 Use the sliders beside the progress ring to sort, filter or select multiple tasks. Tap the progress ring for **Activity**, including a week of completions, time logged and suggestions that fit your time and energy. Activity dates use your local time zone. A task’s due date stays on the calendar day you chose when you travel.
+
+## Finishing tasks
+
+Tap the empty circle in Calm or the brackets in Terminal. The change saves immediately, so you can keep moving through the list. Watch the line cross the title and listen for **Check**. Tap the check again while it’s visible to reopen the task. **Undo** also works after it disappears.
+
+To see what you’ve accomplished alongside what’s left, open **Today**, tap the sliders above the list and turn on **Keep completed in Today**. This includes tasks finished today from other lists or synced devices, even if they were due earlier or had no date. Project and search filters still apply. At local midnight the finished rows leave Today. Open **Portals → Lists → Completed** for the history. The badge counts only open work. On boards, finished cards move into their own column.
+
+In **… → Settings → When a task is done**, you can change the same setting, choose a chime or turn off sound, haptics and the completion ripple independently. Reduce Motion gives a static strike.
+
+## Import and export
+
+Open **… → Import & export** in Calm, or enter `import` or `export` at the Terminal prompt. Both modes share the same files and review. For continuous sync, [connect your iCloud Drive folder](#share-projects-through-icloud-drive) instead.
+
+### Bring tasks in
+
+1. Choose **Import → Choose a file**. For a quick test, save [Daytrip.csv](examples/Daytrip.csv) to Files and choose it. You can also paste one title per line and tap **Review list**. Start completed lines with `[x]`.
+2. Review **Destination**. Keep the projects in the file, send everything to an existing project or create a new one. Missing project names go to Inbox. The Daytrip example has three tasks, one already complete.
+3. Leave **Skip likely duplicates** on for the first import. A matching title, project, due day, time and parent title counts as a possible duplicate, even if the notes differ. Turn it off to keep intentional copies. Check the preview for missing relationships, alerts and any connected Reminders lists.
+4. Tap **Import** and confirm **Add tasks**. One **Undo** reverses the batch locally. Changes to connected projects follow the usual sync rules. Cancel before confirmation to leave the workspace untouched.
+
+Every added task gets a new number. Links between imported tasks follow their new numbers. If a referenced task is missing or skipped, you’ll see a warning before the link is left out. Plus lets you bring in subtasks with their parent relationships. You can also import them as separate tasks for free.
+
+### Save a copy
+
+Choose **Export**, then **Current view** for the filtered list, a **Full project** or **Entire workspace**. The last two include completed and archived tasks. Pick a format, check the count and tap **Save to Files**. Choose a private location outside the live `projects` folder. Exports can contain notes and assignments. Account details, music choices, sync keys and undo history stay out of task files.
+
+| Choose | Useful for |
+| --- | --- |
+| **CSV** | Spreadsheets. Start with a `title` or `text` column. Other useful headings include `project`, `priority`, `due_date` (YYYY-MM-DD), `due_time` (HH:mm), `reminder_minutes` and `completed`. TSV files also import. |
+| **JSON** | Moving the most task detail between Task Zen and the CLI, including repeat settings and manual order. Accepts a task array or a `todos` or `tasks` array inside an object. [Example](examples/Daytrip.json) |
+| **Markdown** | Checklists grouped by project, with task details in comments. Project prose belongs in the synced workspace. |
+| **Plain text** | Titles and checkbox states, one per line. Choose a destination when the file has no project. |
+| **iCalendar tasks** | Calendar apps that support `VTODO` in `.ics` files. Includes compatible due dates, times and alarms. Recurring entries become individual tasks. Events, invites and unsupported alarms are ignored. |
+
+Use UTF-8 and keep each file within 10 MB and 10,000 tasks. Split larger transfers by project. For text like “Pay the bills tomorrow at 4 pm” with automatic date recognition, use **+** or **Add multiple tasks**.
 
 ## Siri and Spotlight
 
@@ -210,7 +245,7 @@ A live subscription renews until cancelled through **Manage Subscription** or **
 
 Tap **Focus** and choose a task, or use **Open focus** to track time without a task. Tap the duration to pick a preset from one minute to two hours. Use **−** and **+** for one-minute adjustments. To change the default, go to **… → Settings → Focus**.
 
-Tap **Start focus**. You can put the timer away with **Done**, switch modes or leave the app. The clock keeps running. Open **Focus** to pause, resume or end the session. Ending early lets you log whole minutes or discard the time. A finished session appears in **Activity** the next time the app checks its clock. Minutes linked to a task appear in its details and sync with the CLI. **Activity → Focus on this device** shows the finished session count and keeps open focus minutes separate from task time.
+Tap the **25:00 circle** to start. Tap again to pause and again to resume. The buttons below the dial do the same thing. The timer and music work independently. Choose [My songs](#my-songs) to listen while you work. You can put the timer away with **Done**, switch modes or leave the app. The clock keeps running. Open **Focus** to pause, resume or end the session. Ending early lets you log whole minutes or discard the time. A finished session appears in **Activity** the next time the app checks its clock. Minutes linked to a task appear in its details and sync with the CLI. **Activity → Focus on this device** shows the finished session count and keeps open focus minutes separate from task time.
 
 In **… → Settings**, adjust contrast, compact rows, reflections, chimes, haptics and ripples. Task Zen also follows iOS text size, Reduce Transparency and Reduce Motion. On iOS 26 and later, supported controls use Liquid Glass. Higher contrast and Reduce Transparency give controls a solid backing. On a small screen or at larger text sizes some dock buttons use icons alone. VoiceOver announces each action and task state. Use the Actions rotor on a task in either mode to edit it, read details, pin it, start focus, archive it or ask to delete it.
 
@@ -246,10 +281,11 @@ Open **… → Scene & sound**. Choose **This list** for the current view, **Pro
 [Watch all four transitions](images/Portals.mp4) · 11 seconds, MP4. The video and stills use Task Zen’s shader over example iPhone screens. From left to right the stills show Tidal ripple, Vortex and Prism warp.
 
 1. In Calm, go to **… → Settings → Portal animation**. You can also find these controls under **Scene & sound**.
-2. Choose **Tidal ripple** and tap **Preview transition**. Change the speed inside the preview or use **Replay**. The speed is saved. Your tasks, selected list, background and soundscape stay the same.
-3. To see the effect between lists, open **Today → … → Scene & sound → This list** and pick **Stillwater**. Switch to **Next 7 days** in **Portals** and choose **Moon tide** for that list. Both scenes are free. Switch back to Today.
+2. Turn on **Vary backgrounds by list** for automatic changes. **All open** keeps the base scene. Other lists draw from the same pack and, for smaller packs, Essentials. A background set for **This list** always wins. Existing custom defaults stay in place unless you enable variation.
+3. Choose **Tidal ripple** and tap **Preview transition**. Try both **Reveal background** options. **With motion** shows the new landscape inside the widening wave. **After motion** lets the old image settle first, then fades to the destination over 0.62 seconds at Natural speed. These options also work with Vortex and Prism warp on devices with the shader. Choose a speed or tap **Replay**. The preview saves your choices and leaves your tasks, list and soundscape alone.
+4. To compare two fixed scenes, open **Today → … → Scene & sound → This list** and pick **Stillwater**. Switch to **Next 7 days** in **Portals** and choose **Moon tide** for that list. Both scenes are free. Switch back to Today.
 
-| Portal animation | What you’ll see | Natural speed |
+| Portal animation | What you’ll see | Natural speed with motion |
 | --- | --- | --- |
 | Tidal ripple | A drop falls for 0.44 seconds. The impact bends the view as the next landscape appears. | 3.15 seconds |
 | Vortex | A slow swirl reveals the new scene. | 1.90 seconds |
@@ -265,12 +301,21 @@ The shorter ripple when you finish a task has its own switch under **Settings �
 
 <img src="images/Soundscapes.jpg" width="300" alt="Gymnopédie No. 1 and rain playing together with separate levels and a sleep timer">
 
-Open **… → Soundscapes** or hold the music note and choose **Soundscapes**. All sounds play offline on the free plan.
+Open **… → Soundscapes** or hold the music note and choose **Soundscapes**. All built-in sounds play offline on the free plan.
 
 1. Pick **Classical → Gymnopédie No. 1**, then **Nature → Rain & distant thunder**. Tap a track to start it. Adjust each layer with its own slider. The minus button removes a layer.
 2. Try **Nature** on its own for Pacific swells, dawn birds, a stream, crickets or a fire. **Originals → Follow the scene** changes music with the landscape. Choosing a specific piece lets it continue across projects.
 3. Tap **Timer** for 15, 30, 45, 60 or 90 minutes. Turn on **Keep playing when locked** for background playback and Lock Screen controls. Playback pauses if you disconnect headphones.
-4. Under **Settings → When a task is done**, choose **Bloom**, **Drop** or **Bowl** and tap **Preview chime**. Turn on **Chime in Silent Mode** if you also want completion feedback when the phone is silenced. During a soundscape, chimes use the same media output.
+4. Under **Settings → When a task is done**, choose **Check**, **Bloom**, **Drop** or **Bowl** and tap **Preview chime**. Turn on **Chime in Silent Mode** if you also want completion feedback when the phone is silenced. During a soundscape, chimes use the same media output.
+
+### My songs
+
+From **Focus** or **… → Soundscapes**, tap **My songs**. Both places show only your saved picks.
+
+- **Choose from Apple Music** opens the library picker after you grant access. Select one or more songs from your Music library. Tap a pick to play the library songs in order from there. Tap again to pause or resume. The music note in Calm controls the same player. Cloud tracks may need a connection and active access to the music.
+- **Add a song link** saves a shortcut. In Spotify or Apple Music, use **Share → Copy Link** on a song. Give it a name, paste the link and tap **Save song**. Tap the shortcut to open that song in the music app or browser. Press Play there if needed. External playback uses that app’s controls. Links stay out of the automatic queue.
+- Swipe a pick to remove it or use **… → Remove from My songs**. Your original library stays intact. Picks stay on the device and never appear in task exports.
+- To switch back, open **Soundscapes** and tap **Return to mix** or play a built-in track. The built-in mixer can blend its own music with nature. The personal queue plays separately.
 
 **No sound?** Start a track, press Volume Up and check the output shown under the track name. Check Bluetooth or AirPlay if you expected the phone speaker. Raise at least one layer’s slider. Previews and manually started mixes use media volume even in Silent Mode. If a call or a route change paused playback, tap Play.
 
@@ -397,7 +442,7 @@ calm
 
 | Goal | Syntax |
 | --- | --- |
-| Open a screen | `siri` and `spotlight` open Siri & Search. Use `account`, `plus`, `sound`, `scene`, `settings`, `sync` or `focus` to jump directly to that screen. |
+| Open a screen | `siri` and `spotlight` open Siri & Search. Use `account`, `plus`, `sound`, `scene`, `settings`, `sync`, `import`, `export` or `focus` to jump directly to that screen. |
 | Set fields | `add` reads inline fields. `quick` keeps inline marks literal. Both accept `-p` or `--project`, `--priority`, `--due`, `--at`, `--remind`, repeatable `-t` tags and `-c` contexts. An inline project wins over the default. |
 | Schedule | Try `add Pick up film --due tomorrow --at 16:00 --remind 30m`. A new time defaults to an on-time alert. Choose `on-time`, `5m`, `15m`, `30m`, `1h`, `2h`, `1d`, `2d` or `1w`. Use `--remind none` to keep the time without an alert, `--at none` to keep only the day, or `--due none` to clear the schedule. |
 | Review first | Append `--dry-run` to open the filled editor. Choose Save to add it or Cancel to leave it out. |
@@ -406,7 +451,7 @@ calm
 | Find a slice of a list | Use `list` or `ls` with `--today`, `--overdue`, `--pinned`, `--all`, `--status`, `--priority`, `-p` and `-t`. Use `--sort` with `agenda`, `priority`, `id`, `title` or `manual` to change the ordering. |
 | Run a saved search | Type `search @Short reads` for a saved search called Short reads. A name without a matching saved search works as a tag or context. |
 
-The prompt handles everyday task and list commands. Run backups, imports, exports and CLI configuration on the Mac.
+The prompt handles everyday task and list commands. Use **Sync & backup** for local snapshots. Run desktop backup and CLI configuration commands on the Mac.
 
 Search starts in the current view and narrows results as you type. Choose **All projects** to include other projects and closed tasks. Tap a result to select it, or press Return to keep the whole filtered list. Clear the filter with **×** or Esc.
 

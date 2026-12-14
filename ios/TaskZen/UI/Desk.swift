@@ -300,11 +300,15 @@ final class Desk: ObservableObject {
         guard !finishes.isEmpty else { return rows }
         let current = finishes.values.filter { library.book.items[$0.item.id] == $0.item }
         guard !current.isEmpty else { return rows }
-        let ids = Set(current.map(\.item.id))
         let held = current.filter { column == nil || $0.column == column }.map(\.item)
         if held.isEmpty && column != .completed { return rows }
         let order: Order = column == nil ? library.settings.order : .manual
-        return order.sorted(rows.filter { !ids.contains($0.id) } + held)
+        if held.count == 1, let item = held.first, column != nil || !board {
+            return order.including(item, in: rows)
+        }
+        let ids = Set(current.map(\.item.id))
+        let remaining = rows.filter { !ids.contains($0.id) }
+        return held.isEmpty ? remaining : order.sorted(remaining + held)
     }
 
     func isFinishing(_ item: Item) -> Bool {

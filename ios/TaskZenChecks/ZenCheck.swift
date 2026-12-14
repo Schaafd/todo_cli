@@ -57,6 +57,29 @@ enum ZenCheck {
         ] { mustFail { _ = try SavedSong(link: bad, title: "Sea") } }
     }
 
+    static func completionOrder() {
+        let tasks = (1...29).map { id in
+            var row = Item("Paper \(id % 11)", id: id, now: now)
+            row.pinned = id % 3 == 1
+            row.priority = id % 4 == 2 ? .high : .medium
+            if id % 5 != 0 {
+                row.due = Day.shift(id % 3, from: now)
+                if id % 2 != 0 { row.clock = "1\(id % 6):30" }
+            }
+            row.setCustom("zenOrder", .int(6 - id % 7))
+            row.setStatus(.completed, now: now)
+            return row
+        }
+        for order in Order.allCases {
+            let sorted = order.sorted(tasks)
+            for row in sorted {
+                let rest = sorted.filter { $0.id != row.id }
+                check(order.including(row, in: rest) == sorted)
+                check(order.including(row, in: sorted) == sorted)
+            }
+        }
+    }
+
     static func soundscapes() throws {
         try savedSongs()
         var settings = Preferences()
@@ -146,6 +169,7 @@ enum ZenCheck {
         }
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try upgradeFrom1_0(root)
+        completionOrder()
         try soundscapes()
         try transfers(root)
         try searchIdentity()

@@ -89,7 +89,11 @@ final class FlowTests: XCTestCase {
         let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
         await fulfillment(of: [hidden], timeout: 8)
         tap(app, "Sort, filter and select tasks")
-        tap(app, "Keep completed in Today")
+        let keep = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ OR label == %@", "keep-completed-today", "Keep completed in Today"
+        )).firstMatch
+        XCTAssertTrue(keep.waitForExistence(timeout: 8))
+        keep.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 8))
         XCTAssertEqual(row.value as? String, "Completed")
         capture("CompletedToday", in: app)
@@ -564,6 +568,9 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["task-1"].waitForExistence(timeout: 8))
         tap(app, "more")
         tap(app, "Settings")
+        let account = app.buttons["account-settings"]
+        XCTAssertTrue(app.buttons["soundscape-link"].waitForExistence(timeout: 8))
+        if !account.isHittable { app.swipeUp() }
         tap(app, "account-settings")
         XCTAssertTrue(app.navigationBars["Account"].waitForExistence(timeout: 6))
         XCTAssertTrue(app.descendants(matching: .any)["sample-account"].firstMatch.waitForExistence(timeout: 6))

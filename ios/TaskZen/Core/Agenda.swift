@@ -82,14 +82,37 @@ enum Order: String, CaseIterable, Codable, Sendable {
         } else { return rows.sorted(by: precedes) }
     }
 
+    /// A check-off usually reinserts just one row for the duration of the
+    /// strike. Reuse the sorted agenda and decode dates only along the search
+    /// path. In Today the completed row may already be in its final slot.
+    func including(_ item: Item, in rows: [Item]) -> [Item] {
+        var low = 0, high = rows.count
+        while low < high {
+            let mid = low + (high - low) / 2
+            if precedes(rows[mid], item) { low = mid + 1 }
+            else { high = mid }
+        }
+        if low < rows.count, rows[low].id == item.id { return rows }
+        var result = rows
+        result.insert(item, at: low)
+        return result
+    }
+
     private func precedes(_ a: Item, _ b: Item) -> Bool {
         switch self {
-        case .agenda, .priority:
+        case .agenda:
+            if a.pinned != b.pinned { return a.pinned }
+            if a.due != b.due { return (a.due ?? "~") < (b.due ?? "~") }
+            if a.clock != b.clock { return (a.clock ?? "~") < (b.clock ?? "~") }
+            fallthrough
+        case .priority:
             if a.priority != b.priority { return a.priority.rank < b.priority.rank }
         case .title:
             let comparison = a.title.localizedStandardCompare(b.title)
             if comparison != .orderedSame { return comparison == .orderedAscending }
-        case .id, .manual: break
+        case .manual:
+            if a.manualRank != b.manualRank { return a.manualRank < b.manualRank }
+        case .id: break
         }
         return a.id < b.id
     }

@@ -1,0 +1,40 @@
+{
+  "export_format" : "json",
+  "export_timestamp" : "2026-12-14T00:00:00.123456+00:00",
+  "todos" : [
+    {
+      "completed" : false,
+      "created" : "2026-12-14T00:00:00.123456+00:00",
+      "id" : 1,
+      "modified" : "2026-12-14T00:00:00.123456+00:00",
+      "pinned" : false,
+      "priority" : "high",
+      "project" : "daytrip",
+      "status" : "pending",
+      "text" : "Choose a trail"
+    },
+    {
+      "completed" : false,
+      "created" : "2026-12-14T00:00:00.123456+00:00",
+      "id" : 2,
+      "modified" : "2026-12-14T00:00:00.123456+00:00",
+      "pinned" : false,
+      "priority" : "medium",
+      "project" : "daytrip",
+      "status" : "pending",
+      "text" : "Pack tea, fruit and water"
+    },
+    {
+      "completed" : true,
+      "created" : "2026-12-14T00:00:00.123456+00:00",
+      "id" : 3,
+      "modified" : "2026-12-14T00:00:00.123456+00:00",
+      "pinned" : false,
+      "priority" : "low",
+      "project" : "daytrip",
+      "status" : "completed",
+      "text" : "Charge the camera"
+    }
+  ],
+  "todos_count" : 3
+}
