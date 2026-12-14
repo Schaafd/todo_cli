@@ -216,15 +216,27 @@ case "$1" in
         if [[ "$phone" == "iPhone Duo" ]]; then
             [[ -x "$helper" ]] || build_hinge
             pose 0
-            # On a 7 GB runner the Duo render server can hold 3–4 GB after
-            # opening both displays. Give the hosted layouts, ordinary UI
-            # tests and display changes separate boots. Require all three.
+            # The Duo render server can keep several GB of display surfaces
+            # on a 7 GB runner. Reboot between groups so a long UI suite
+            # cannot starve the next accessibility query. Each test runs once.
             failed=0
             run_tests Hosted -only-testing:TaskZenTests || failed=1
             fold=TaskZenUITests/FlowTests/testDuoCarriesSelectionAndDraftAcrossDisplays
+            other=()
+            remaining=(-skip-testing:TaskZenTests "-skip-testing:$fold")
+            for test in testLargeTextCanReachBothModes testOfflineMixerAndSoloPlaybackOnFreePlan \
+                testOnlyChosenSongsAppearInFocusAndSoundscapes testPreviewAndReplayPortalOnTheFreePlan \
+                testPreviewDuplicateBeforeImportingAndUndo testTerminalGripChangesOrder \
+                testTodayCanKeepAndReopenACompletion testVisitProjectAndExecuteCommand; do
+                other+=("-only-testing:TaskZenUITests/FlowTests/$test")
+                remaining+=("-skip-testing:TaskZenUITests/FlowTests/$test")
+            done
             restart_duo
             pose 0
-            run_tests Zen -skip-testing:TaskZenTests "-skip-testing:$fold" || failed=1
+            run_tests Zen "${remaining[@]}" || failed=1
+            restart_duo
+            pose 0
+            run_tests Lists "${other[@]}" || failed=1
             restart_duo
             pose 0
             watch_poses &
@@ -239,10 +251,14 @@ case "$1" in
     layouts)
         xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Zen.xcresult" \
             --output-path "$RUNNER_TEMP/layouts"
-        for screen in Reminder Plus Batch; do
+        for screen in Reminder Plus Batch Focus; do
             grep -q "TaskZen-$screen" "$RUNNER_TEMP/layouts/manifest.json"
         done
+        views="$RUNNER_TEMP/layouts"
         if [[ "$phone" == "iPhone Duo" ]]; then
+            views="$RUNNER_TEMP/layouts/lists"
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Lists.xcresult" \
+                --output-path "$views"
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Hosted.xcresult" \
                 --output-path "$RUNNER_TEMP/layouts/hosted"
             grep -q 'Board-LargestText' "$RUNNER_TEMP/layouts/hosted/manifest.json"
@@ -252,6 +268,9 @@ case "$1" in
             grep -q 'Duo-Open-Calm' "$RUNNER_TEMP/layouts/fold/manifest.json"
             grep -q 'Duo-Open-Terminal' "$RUNNER_TEMP/layouts/fold/manifest.json"
         fi
+        for screen in MySongs Soundscapes Import Export CompletedToday; do
+            grep -q "TaskZen-$screen" "$views/manifest.json"
+        done
         ;;
     *) exit 2 ;;
 esac

@@ -498,7 +498,15 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(saved.waitForExistence(timeout: 8))
         XCTAssertTrue(saved.label.contains("Spotify"))
         capture("MySongs", in: app)
-        app.navigationBars["My songs"].buttons.firstMatch.tap()
+        // On the Duo cover display UIKit places Back in the side rail,
+        // outside the navigation bar. Find the system control in either layout.
+        let bar = app.navigationBars["My songs"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 8))
+        let systemBack = app.buttons["BackButton"].firstMatch
+        let back = systemBack.exists ? systemBack : bar.buttons.firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 8))
+        back.tap()
+        XCTAssertTrue(app.navigationBars["Focus"].waitForExistence(timeout: 8))
         tap(app, "soundscape-link")
         tap(app, "my-songs")
         XCTAssertTrue(saved.waitForExistence(timeout: 8))
