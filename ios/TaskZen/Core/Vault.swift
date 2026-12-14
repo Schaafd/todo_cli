@@ -24,6 +24,7 @@ struct Preferences: Equatable, Codable {
     var soundscape: Soundscape?
     var chimeStyle: Chime?
     var chimeInSilentMode: Bool?
+    var keepCompletedToday: Bool?
     var spotlight: Bool?
     var mix: Soundscape {
         get { (soundscape ?? Soundscape(musicLevel: volume)).valid }

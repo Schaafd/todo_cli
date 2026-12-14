@@ -23,7 +23,7 @@ final class Sound: ObservableObject {
     func complete(_ preferences: Preferences) {
         if preferences.haptics { UINotificationFeedbackGenerator().notificationOccurred(.success) }
         if preferences.chime {
-            ring(preferences.chimeStyle ?? .bloom, audible: preferences.chimeInSilentMode == true)
+            ring(preferences.completionSound, audible: preferences.chimeInSilentMode == true)
         }
     }
 

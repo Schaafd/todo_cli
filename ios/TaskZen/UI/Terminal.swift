@@ -150,7 +150,8 @@ struct Terminal: View {
     }
 
     private var terminalList: some View {
-        VStack(spacing: 0) {
+        let rows = desk.presentedRows(agenda)
+        return VStack(spacing: 0) {
             if !short {
                 HStack {
                     Text(agenda.rows.count == 1 ? "1 row" : "\(agenda.rows.count) rows")
@@ -168,12 +169,12 @@ struct Terminal: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 2) {
-                        if agenda.rows.isEmpty { EmptyAgenda(agenda: agenda) }
-                        ForEach(agenda.rows) { item in
+                        if rows.isEmpty { EmptyAgenda(agenda: agenda) }
+                        ForEach(rows) { item in
                             TerminalRow(item: item, wide: wide, today: agenda.today)
                                 .id(item.id)
                         }.animation(desk.taskEditAnimation, value: library.revision)
-                        if !agenda.rows.isEmpty {
+                        if !rows.isEmpty {
                             Text("· end ·").font(.system(.caption2, design: .monospaced)).foregroundStyle(Color.dim)
                                 .padding(.vertical, 16).accessibilityHidden(true)
                         }
@@ -311,8 +312,8 @@ private struct TerminalRow: View {
             } label: {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(item.title).font(.system(.callout, design: .monospaced))
-                            .foregroundStyle(.white).multilineTextAlignment(.leading).lineLimit(type.isAccessibilitySize ? nil : 3).strikethrough(item.done)
+                        TaskTitle(item: item).font(.system(.callout, design: .monospaced))
+                            .foregroundStyle(.white).multilineTextAlignment(.leading).lineLimit(type.isAccessibilitySize ? nil : 3)
                         Spacer(minLength: 0)
                         if !type.isAccessibilitySize { badges }
                     }

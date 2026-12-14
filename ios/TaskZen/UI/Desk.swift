@@ -29,7 +29,9 @@ final class Desk: ObservableObject {
     let dragSession = UUID()
     @Published var lens: Lens
     @Published var project: String?
-    @Published var query = ""
+    @Published var query = "" {
+        didSet { if oldValue != query { clearFinishes() } }
+    }
     @Published var selection: Int? {
         didSet {
             // VoiceOver and Switch Control can select a row without a touch
@@ -63,6 +65,12 @@ final class Desk: ObservableObject {
     var reduceMotion = false
     private(set) var passage = 0
     private var lastAgenda: AgendaResult?
+    private struct Finish {
+        let item: Item
+        let column: StateOfTask
+        let token: UUID
+    }
+    @Published private var finishes: [Int: Finish] = [:]
 
     init(_ library: Library) {
         self.library = library
@@ -103,7 +111,8 @@ final class Desk: ObservableObject {
     func searchRequest(_ text: String, global: Bool) -> AgendaRequest {
         AgendaRequest(revision: library.revision, lens: global ? .everything : lens,
                       project: global ? nil : project, order: library.settings.order,
-                      query: text.trimmed, date: date, today: Day.key(date), board: board)
+                      query: text.trimmed, date: date, today: Day.key(date), board: board,
+                      keepCompletedToday: library.settings.keepCompletedToday == true)
     }
 
     func cached(_ request: AgendaRequest) -> AgendaResult? {
@@ -122,6 +131,7 @@ final class Desk: ObservableObject {
 
     func refreshDate(_ now: Date = .now) {
         guard now < date || Day.key(now) != Day.key(date) || agenda.nextDeferral <= now else { return }
+        clearFinishes()
         date = now
         reconcileSelection()
     }
@@ -131,6 +141,7 @@ final class Desk: ObservableObject {
     func choose(_ view: Lens, project name: String? = nil, filter: String = "", origin: UnitPoint = .center) {
         let old = scene
         let traveling = project != name || lens != view || query != filter
+        if traveling { clearFinishes() }
         keyboardSelection = false
         project = name
         lens = view
@@ -237,6 +248,7 @@ final class Desk: ObservableObject {
     }
 
     func toggleMode() {
+        clearFinishes()
         if picking { picking = false; picked = [] }
         let before = library.settings.mode
         library.preference(\.mode, terminal ? .calm : .terminal)
@@ -252,6 +264,7 @@ final class Desk: ObservableObject {
         let previous = board
         library.preference(\.board, !previous)
         guard board != previous else { return }
+        clearFinishes()
         picked = []
         picking = false
         reconcileSelection()
@@ -267,8 +280,48 @@ final class Desk: ObservableObject {
         library.inform("Sorted by \(order.label.lowercased())")
     }
 
-    func complete(at point: CGPoint? = nil) {
+    // Only the presentation lingers. Counts, shortcuts, sync, Undo and
+    // keyboard selection all see the committed task immediately.
+    func presentedRows(_ agenda: Agenda, column: StateOfTask? = nil) -> [Item] {
+        let rows = column.map { agenda.columns[$0, default: []] } ?? agenda.rows
+        guard !finishes.isEmpty else { return rows }
+        let current = finishes.values.filter { library.book.items[$0.item.id] == $0.item }
+        guard !current.isEmpty else { return rows }
+        let ids = Set(current.map(\.item.id))
+        let held = current.filter { column == nil || $0.column == column }.map(\.item)
+        if held.isEmpty && column != .completed { return rows }
+        let order: Order = column == nil ? library.settings.order : .manual
+        return order.sorted(rows.filter { !ids.contains($0.id) } + held)
+    }
+
+    func isFinishing(_ item: Item) -> Bool {
+        item.done && finishes[item.id]?.item == item
+    }
+
+    func clearFinishes() {
+        if !finishes.isEmpty { finishes = [:] }
+    }
+
+    func complete(_ previous: [Item] = [], at point: CGPoint? = nil) {
         if previousScene != nil { endTransition() }
+        let token = UUID()
+        let additions = previous.compactMap { original -> Finish? in
+            guard !original.done, let task = library.book.items[original.id], task.done,
+                  task.project == original.project, task.archived == original.archived else { return nil }
+            return Finish(item: task, column: original.status, token: token)
+        }
+        if !additions.isEmpty {
+            var next = finishes
+            for entry in additions { next[entry.item.id] = entry }
+            finishes = next
+            Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(1_250))
+                guard let self, self.finishes.values.contains(where: { $0.token == token }) else { return }
+                withAnimation(self.reduceMotion ? nil : .easeOut(duration: 0.22)) {
+                    self.finishes = self.finishes.filter { $0.value.token != token }
+                }
+            }
+        }
         sound.complete(library.settings)
         if library.settings.ripples && !reduceMotion {
             pulse = Pulse(point: point ?? .zero)
@@ -290,7 +343,8 @@ final class Desk: ObservableObject {
             guard book.items[item.id] == item else { throw ZenError("This task changed. Open it again.") }
             try book.toggle(item.id)
         }) else { return }
-        if !item.done { complete(at: point) }
+        if !item.done { complete(index == nil ? [] : [item], at: point) }
+        else { finishes[item.id] = nil }
         if let index, !agenda.rows.isEmpty { selection = agenda.rows[min(index, agenda.rows.count - 1)].id }
         else { reconcileSelection() }
     }

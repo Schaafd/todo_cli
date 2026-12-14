@@ -106,9 +106,11 @@ struct AgendaRequest: Equatable, Sendable {
     let date: Date
     let today: String
     var board = false
+    var keepCompletedToday = false
 
     func resolve(in book: Book) -> AgendaResult {
-        let agenda = Agenda(book, lens: lens, project: project, order: order, query: query, now: date, board: board)
+        let agenda = Agenda(book, lens: lens, project: project, order: order, query: query, now: date, board: board,
+                            keepCompletedToday: keepCompletedToday)
         return AgendaResult(request: self, agenda: agenda)
     }
 }
@@ -148,14 +150,16 @@ struct Agenda: Sendable {
     private(set) var nextDeferral = Date.distantFuture
     private(set) var listDone = 0
     private(set) var showsListProgress = false
-    var listTotal: Int { listDone + rows.count }
+    private var visibleCompletions = 0
+    var listTotal: Int { listDone + rows.count - visibleCompletions }
     var listProgress: Double { Double(listDone) / Double(max(1, listTotal)) }
     var weekly = Array(repeating: 0, count: 7)
     var open: Int { counts[.open, default: 0] }
     var done: Int { counts[.done, default: 0] }
     var progress: Double { Double(done) / Double(max(open + done, 1)) }
 
-    init(_ book: Book, lens: Lens, project: String?, order: Order, query: String, now: Date = .now, board: Bool = false) {
+    init(_ book: Book, lens: Lens, project: String?, order: Order, query: String, now: Date = .now,
+         board: Bool = false, keepCompletedToday: Bool = false) {
         today = Day.key(now)
         showsListProgress = !board && query.isEmpty && [.open, .today, .pinned, .week, .undated].contains(lens)
         let end = Day.shift(7, from: now)
@@ -178,23 +182,32 @@ struct Agenda: Sendable {
             for view in views { counts[view, default: 0] += 1 }
             if task.open { minutes += task.estimate ?? 0 }
             if !task.archived { spent += task.spent }
+            // A completion belongs to the local day it happened, regardless
+            // of when the task was due or which client marked it complete.
+            var keep = false
+            if task.done && !task.archived, let date = Day.instant(task.text("completed_date")),
+               let index = days.firstIndex(of: Day.key(date)) {
+                weekly[index] += 1
+                if index == 6 {
+                    completedToday += 1
+                    keep = lens == .today && keepCompletedToday
+                }
+            }
             if showsListProgress && task.done && !task.archived {
                 switch lens {
                 case .open: listDone += 1
                 case .pinned where task.pinned: listDone += 1
-                case .today where task.due == today: listDone += 1
+                case .today where task.due == today || keep: listDone += 1
                 case .undated where task.due == nil: listDone += 1
                 case .week where (task.due ?? "") > today && (task.due ?? "~") <= end: listDone += 1
                 default: break
                 }
             }
-            if task.done && !task.archived, let date = Day.instant(task.text("completed_date")),
-               let index = days.firstIndex(of: Day.key(date)) {
-                weekly[index] += 1
-                if index == 6 { completedToday += 1 }
+            let included = keep || views.contains(lens) || (board && lens.includesClosedCard(task, today: today, through: end))
+            if included && matches(task) {
+                if keep && showsListProgress { visibleCompletions += 1 }
+                rows.append(task)
             }
-            let included = views.contains(lens) || (board && lens.includesClosedCard(task, today: today, through: end))
-            if included && matches(task) { rows.append(task) }
         }
         rows = (board ? Order.manual : order).sorted(rows)
         if board {

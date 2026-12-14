@@ -51,10 +51,11 @@ enum ZenActions {
         guard desk.panel == nil, !desk.picking, desk.deletion == nil else {
             throw ZenError("Finish the current edit or selection in Task Zen first.")
         }
+        let visible = desk.agenda.rows.contains(where: { $0.id == task.id })
         guard library.edit("Completed", { try $0.toggle(task.id) }) else {
             throw ZenError(library.error ?? "Task Zen couldn’t complete the task.")
         }
-        desk.complete()
+        desk.complete(visible ? [task] : [])
         desk.reconcileSelection()
         return try library.book.item(task.id)
     }

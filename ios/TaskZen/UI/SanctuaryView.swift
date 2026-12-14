@@ -172,9 +172,11 @@ struct BulkActions: View {
     var body: some View {
         HStack {
             Button("Complete") {
+                let tasks = desk.agenda.rows.filter { desk.picked.contains($0.id) && $0.open }
+                guard !tasks.isEmpty else { finish(); return }
                 if library.edit("Completed selection", { book in
-                    for id in desk.picked.sorted() where book.items[id]?.open == true { try book.toggle(id) }
-                }) { finish(); desk.complete() }
+                    for task in tasks.sorted(by: { $0.id < $1.id }) { try book.toggle(task.id) }
+                }) { finish(); desk.complete(tasks) }
             }
             Menu("Move") {
                 ForEach(library.book.projectNames, id: \.self) { key in

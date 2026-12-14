@@ -50,6 +50,33 @@ final class FlowTests: XCTestCase {
     }
 
     @MainActor
+    func testTodayCanKeepAndReopenACompletion() async throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        app.launchArguments = ["--zen-sample", "--zen-free", "-AppleLanguages", "(en)"]
+        app.launch()
+        tap(app, "toggle-1")
+        let row = app.buttons["toggle-1"]
+        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
+        await fulfillment(of: [hidden], timeout: 8)
+        tap(app, "Sort, filter and select tasks")
+        tap(app, "Keep completed in Today")
+        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        XCTAssertEqual(row.value as? String, "Completed")
+        capture("CompletedToday", in: app)
+        row.tap()
+        XCTAssertEqual(row.value as? String, "Pending")
+        tap(app, "mode")
+        let terminal = app.buttons["toggle-1"]
+        XCTAssertTrue(terminal.waitForExistence(timeout: 8))
+        terminal.tap()
+        try await Task.sleep(for: .milliseconds(1_600))
+        XCTAssertTrue(terminal.exists)
+        XCTAssertEqual(terminal.value as? String, "Completed")
+    }
+
+    @MainActor
     func testDragToAnOffscreenBoardColumnAndReturnToList() {
         continueAfterFailure = false
         let app = XCUIApplication()

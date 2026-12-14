@@ -51,7 +51,7 @@ struct BoardView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(StateOfTask.columns, id: \.self) { status in
-                        BoardColumn(status: status, items: agenda.columns[status, default: []],
+                        BoardColumn(status: status, items: desk.presentedRows(agenda, column: status),
                                     children: agenda.children, compact: compact)
                             .frame(width: width).id(status)
                     }
@@ -285,8 +285,8 @@ private struct BoardCard: View {
                 if item.pinned || item.priority.rank < 3 || item.alertLead != nil || item.parent != nil {
                     indicators
                 }
-                Text(item.title).font(.body.weight(.medium)).foregroundStyle(Color.white)
-                    .strikethrough(item.done).lineLimit(type.isAccessibilitySize ? nil : 5)
+                TaskTitle(item: item).font(.body.weight(.medium)).foregroundStyle(Color.white)
+                    .lineLimit(type.isAccessibilitySize ? nil : 5)
                     .fixedSize(horizontal: false, vertical: true)
                 if !detail.isEmpty {
                     Text(detail).font(.footnote)

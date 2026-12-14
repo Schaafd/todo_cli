@@ -79,7 +79,7 @@ struct FocusView: View {
                     }
                     .padding(.horizontal, 22)
                 }
-                .frame(maxWidth: 270).aspectRatio(1, contentMode: .fit).contentShape(Circle())
+                .aspectRatio(1, contentMode: .fit).frame(maxWidth: 270).contentShape(Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(action + " focus timer")
@@ -94,11 +94,11 @@ struct FocusView: View {
             Scenery().ignoresSafeArea()
             Color.black.opacity(0.26).ignoresSafeArea()
             ScrollView {
-                VStack(spacing: 26) {
+                VStack(spacing: 18) {
                     let session = library.vault.session
                     if let session {
                         Text(session.taskID.flatMap { library.book.items[$0]?.title } ?? "Open focus")
-                            .font(.system(.title2, design: .serif)).multilineTextAlignment(.center)
+                            .font(.system(.title2, design: .serif)).multilineTextAlignment(.center).lineLimit(2)
                     } else {
                         Picker("Focus task", selection: $selection) {
                             Text("Open focus").tag(Int?.none)

@@ -83,6 +83,7 @@
 		DF90E638FE1682AA96945F95 /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83EEEF252B8960ABB5CBA389 /* AccountView.swift */; };
 		9237AFCE3A83D684452A6366 /* Soundscape.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2DBBC37579429D21E0C75B2 /* Soundscape.swift */; };
 		599F79807B2B144E7E7511AC /* Bowl.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7FD5F3DEBA7E9661495F1B11 /* Bowl.wav */; };
+		C3FC8B87F7EBC2960AAF99F5 /* Check.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7DD8B76F6BEE738BF9B2F8F6 /* Check.wav */; };
 		5AB134EA18145AFC12EB08ED /* Drop.wav in Resources */ = {isa = PBXBuildFile; fileRef = 37954DBCBA3CBABC08FF95E0 /* Drop.wav */; };
 		1B0600EEC36757FA53AAEA53 /* Brook.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 28293B3AD297CA53A6F4DEAC /* Brook.m4a */; };
 		FD154F9D818BE9793C490F82 /* Cello.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 0707EF9B3B978E6A7E3C6ABD /* Cello.m4a */; };
@@ -202,6 +203,7 @@
 		71443C32B656449759ABF1DA /* TaskZen.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = TaskZen.entitlements; sourceTree = "<group>"; };
 		D2DBBC37579429D21E0C75B2 /* Soundscape.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Soundscape.swift; sourceTree = "<group>"; };
 		7FD5F3DEBA7E9661495F1B11 /* Bowl.wav */ = {isa = PBXFileReference; includeInIndex = 1; path = Bowl.wav; sourceTree = "<group>"; };
+		7DD8B76F6BEE738BF9B2F8F6 /* Check.wav */ = {isa = PBXFileReference; includeInIndex = 1; path = Check.wav; sourceTree = "<group>"; };
 		37954DBCBA3CBABC08FF95E0 /* Drop.wav */ = {isa = PBXFileReference; includeInIndex = 1; path = Drop.wav; sourceTree = "<group>"; };
 		28293B3AD297CA53A6F4DEAC /* Brook.m4a */ = {isa = PBXFileReference; includeInIndex = 1; path = Brook.m4a; sourceTree = "<group>"; };
 		0707EF9B3B978E6A7E3C6ABD /* Cello.m4a */ = {isa = PBXFileReference; includeInIndex = 1; path = Cello.m4a; sourceTree = "<group>"; };
@@ -396,6 +398,7 @@
 				28293B3AD297CA53A6F4DEAC /* Brook.m4a */,
 				37954DBCBA3CBABC08FF95E0 /* Drop.wav */,
 				7FD5F3DEBA7E9661495F1B11 /* Bowl.wav */,
+				7DD8B76F6BEE738BF9B2F8F6 /* Check.wav */,
 				BEA39B6B7B6487AF87E93DB3 /* Bloom.wav */,
 				57ED695DDA7B1516C286BF4E /* Dune.jpg */,
 				314AD6B4C6AC43E27741E7B0 /* Dune.m4a */,
@@ -563,6 +566,7 @@
 				D1433083F44D58C93FCFFE65 /* DuneWide.jpg in Resources */,
 				9A2059A3439A8FA9EB758F9A /* Grove.jpg in Resources */,
 				599F79807B2B144E7E7511AC /* Bowl.wav in Resources */,
+				C3FC8B87F7EBC2960AAF99F5 /* Check.wav in Resources */,
 				5AB134EA18145AFC12EB08ED /* Drop.wav in Resources */,
 				1B0600EEC36757FA53AAEA53 /* Brook.m4a in Resources */,
 				FD154F9D818BE9793C490F82 /* Cello.m4a in Resources */,

@@ -1,5 +1,32 @@
 import SwiftUI
 
+/// Mask a second copy of the same typeset text so each line of a wrapped
+/// title gets its own strike, even with large text and right-to-left layout.
+struct TaskTitle: View {
+    @EnvironmentObject private var desk: Desk
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var drawn = false
+    let item: Item
+
+    var body: some View {
+        let animate = !reduced && desk.isFinishing(item)
+        Text(item.title)
+            .strikethrough(item.done && !animate)
+            .overlay(alignment: .leading) {
+                if animate {
+                    Text(item.title)
+                        .strikethrough(color: desk.terminal ? Color.jade : desk.scene.highlight)
+                        .mask(alignment: .leading) {
+                            Rectangle().scaleEffect(x: drawn ? 1 : 0, y: 1, anchor: .leading)
+                        }
+                        .accessibilityHidden(true).allowsHitTesting(false)
+                        .onAppear { withAnimation(.easeInOut(duration: 0.38)) { drawn = true } }
+                        .onDisappear { drawn = false }
+                }
+            }
+    }
+}
+
 struct CheckButton: View {
     @EnvironmentObject private var desk: Desk
     let item: Item
@@ -117,8 +144,8 @@ struct CalmRow: View {
                             if item.parent != nil {
                                 Image(systemName: "arrow.turn.down.right").foregroundStyle(.white.opacity(0.8))
                             }
-                            Text(item.title).font(compact ? .callout : .body)
-                                .foregroundStyle(.white.opacity(item.done ? 0.75 : 1)).strikethrough(item.done)
+                            TaskTitle(item: item).font(compact ? .callout : .body)
+                                .foregroundStyle(.white.opacity(item.done ? 0.8 : 1))
                                 .lineLimit(type.isAccessibilitySize ? nil : 3).multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -243,6 +270,7 @@ struct ListHeading: View {
                     Button { desk.picking = true } label: { Label("Select tasks", systemImage: "checkmark.circle") }
                         .disabled(agenda.rows.isEmpty)
                     Button { desk.show(.search) } label: { Label("Filter", systemImage: "magnifyingglass") }
+                    if desk.lens == .today { KeepTodayToggle() }
                     Button { Task { await library.sync() } } label: { Label("Sync now", systemImage: "arrow.triangle.2.circlepath") }
                         .disabled(!library.connected || library.working)
                 } label: {
@@ -281,14 +309,15 @@ struct CalmList: View {
     var height: CGFloat
     var wide: Bool
     var body: some View {
+        let rows = desk.presentedRows(agenda)
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
                     if !wide { CalmHero(height: height, wide: false) }
                     ListHeading(agenda: agenda)
                     if !desk.query.isEmpty { FilterStrip() }
-                    if agenda.rows.isEmpty { EmptyAgenda(agenda: agenda) }
-                    ForEach(agenda.rows) { task in
+                    if rows.isEmpty { EmptyAgenda(agenda: agenda) }
+                    ForEach(rows) { task in
                         CalmRow(item: task, children: agenda.children[task.id, default: []], today: agenda.today, wide: wide)
                             .id(task.id)
                     }.animation(desk.taskEditAnimation, value: library.revision)

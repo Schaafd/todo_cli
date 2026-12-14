@@ -161,7 +161,24 @@ def fields(source, rng):
     waves(source, rng)
 
 
+def check_chime():
+    """Two strokes of pencil on paper, ending on a quiet wooden note."""
+    rng = np.random.default_rng(1462)
+    track = np.zeros((round(0.72 * RATE), 2))
+    for start, length, pitch, pan, gain in [(0, 0.065, 587.33, -0.1, 0.72), (0.063, 0.148, 880, 0.1, 1)]:
+        t = time(length)
+        grain = normalize(filter_audio(rng.normal(size=len(t)), 780, 5800))
+        contact = np.sin(np.pi * t / length) ** 1.6
+        place(track, start, 0.2 * gain * grain * contact, pan)
+        t = time(0.52)
+        phase = TAU * pitch * (t - 0.0016 * np.exp(-84 * t))
+        tap = np.sin(phase) + 0.24 * np.sin(2.05 * phase) * np.exp(-58 * t)
+        place(track, start, gain * (1 - np.exp(-950 * t)) * np.exp(-19 * t) * tap, pan)
+    release("Check", track, -19, chime=True)
+
+
 def chimes(rng):
+    check_chime()
     t = time(2.75)
     bowl = np.zeros((len(t), 2))
     for frequency, weight, decay, pan in [

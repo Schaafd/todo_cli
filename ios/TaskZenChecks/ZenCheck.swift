@@ -17,6 +17,8 @@ enum ZenCheck {
 
     static func soundscapes() throws {
         var settings = Preferences()
+        check(settings.completionSound == .check && settings.keepCompletedToday == nil)
+        settings.keepCompletedToday = true
         for scene in Sanctuary.allCases {
             check(settings.mix.score.asset(in: scene) == scene.music.rawValue)
             check(settings.mix.title(in: scene) == scene.score)
@@ -33,7 +35,8 @@ enum ZenCheck {
         settings.chimeInSilentMode = true
         let restored = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(settings))
         check(restored.volume == 1 && restored.mix == mix.valid && restored.mix.audible)
-        check(restored.chimeStyle == .bowl && restored.chimeInSilentMode == true)
+        check(restored.completionSound == .bowl && restored.chimeInSilentMode == true)
+        check(restored.keepCompletedToday == true)
         mix.nature = .off
         check(mix.valid.score == .scene)
         mix.musicLevel = -.infinity
@@ -726,6 +729,42 @@ extension ZenCheck {
         try progress.toggle(1, now: now)
         let today = Agenda(progress, lens: .today, project: "studio", order: .agenda, query: "", now: now)
         check(today.listTotal == 1 && today.listDone == 1 && today.listProgress == 1 && today.progress == 0.5)
+        // Also finish an overdue item and a future item, on separate clients.
+        var dayBook = progress
+        try dayBook.toggle(3, now: now)
+        try dayBook.toggle(2, now: now)
+        var undated = Item("Walk", id: 4, now: now)
+        undated.setStatus(.completed, now: now)
+        try dayBook.save(undated, now: now)
+        var archived = Item("Already filed", id: 5, now: now)
+        archived.archived = true
+        archived.setStatus(.completed, now: now)
+        try dayBook.save(archived, now: now)
+        var dueNow = Item("Already planned", id: 6, now: now)
+        dueNow.due = Day.key(now)
+        try dayBook.save(dueNow, now: now)
+        var request = AgendaRequest(revision: 1, lens: .today, project: nil, order: .id,
+                                    query: "", date: now, today: Day.key(now))
+        let originalRequest = request
+        check(request.resolve(in: dayBook).agenda.rows.map(\.id) == [6])
+        request.keepCompletedToday = true
+        check(request != originalRequest)
+        let kept = request.resolve(in: dayBook).agenda
+        check(kept.rows.map(\.id) == [1, 2, 3, 4, 6])
+        check(kept.listDone == 4 && kept.listTotal == 5 && kept.listProgress == 0.8)
+        check(kept.completedToday == 4 && kept.counts[.today] == 1 && kept.open == 1)
+        let studio = Agenda(dayBook, lens: .today, project: "studio", order: .id, query: "", now: now,
+                            keepCompletedToday: true)
+        check(studio.rows.map(\.id) == [1, 2] && studio.listTotal == 2)
+        let filtered = Agenda(dayBook, lens: .today, project: nil, order: .id, query: "is:open", now: now,
+                              keepCompletedToday: true)
+        check(filtered.rows.map(\.id) == [6])
+        let nextDay = Agenda(dayBook, lens: .today, project: nil, order: .id, query: "",
+                             now: Day.date(Day.shift(1, from: now))!, keepCompletedToday: true)
+        check(nextDay.rows.isEmpty && nextDay.completedToday == 0)
+        let open = Agenda(dayBook, lens: .open, project: nil, order: .id, query: "", now: now,
+                          keepCompletedToday: true)
+        check(open.rows.map(\.id) == [6])
         for lens in Lens.allCases {
             let scoped = Agenda(progress, lens: lens, project: nil, order: .agenda, query: "", now: now)
             check(scoped.counts[lens, default: 0] == scoped.rows.count)

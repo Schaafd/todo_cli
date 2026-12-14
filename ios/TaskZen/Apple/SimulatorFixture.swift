@@ -59,6 +59,8 @@ enum SimulatorFixture {
             sample.preferences.mode = args.contains("--zen-terminal") ? .terminal : .calm
             #if targetEnvironment(simulator)
             sample.preferences.chime = false
+            #else
+            if args.contains("--zen-muted") { sample.preferences.chime = false }
             #endif
             sample.preferences.haptics = false
             return Library(preview: sample)

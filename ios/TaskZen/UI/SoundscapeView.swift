@@ -37,7 +37,7 @@ struct ChimeSettings: View {
     @EnvironmentObject private var sound: Sound
 
     var body: some View {
-        Picker("Chime", selection: Binding(get: { library.settings.chimeStyle ?? .bloom }, set: { choice in
+        Picker("Chime", selection: Binding(get: { library.settings.completionSound }, set: { choice in
             library.preference(\.chimeStyle, choice)
             sound.ring(choice)
         })) {
@@ -47,7 +47,7 @@ struct ChimeSettings: View {
             get: { library.settings.chimeInSilentMode == true },
             set: { library.preference(\.chimeInSilentMode, $0) }
         )).disabled(!library.settings.chime)
-        Button { sound.ring(library.settings.chimeStyle ?? .bloom) } label: {
+        Button { sound.ring(library.settings.completionSound) } label: {
             Label("Preview chime", systemImage: "speaker.wave.2")
         }.accessibilityIdentifier("preview-chime")
         Text("Previews and playing soundscapes use media volume, even in Silent Mode. While a mix plays, completion chimes use the same output.")
@@ -292,7 +292,7 @@ private struct SoundCredits: View {
                 Text("Ocean and crickets · US National Park Service, Olympic National Park and Mojave National Preserve. Mixed with original stereo sound beds.")
             }
             Section("Task Zen") {
-                Text("Four original scores and three synthesized chimes. All sounds play offline.")
+                Text("Four original scores and four synthesized chimes. All bundled sounds play offline.")
                 Link("Recording sources and licenses", destination: URL(string: "https://github.com/Schaafd/todo_cli/blob/codex/task-zen/ios/TaskZenGuide/Sound.md")!)
             }
         }.navigationTitle("Recordings & credits").navigationBarTitleDisplayMode(.inline)

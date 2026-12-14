@@ -29,6 +29,56 @@ private actor TestIndex: TaskIndexing {
 
 final class AppleTests: XCTestCase {
     @MainActor
+    func testCheckOffCommitsImmediatelyButOnlyTheRowLingers() async throws {
+        var preview = Vault()
+        preview.preferences.chime = false
+        preview.preferences.haptics = false
+        preview.preferences.lastLens = .today
+        preview.preferences.order = .id
+        for id in 1...3 {
+            try preview.book.save(Capture.parse("Step \(id) due today", id: id, project: "inbox"))
+        }
+        let library = Library(preview: preview)
+        let desk = Desk(library)
+        desk.toggle(try library.book.item(1))
+        desk.toggle(try library.book.item(2))
+        XCTAssertEqual(desk.agenda.rows.map(\.id), [3])
+        XCTAssertEqual(desk.presentedRows(desk.agenda).map(\.id), [1, 2, 3])
+        XCTAssertEqual(desk.agenda.completedToday, 2)
+        XCTAssertTrue(desk.isFinishing(try library.book.item(1)))
+        library.undo()
+        XCTAssertTrue(try library.book.item(2).open)
+        XCTAssertEqual(desk.presentedRows(desk.agenda).filter(\.done).map(\.id), [1])
+        desk.toggle(try library.book.item(1))
+        XCTAssertEqual(desk.presentedRows(desk.agenda).map(\.id), [1, 2, 3])
+        desk.toggle(try library.book.item(1))
+        desk.choose(.pinned)
+        XCTAssertTrue(desk.presentedRows(desk.agenda).isEmpty)
+        desk.choose(.today)
+        XCTAssertEqual(desk.presentedRows(desk.agenda).map(\.id), [2, 3])
+        desk.reduceMotion = true
+        desk.toggle(try library.book.item(3))
+        XCTAssertNil(desk.pulse)
+        XCTAssertEqual(desk.presentedRows(desk.agenda).map(\.id), [2, 3])
+        try await Task.sleep(for: .milliseconds(1_550))
+        XCTAssertEqual(desk.presentedRows(desk.agenda).map(\.id), [2])
+        library.preference(\.keepCompletedToday, true)
+        XCTAssertEqual(desk.agenda.rows.map(\.id), [1, 2, 3])
+        desk.toggle(try library.book.item(2))
+        XCTAssertEqual(desk.presentedRows(desk.agenda).map(\.id), [1, 2, 3])
+        XCTAssertEqual(desk.agenda.listTotal, 3)
+        XCTAssertEqual(desk.agenda.listProgress, 1)
+        desk.toggleBoard()
+        XCTAssertTrue(desk.board)
+        desk.toggle(try library.book.item(3))
+        desk.toggle(try library.book.item(3))
+        XCTAssertEqual(desk.presentedRows(desk.agenda, column: .pending).map(\.id), [3])
+        XCTAssertEqual(desk.presentedRows(desk.agenda, column: .completed).map(\.id), [1, 2])
+        desk.clearFinishes()
+        XCTAssertEqual(desk.presentedRows(desk.agenda, column: .completed).map(\.id), [1, 2, 3])
+    }
+
+    @MainActor
     func testShortcutsUseOneWorkspaceAndCompleteOnlyOnce() async throws {
         var preview = Vault()
         preview.preferences.chime = false

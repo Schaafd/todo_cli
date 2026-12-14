@@ -426,6 +426,7 @@ struct Editor: View {
         guard appendChild() else { return }
         if !library.hasPlus && children.contains(where: { $0.original == nil && !$0.removed }) { paywall = .subtasks; return }
         var id = draft.task.id
+        let visible = draft.task.done && original?.done == false ? desk.agenda.rows.filter { $0.id == id } : []
         let saved = library.edit(original == nil ? "Added task" : "Saved changes") { book in
             var task = try draft.updated()
             if let original {
@@ -451,7 +452,7 @@ struct Editor: View {
             }
         }
         if saved {
-            if draft.task.done && original?.done != true { desk.complete() }
+            if draft.task.done && original?.done != true { desk.complete(visible) }
             if original == nil { desk.revealItem(id) }
             else { desk.reconcileSelection() }
             dismiss()

@@ -73,8 +73,12 @@ enum Nature: String, CaseIterable, Codable, Sendable, Identifiable {
 }
 
 enum Chime: String, CaseIterable, Codable, Sendable, Identifiable {
-    case bloom = "Bloom", drop = "Drop", bowl = "Bowl"
+    case check = "Check", bloom = "Bloom", drop = "Drop", bowl = "Bowl"
     var id: Self { self }
+}
+
+extension Preferences {
+    var completionSound: Chime { chimeStyle ?? .check }
 }
 
 struct Soundscape: Equatable, Codable, Sendable {

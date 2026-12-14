@@ -6,6 +6,22 @@ extension Library {
     }
 }
 
+struct KeepTodayToggle: View {
+    @EnvironmentObject private var library: Library
+    @EnvironmentObject private var desk: Desk
+
+    var body: some View {
+        Toggle("Keep completed in Today", isOn: Binding(
+            get: { library.settings.keepCompletedToday == true },
+            set: {
+                library.preference(\.keepCompletedToday, $0)
+                desk.clearFinishes()
+                desk.reconcileSelection()
+            }
+        )).accessibilityIdentifier("keep-completed-today")
+    }
+}
+
 struct SettingsView: View {
     @EnvironmentObject private var desk: Desk
     @EnvironmentObject private var library: Library
@@ -59,6 +75,9 @@ struct SettingsView: View {
                         in: 5...120, step: 5)
             }
             Section {
+                KeepTodayToggle()
+                Text("Finished tasks stay crossed out for a moment. Turn this on to see everything you finish today until midnight. Completed keeps the full history.")
+                    .font(.footnote).foregroundStyle(.secondary)
                 Toggle("Completion chime", isOn: library.binding(\.chime))
                 Toggle("Haptic feedback", isOn: library.binding(\.haptics))
                 Toggle("Ripple", isOn: library.binding(\.ripples)).disabled(reduced)
