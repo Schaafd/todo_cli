@@ -14,6 +14,19 @@ from ..utils.datetime import ensure_aware
 from .task_tools import Data, WorkspaceTasks, summary, task_data
 
 
+def week_ahead(rows: list[Todo], start: date) -> list[Data]:
+    days: dict[date, Data] = {start + timedelta(days=offset): {"day": (start + timedelta(days=offset)).isoformat(),
+            "open": 0, "minutes": 0, "blocked": 0} for offset in range(7)}
+    for task in rows:
+        if task.due_date and task.is_open() and not task.archived:
+            row = days.get(task.due_date.date())
+            if row:
+                row["open"] += 1
+                row["minutes"] += max(0, (task.time_estimate or 0) - task.time_spent)
+                row["blocked"] += int(task.status.value == "blocked")
+    return list(days.values())
+
+
 def agenda(rows: list[Todo], start: date, days: int, offset: int, limit: int) -> Data:
     """Include an alert in its own local day even when the deadline falls after the window."""
     end = start + timedelta(days=days - 1)

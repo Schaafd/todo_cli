@@ -66,7 +66,8 @@ async def test_stdio_protocol_and_two_profiles(tmp_path):
         async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
             assert (await session.initialize()).serverInfo.name == "Task Zen"
             tools = {t.name: t for t in (await session.list_tools()).tools}
-            assert len(tools) == (19 if args else 41)
+            assert len(tools) == (20 if args else 42)
+            assert tools["get_week_ahead"].annotations.readOnlyHint
             assert all(t.annotations.openWorldHint is False for t in tools.values())
             assert "list_tasks" in tools and tools["list_tasks"].annotations.readOnlyHint
             assert not {"run", "execute", "shell", "get_credentials"} & tools.keys()
@@ -83,6 +84,11 @@ async def test_stdio_protocol_and_two_profiles(tmp_path):
                 assert "focus_history" in tools and "start_focus" not in tools
                 assert not list((home / ".todo/projects").glob("*.md"))
                 continue
+            for tool, data in [("get_board", {}), ("get_week_ahead", {}),
+                               ("add_task", {"text": "No partial write", "subtasks": ["One"]})]:
+                denied = await session.call_tool(tool, data)
+                assert denied.isError and "Plus" in denied.content[0].text
+            assert not list((root / "projects").glob("*.md"))
             assert tools["delete_task"].annotations.destructiveHint
             response = await session.call_tool("add_task", {"text": "Check a sample #studio tomorrow at 4 pm"})
             assert not response.isError

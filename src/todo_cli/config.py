@@ -53,6 +53,7 @@ class ConfigModel:
 
     # File paths
     data_dir: str = "~/.todo"
+    task_zen: bool = False  # Additional restrictions only. Never grants a purchase.
     backup_dir: str = ""
 
     # UI and accessibility
@@ -126,7 +127,11 @@ class ConfigModel:
         for folder in folders:
             require_directory(folder)
         for folder in folders:
-            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if not folder.exists():
+                from .access import require_cloud
+
+                require_cloud(folder)
+                folder.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     def to_yaml(self) -> str:
         """Serialize config to YAML."""
@@ -153,6 +158,7 @@ class ConfigModel:
             "custom_priorities": self.custom_priorities,
             "plugins": self.plugins,
             "data_dir": self.data_dir,
+            "task_zen": self.task_zen,
             "backup_dir": self.backup_dir,
             "no_color": self.no_color,
             "use_emoji": self.use_emoji,

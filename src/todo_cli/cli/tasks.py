@@ -138,11 +138,11 @@ COMMAND_CATEGORIES = [
             "export",
         ],
     ),
-    ("Views and Planning", ["tui", "dashboard", "board", "recommend", "queries", "recurring"]),
+    ("Views and Planning", ["tui", "dashboard", "board", "week", "recommend", "queries", "recurring"]),
     ("Organization", ["tag", "ctx", "dep"]),
     ("Focus and Notifications", ["focus", "notify"]),
     ("Integrations", ["mcp", "spotlight", "app-sync", "sync", "calendar", "ai", "voice", "web", "collab"]),
-    ("Maintenance", ["info", "backup", "doctor", "theme", "completion"]),
+    ("Maintenance", ["info", "plus", "backup", "doctor", "theme", "completion"]),
     ("Advanced", ["analytics", "dashboard-mgr", "demo"]),
 ]
 
@@ -150,6 +150,7 @@ COMMAND_CATEGORIES = [
 # Root help and shell discovery should not start the web server, read credentials
 # or initialize analytics. Import a service only when its command is selected.
 LAZY_COMMANDS = {
+    "plus": ("membership", "plus_group", "Show or connect a Task Zen Plus subscription."),
     "mcp": ("mcp_server", "mcp_command", "Connect a local MCP client over stdio."),
     "spotlight": ("spotlight", "spotlight", "Install or manage the Mac search companion."),
     "analytics": ("analytics_commands", "get_analytics_commands", "Review trends and completion data."),
@@ -636,6 +637,9 @@ def quick(text, project, priority, tag, context, due, time, remind):
 @click.option("--context", "-c", multiple=True, shell_complete=_complete_contexts, help="Filter by contexts")
 def board(project: str, group_by: str, tag: tuple, context: tuple):
     """Group tasks into columns."""
+    from ..access import require
+
+    require(get_config(), "Boards")
     tasks = [
         t
         for t in _tasks(project)
@@ -1461,7 +1465,7 @@ def main(ctx, config, verbose, debug, no_banner, plain, no_color):
     ctx.obj["debug"] = debug
     ctx.obj["no_banner"] = no_banner
 
-    if ctx.invoked_subcommand == "completion":
+    if ctx.invoked_subcommand in {"completion", "plus"}:
         return
 
     from pathlib import Path
@@ -1470,6 +1474,12 @@ def main(ctx, config, verbose, debug, no_banner, plain, no_color):
         settings = load_config(Path(config) if config else None)
     except Exception as exc:
         exit_with_error(ValidationError(f"Configuration error: {exc}"), console=Console(stderr=True))
+    if ctx.info_name == "todo-zen":
+        settings.task_zen = True
+    if ctx.invoked_subcommand not in {"list", "show", "export", "help", "info"}:
+        from ..access import require_cloud
+
+        require_cloud(Path(settings.data_dir))
     ctx.obj["plain"] = plain or settings.table_style in {"ascii", "simple"} or os.getenv("TERM") == "dumb"
     ctx.obj["no_banner"] = no_banner or ctx.obj["plain"] or settings.theme_compact
     ctx.meta["no_color"] = no_color or ctx.obj["plain"]
@@ -1516,6 +1526,24 @@ def tui():
 
 
 # Add all commands to the main group
+@main.command("week")
+@click.option("--project", "-p", shell_complete=_complete_projects, help="Filter by project")
+@click.option("--json", "as_json", is_flag=True)
+def week(project, as_json):
+    """Show seven days of open work, remaining minutes and blocked tasks."""
+    from ..access import require
+    from ..application.task_reports import week_ahead
+
+    require(get_config(), "Week ahead")
+    days = week_ahead(_tasks(project), date.today())
+    if as_json:
+        _json(days)
+        return
+    click.echo("Week ahead")
+    for row in days:
+        click.echo(f"{row['day']}  {row['open']:3} open  {row['minutes']:4} min remaining  {row['blocked']:3} blocked")
+
+
 @main.command("info")
 @click.option("--version", is_flag=True, help="Print the version only.")
 @click.pass_context

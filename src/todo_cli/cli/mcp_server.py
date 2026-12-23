@@ -14,7 +14,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from .. import __version__
+from .. import __version__, access
 from ..application import task_reports, task_schedules
 from ..application.task_focus import LocalFocus
 from ..application.task_tools import (
@@ -146,6 +146,7 @@ def build_server(config: ConfigModel, *, read_only: bool = False) -> FastMCP:
     @server.tool(annotations=READ)
     def get_board(project: str | None = None, query: Query = "", limit: PageSize = 20, offset: Offset = 0) -> Data:
         """Read status columns in manual order. Limit and offset apply to each column. Archived tasks stay out."""
+        access.require(config, "Boards")
         with workspace(config) as data:
             rows = data.select(view="all", project=project, query=query, sort="manual")
             result = {}
@@ -233,6 +234,13 @@ def build_server(config: ConfigModel, *, read_only: bool = False) -> FastMCP:
             return task_reports.agenda(
                 data.select(project=project, query=query), start or date.today(), days, offset, limit
             )
+
+    @server.tool(annotations=READ)
+    def get_week_ahead(project: str | None = None, query: Query = "") -> Data:
+        """Read seven days of remaining work and blocked counts. Requires Plus in Task Zen."""
+        access.require(config, "Week ahead")
+        with workspace(config) as data:
+            return {"days": task_reports.week_ahead(data.select(project=project, query=query), date.today())}
 
     @server.tool(annotations=READ)
     def get_insights(days: Days = 7, project: str | None = None, query: Query = "") -> Data:

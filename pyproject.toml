@@ -23,12 +23,13 @@ default = true
 
 [project]
 name = "todo-cli"
-version = "0.5.0"
+version = "0.6.0"
 description = "A local Markdown task manager with a keyboard-driven terminal dashboard"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "click>=8.1.7",
+    "app-store-server-library>=4.0,<5",
     "filelock>=4.3.0,<5",
     "icalendar>=6.1,<8",
     "rich>=13.7.0",

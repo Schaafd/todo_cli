@@ -8,9 +8,14 @@ from pathlib import Path
 
 import yaml
 
+from . import access
+from .core.errors import TodoCliError
 from .safe_files import PROJECT_BYTES, WORKSPACE_BYTES, read_regular, require_directory, require_regular
 
-HELP = """todo-zen --init                 Create an empty Task Zen folder in iCloud Drive
+HELP = """todo-zen --local tui           Start a local Task Zen workspace for free
+todo-zen plus                   Check your desktop plan
+todo-zen plus import FILE       Verify a purchase file from the app
+todo-zen --init                 Create an empty Task Zen folder in iCloud Drive
 todo-zen --copy-from ~/.todo    Copy project Markdown once into a NEW folder
 todo-zen tui                    Open the shared dashboard
 todo-zen mcp --print-config     Connect a local MCP client to this folder
@@ -18,7 +23,7 @@ todo-zen spotlight install      Install Task Zen Search on this Mac
 todo-zen info                   Check which folder is active
 todo-zen COMMAND ...            Use any todo command in that folder
 
-Choose this same folder in Task Zen → Sync & backup. Use todo --help for commands.
+iCloud sync requires Plus. Choose this folder in Task Zen → Sync & backup.\nUse todo --help for commands.
 To use another location set TASK_ZEN_DIR to an absolute folder path."""
 
 
@@ -41,6 +46,7 @@ def _check_pages(folder: Path) -> list[Path]:
 
 
 def _new(root: Path, source: Path | None) -> None:
+    access.require_cloud(root)
     if root.exists() or root.is_symlink():
         raise ValueError("The destination already exists. Nothing copied. Use todo-zen info to check it.")
     if not root.parent.is_dir():
@@ -66,10 +72,11 @@ def _new(root: Path, source: Path | None) -> None:
             raise ValueError("A project changed during the copy. Your originals are unchanged.")
         if (root / "projects").exists() or (root / "projects").is_symlink():
             raise ValueError("A different workspace appeared during the copy. Check the destination.")
+        access.require_cloud(root)
         pages.rename(root / "projects")
     if files:
         print(f"Copied {len(files)} project files. The originals are unchanged.")
-    print(f"Choose this folder in Task Zen → Sync & backup\n{root}")
+    print(f"Task Zen workspace\n{root}")
 
 
 def profile(root: Path) -> Path:
@@ -84,18 +91,19 @@ def profile(root: Path) -> Path:
     if config.is_symlink():
         raise ValueError("Choose an ordinary local profile.")
     values = {"data_dir": str(root), "backup_dir": str(local / "backups")}
+    prefs = {**values, "dashboard_auto_refresh": True, "dashboard_refresh_interval": 15}
     if config.exists():
         saved = yaml.safe_load(read_regular(config, 1024 * 1024)[0].decode("utf-8"))
         if not isinstance(saved, dict) or saved.get("data_dir") != str(root):
             raise ValueError(f"This profile no longer points to the selected folder. Check {config}.")
-        # The original standalone launcher generated just these two paths.
-        # Upgrade that exact profile, leaving explicit user preferences alone.
-        if saved != values:
+        if saved.get("task_zen") is True:
             return config
+        if saved != values:
+            prefs = saved
     with tempfile.NamedTemporaryFile("w", dir=local, encoding="utf-8", delete=False) as output:
         temp = Path(output.name)
         try:
-            yaml.safe_dump({**values, "dashboard_auto_refresh": True, "dashboard_refresh_interval": 15}, output)
+            yaml.safe_dump({**prefs, "task_zen": True}, output)
             output.close()
             temp.replace(config)
         finally:
@@ -113,11 +121,31 @@ def main() -> None:
 
         print(f"todo-zen, version {__version__}")
         return
-    root = Path(os.environ.get("TASK_ZEN_DIR") or Path.home() / "Library/Mobile Documents/com~apple~CloudDocs/Task Zen")
+    if args[:1] == ["plus"]:
+        from .cli.membership import plus_group
+
+        plus_group.main(args=args[1:], prog_name="todo-zen plus")
+        return
+
+    local = args[:1] == ["--local"]
+    if local:
+        args = args[1:]
+        root = Path.home() / "Library/Application Support/Task Zen/Local"
+    else:
+        root = Path(os.environ.get("TASK_ZEN_DIR") or Path.home() / "Library/Mobile Documents/com~apple~CloudDocs/Task Zen")
     os.umask(0o077)
     try:
         if not root.is_absolute() or any(ch in str(root) for ch in "\r\n"):
             raise ValueError("Use an absolute folder path on one line.")
+        if args[:1] not in (["info"], ["list"], ["show"], ["export"]):
+            access.require_cloud(root)
+        if local:
+            # The spawned MCP client must reopen the folder selected with --local.
+            os.environ["TASK_ZEN_DIR"] = str(root)
+            require_directory(root.parent)
+            root.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if not root.exists() and args[:1] not in (["--init"], ["--copy-from"]):
+                (root / "projects").mkdir(mode=0o700, parents=True, exist_ok=True)
         if args[:1] in (["--init"], ["--copy-from"]):
             if args == ["--init"]:
                 return _new(root, None)
@@ -127,6 +155,8 @@ def main() -> None:
         if any(arg == "--config" or arg.startswith("--config=") for arg in args):
             raise ValueError("todo-zen selects its own profile. Use todo for other profiles.")
         config = profile(root)
+    except TodoCliError as error:
+        raise SystemExit(f"todo-zen: {error}\n{error.suggestion or ''}\nFor a separate local workspace use todo-zen --local tui.")
     except (OSError, ValueError, yaml.YAMLError) as error:
         raise SystemExit(f"todo-zen: {error}") from error
 

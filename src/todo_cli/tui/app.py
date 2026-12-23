@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from datetime import date, timedelta
+from pathlib import Path
 
 from rich.text import Text
 from textual import events
@@ -11,7 +12,7 @@ from textual.screen import Screen
 from textual.timer import Timer
 from textual.widgets import Input, Static
 
-from .. import __version__
+from .. import __version__, access
 from ..application.task_commands import add_task_from_input
 from ..config import ConfigModel, get_config
 from ..core.errors import TodoCliError
@@ -189,9 +190,12 @@ class TodoDashboardApp(App[None]):
         self.audio = Audio()
         self._audio_timer: Timer | None = None
         self.config = config or get_config()
+        if zen:
+            self.config.task_zen = True
         self.storage = storage or Storage(self.config)
         self.options = DisplayOptions.read(self.config)
         self._day = date.today()
+        self._sync_paused = False
         self.history = OperationHistory(self.config)
         self.task_index: dict[tuple[str, int], Todo] = {}
         self.views = build_views([])
@@ -369,6 +373,14 @@ class TodoDashboardApp(App[None]):
             link.show_count(len(self.views[link.key]), link.key == self.view)
 
     def action_reload(self, preferred=None):
+        try:
+            access.require_cloud(Path(self.config.data_dir))
+        except TodoCliError as exc:
+            if not self._sync_paused:
+                self.notify(str(exc), title="Sync paused", severity="warning")
+            self._sync_paused = True
+            return
+        self._sync_paused = False
         try:
             tasks = self.storage.get_all_todos()
         except (TodoCliError, OSError) as exc:

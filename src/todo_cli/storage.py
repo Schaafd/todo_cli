@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+from . import access
 from .config import ConfigModel
 from .core.errors import StorageError, ValidationError
 from .domain import Priority, Project, Todo, TodoStatus
@@ -388,6 +389,7 @@ class Storage:
         if getattr(self._transaction, "originals", None) is not None:
             yield self
             return
+        access.require_cloud(Path(self.config.data_dir))
         self._check_paths()
         lock = FileLock(str(Path(self.config.data_dir) / ".write.lock"), timeout=10)
         try:
@@ -514,12 +516,20 @@ class Storage:
             if len(encoded) > PROJECT_BYTES:
                 raise StorageError("This project exceeds 16 MB. Split it into smaller projects.")
             original = self._check_current(project_path)
+            access.require_cloud(project_path)
+            if any(task.parent_id is not None for task in todos) and access.required(self.config) and not access.plus():
+                # Only new or changed parent relationships cost Plus. The original
+                # entries remain readable, editable and completable indefinitely.
+                previous = ProjectMarkdownFormat.from_markdown(original.decode("utf-8"), project.name)[1] if original else []
+                parents = {task.id: task.parent_id for task in previous}
+                if any(task.parent_id is not None and parents.get(task.id) != task.parent_id for task in todos):
+                    raise ValidationError("Adding subtasks requires Task Zen Plus.", suggestion=access.RETRY)
             self._write_text_atomic(project_path, content)
             self._remember(project_path, original, encoded)
             return True
 
         except Exception as e:
-            if isinstance(e, StorageError):
+            if isinstance(e, (StorageError, ValidationError)):
                 raise
             raise StorageError(
                 f"Could not save project '{project.name}': {e}",
@@ -551,6 +561,7 @@ class Storage:
         project_path = self.config.get_project_path(project_name)
 
         try:
+            access.require_cloud(project_path)
             original = self._check_current(project_path)
             if original is None:
                 return False

@@ -502,3 +502,38 @@ def test_tui_toggle_pin_updates_task(tmp_path):
     _, todos = storage.load_project("inbox")
     pinned = next(todo for todo in todos if todo.id == 2)
     assert pinned.pinned is True
+
+
+@pytest.mark.asyncio
+async def test_zen_editor_keeps_existing_children_and_blocks_creation_without_access(tmp_path, monkeypatch):
+    monkeypatch.setattr("todo_cli.access.plus", lambda: False)
+    config, storage = _storage_with_tasks(tmp_path)
+    project, todos = storage.load_project("inbox")
+    todos[1].parent_id = todos[0].id
+    storage.save_project(project, todos)
+    app = TodoDashboardApp(config=config, storage=storage, zen=True)
+    async with app.run_test(size=(104, 42)) as pilot:
+        await pilot.press("e")
+        screen = app.screen
+        assert isinstance(screen, EditTodoScreen)
+        assert "Plus" in str(screen.query_one("#subtask-add", Button).label)
+        await pilot.press("ctrl+n")
+        assert app.screen is screen
+        assert "Plus" in str(screen.query_one("#edit-error").render())
+        await pilot.click("#subtask-0")
+        assert app.screen is not screen
+        assert app.screen.query_one("#edit-text", Input).value == todos[1].text
+
+
+@pytest.mark.asyncio
+async def test_dashboard_refresh_stops_on_subscription_loss(tmp_path, monkeypatch):
+    config, storage = _storage_with_tasks(tmp_path)
+    app = TodoDashboardApp(config=config, storage=storage, zen=True)
+    async with app.run_test(size=(83, 25)) as pilot:
+        await pilot.pause()
+        monkeypatch.setattr("todo_cli.access.plus", lambda: False)
+        monkeypatch.setattr("todo_cli.access.in_icloud", lambda _: True)
+        monkeypatch.setattr(storage, "get_all_todos", lambda: pytest.fail("Read after expiry"))
+        app.auto_reload()
+        app.action_reload()
+        assert len(app.task_index) == 2

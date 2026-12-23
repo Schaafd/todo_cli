@@ -16,7 +16,9 @@ from textual.message import Message
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Select, Static, TextArea
 
+from .. import access
 from ..config import ConfigModel
+from ..core.errors import TodoCliError
 from ..domain import Priority, Todo, TodoStatus
 from ..domain.schedule import PRESETS, parse_clock, read_schedule, set_schedule
 from ..utils.datetime import ensure_aware
@@ -568,7 +570,8 @@ class EditTodoScreen(ModalScreen[EditResult]):
                     yield Label("Subtasks")
                     yield Container(id="subtask-list")
                     with Horizontal(id="subtask-actions"):
-                        yield Button("Add Subtask", id="subtask-add")
+                        locked = access.required(self.config) and not access.plus()
+                        yield Button("Subtasks · Plus" if locked else "Add Subtask", id="subtask-add")
                 with Horizontal(classes="edit-row"):
                     with Vertical(classes="edit-field"):
                         yield Label("Tags")
@@ -700,6 +703,11 @@ class EditTodoScreen(ModalScreen[EditResult]):
             await self._render_subtasks()
 
     async def _add_subtask(self) -> None:
+        try:
+            access.require(self.config, "Adding subtasks")
+        except TodoCliError:
+            self.query_one("#edit-error", Static).update("New subtasks need Plus. Run todo-zen plus for setup.")
+            return
         draft = SubtaskDraft(
             id=None,
             text="New subtask",
