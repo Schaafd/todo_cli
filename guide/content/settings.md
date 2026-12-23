@@ -33,6 +33,6 @@ Open **Settings → Task effects**. **Done**, **Delete** and **Blocked** each ha
 
 Turn on **Settings → Reminders → Hide task titles in alerts**. Task Zen shows “Task reminder” and timing, then clears previous task alerts with visible titles. Focus notifications already omit titles. Apple Reminders has its own notification preview settings.
 
-Under [Widgets & Action Button](widgets.md#show-titles-or-keep-them-private), **Show titles on widgets** and **Save after speaking** are separate choices. Both start off, so your widgets show counts and you review each spoken task before saving it.
+In [widget settings](widgets.md#show-titles-or-keep-them-private), **Show titles on widgets** and **Save after speaking** are separate choices. Both start off, so your widgets show counts and you review each spoken task before saving it.
 
 The app covers your workspace in the app switcher. The unlocked app still shows your tasks. Review **Settings → Your data** or the [privacy policy](../../ios/TaskZenGuide/Privacy.md) for details about storage, permissions and deletion.

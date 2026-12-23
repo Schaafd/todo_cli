@@ -63,6 +63,14 @@ The regular `todo` command keeps using its existing local profile. Make future e
 
 Task Zen checks after edits, when you return and periodically while it’s open. A change on the Mac may need time to download before it appears on the phone. Settings, saved searches, the running timer, local Undo and device connections stay separate.
 
+## Reopen a folder on Mac
+
+After you connect, quit Task Zen with **⌘Q**. Reopen the app and choose **Tasks → Sync & Backup → Sync now**. Check **Last exchange** and confirm a practice task appears on both devices.
+
+If the Mac app can’t save or reopen your folder, [update the app](install.md#update-in-place) and check that Finder can open the original folder. If **Folder sync paused** appears, [check your plan first](#when-folder-sync-is-paused).
+
+Still stuck? [Export a local copy](files.md#save-a-copy) outside the shared folder. In **Tasks → Sync & Backup**, disconnect just the folder if it is still listed. Choose the same folder containing *projects* and review the proposed changes. Stop if you see unexpected deletions or extra copies. Disconnecting leaves the project files in place.
+
 ## When folder sync is paused
 
 If Plus expires, the app keeps its local data and remembers the folder. It pauses transfers until you renew or restore. Under **Sync & backup**, use **Renew or restore sync** or disconnect the folder. Disconnecting leaves the files intact. Check the next preview carefully if you edited both copies while apart.

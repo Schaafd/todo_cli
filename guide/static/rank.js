@@ -59,6 +59,8 @@ const guideSearch = (() => {
     'writing.html#add-a-photo-or-video': ['add photo', 'attachment', 'attach image', 'insert video', 'add video'],
     'scenes.html#hear-the-three-packs': ['sample packs', 'listen to packs', 'pack previews'],
     'scenes.html#use-a-scene-and-sound-pack': ['packs', 'restore packs', 'sound packs', 'kyoto', 'alpine', 'cosmic'],
+    'widgets.html#add-a-widget-on-mac': ['mac widgets', 'mac widget', 'desktop widgets', 'desktop widget', 'widgets on mac', 'notification center'],
+    'icloud.html#reopen-a-folder-on-mac': ['mac folder permission', 'folder access expired', 'mac folder access', 'reopen folder', 'reconnect folder'],
     'icloud.html#connect-a-mac': ['mac sync', 'sync mac', 'mac icloud', 'connect a mac', 'sync mac app', 'connect mac folder'],
     'mac.html#pick-a-starting-point': ['mac install', 'mac setup', 'mac options'],
     'mac.html#try-the-mac-app': ['mac app', 'install mac app', 'install task zen on mac', 'install task zen mac', 'mac testflight', 'testflight mac', 'native mac', 'mac beta'],

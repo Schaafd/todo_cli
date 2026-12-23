@@ -1,6 +1,6 @@
 # Widgets and the Action Button
 
-Put a short list on the Home Screen, a timer on the Lock Screen and a voice shortcut on the Action Button. [Update Task Zen in TestFlight](install.md#update-in-place) and open it once. Widgets work on iPhone, iPhone Duo and iPad.
+Put a short list on the Home Screen, a timer on the Lock Screen and a voice shortcut on the Action Button. [Update Task Zen in TestFlight](install.md#update-in-place) and open it once. Widgets work on iPhone, iPhone Duo, iPad and [Mac desktops](#add-a-widget-on-mac).
 
 ## Hold the app icon
 
@@ -23,9 +23,18 @@ These shortcuts work without a widget. If you’re in the middle of an edit, fin
 
 [Apple’s widget guide](https://support.apple.com/en-us/118610) covers moving, stacking and removing widgets. Removing a widget leaves your tasks intact.
 
+## Add a widget on Mac
+
+1. [Install the Mac app](mac.md#try-the-mac-app) and open your workspace once. The Terminal commands and Task Zen Search are separate tools.
+2. Control-click an empty area of the desktop and choose **Edit Widgets**. Search for **Task Zen**. If you see a choice of devices, select the Mac copy for local tasks.
+3. Drag **Agenda** or **Focus** onto your desktop and click **Done**. Control-click the widget to edit its options.
+4. To keep tasks off the desktop, open Notification Center and choose **Edit Widgets** there. [Apple’s Mac widget guide](https://support.apple.com/guide/mac-help/mchl52be5da5/mac) explains how to arrange or remove them.
+
+New widgets hide titles. Before sharing your screen, check the desktop and Notification Center.
+
 ## Show titles or keep them private
 
-The default display includes counts and the timer. To read and check off tasks, open **Task Zen → … → Settings → Widgets & Action Button**. Turn on **Show titles on widgets**. In Terminal, open the gear first.
+The default display includes counts and the timer. To read and check off tasks, open **Settings → Widgets & Action Button** on iPhone or iPad, or **Settings → Widgets & Shortcuts** on Mac. Earlier Mac builds use **Widgets & Action Button**. Turn on **Show titles on widgets**. In Terminal mode, open the gear first.
 
 With titles on, tasks, times and project names can appear wherever you put a widget. Consider who can see your Lock Screen. Turn titles off to clear the shared display data and request a refresh. The system may keep its previous display briefly.
 
@@ -90,7 +99,7 @@ Allow the microphone and Speech Recognition when prompted. Speak one short phras
 
 For several errands, choose **Review as multiple tasks** and check the suggested lines before saving. [Learn about batch entry](capture.md#turn-a-note-into-tasks).
 
-To go hands-free, enable **Save after speaking** in **Widgets & Action Button**. A completed transcript starts a three-second countdown. Tap **Wait, let me edit**, edit the text or cancel to stop it. A failed or interrupted recording needs your review. You can still type when the microphone is off.
+To go hands-free, enable **Save after speaking** in [widget settings](#show-titles-or-keep-them-private). A completed transcript starts a three-second countdown. Tap **Wait, let me edit**, edit the text or cancel to stop it. A failed or interrupted recording needs your review. You can still type when the microphone is off.
 
 **Speak to Task Zen** uses [on-device speech recognition](https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition) and saves no recording. It pauses Task Zen playback. A task you save follows your usual sync settings. Using Siri to invoke an action also uses Apple’s own Siri settings.
 
@@ -104,6 +113,6 @@ On iOS or iPadOS 18 and later, open **Control Center**, touch and hold an empty 
 
 - **Missing widget or shortcut.** Confirm the installed build includes widgets. Open Task Zen, finish any pending edit and try again. Look for the actions under Task Zen in Shortcuts.
 - **Count but no titles.** Check **Show titles on widgets**. Unlock your device. After a [restore](recovery.md#restore-a-workspace), turn titles and hands-free saving back on if you want them.
-- **An old task is still showing.** Open the app and wait for sync. Choose **Widgets & Action Button → Refresh widgets**. If a task changed elsewhere, open it in Task Zen before trying again. Review project selection after a rename.
+- **An old task is still showing.** Open the app and wait for sync. Open [widget settings](#show-titles-or-keep-them-private) and choose **Refresh widgets**. If a task changed elsewhere, open it in Task Zen before trying again. Review project selection after a rename.
 - **Voice capture offers typing.** Check microphone and Speech Recognition access in Settings. [Local recognition](https://developer.apple.com/documentation/speech/sfspeechrecognizer/supportsondevicerecognition) depends on your device and language. Task Zen offers text entry if speech is unavailable.
 - **Need help?** [Send feedback](support.md#contact-support) with your device, system version and widget size. Use fictional task names when sharing a screenshot.

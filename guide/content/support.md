@@ -39,7 +39,7 @@ If only one action is quiet, open **Settings → Task effects**. Turn **Task sou
 
 ## The widget is missing or voice capture stopped
 
-Open the updated app once. Check **Settings → Widgets & Action Button**, then [refresh the display or check permissions](widgets.md#if-something-looks-wrong). An interrupted recording requires review. You can always type a task.
+Open the updated app once. Check [widget settings](widgets.md#show-titles-or-keep-them-private), then [refresh the display or check permissions](widgets.md#if-something-looks-wrong). An interrupted recording requires review. You can always type a task.
 
 ## I can’t move the task list
 
