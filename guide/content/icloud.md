@@ -6,7 +6,7 @@
 
 | You want to | Use |
 | --- | --- |
-| Keep all projects current on several devices | One private iCloud Drive folder and [Plus](plus.md) on each device. |
+| Keep all projects current on several devices | One private iCloud Drive folder and [Plus](plus.md) in each Apple app. The separate Terminal commands are free. |
 | See a particular project in Reminders | [Pair a Reminders list](reminders.md). You can do this with or without Drive. |
 | Transfer tasks just once | [Import or export a file](files.md). |
 | Take a safety copy before connecting | [Save a snapshot](recovery.md#save-a-local-snapshot) and export a separate copy. |
@@ -33,7 +33,7 @@ On another iPhone or iPad, use the same iCloud account and select the same folde
 
 ## Connect a Mac
 
-[Install the Task Zen commands](mac.md#install-or-update) and [verify your active Plus plan](plus.md#use-plus-in-a-mac-terminal). For a folder created on your phone, wait for **Task Zen → projects** in Finder. Choose **Keep Downloaded**, then run the following in Terminal.
+[Install the free Task Zen commands](mac.md#install-or-update). Only the Apple app needs Plus to sync. For a folder created on your phone, wait for **Task Zen → projects** in Finder. Choose **Keep Downloaded**, then run the following in Terminal.
 
 ~~~sh
 todo-zen info
@@ -61,7 +61,7 @@ Task Zen checks after edits, when you return and periodically while it’s open.
 
 If Plus expires, the app keeps its local data and remembers the folder. It pauses transfers until you renew or restore. Under **Sync & backup**, use **Renew or restore sync** or disconnect the folder. Disconnecting leaves the files intact. Check the next preview carefully if you edited both copies while apart.
 
-On the Mac, `todo-zen info`, `list`, `show` and `export` can read files you already have. Use `todo-zen --local tui` for new local work. That command opens a different folder. To bring tasks over once, export the existing workspace and [import a copy](files.md). If you only need a shared shopping list, [Apple Reminders](reminders.md) works on the free plan.
+The free `todo-zen tui` command can still edit the files in your iCloud folder. Those edits reach the paused Apple app when you resume and review sync. Use `todo-zen --local tui` for a separate local workspace. To bring tasks over once, [import a copy](files.md). For a shared shopping list, [Apple Reminders](reminders.md) works on the free plan.
 
 ## Resolve a conflict
 

@@ -27,7 +27,7 @@ Check microphone and Speech Recognition access in the device’s Settings. If on
 
 ## Folder sync paused
 
-Task Zen Plus is required for automatic iCloud Drive sync. After a plan ends you can keep editing on the device, export a copy and use Apple Reminders. Under **Sync & backup** choose **Renew or restore sync** to resume or disconnect to forget the folder. On a Mac, run `todo-zen plus` to check the billing period. Keep purchase files private.
+The Apple apps use Task Zen Plus for automatic iCloud Drive sync. When a plan ends you can keep editing, export a copy and use Apple Reminders. Under **Sync & backup**, choose **Renew or restore sync** or disconnect to forget the folder. The free Terminal commands can still open that folder. Check its path with `todo-zen info`.
 
 ## Restore or cancel Plus
 

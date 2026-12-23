@@ -45,7 +45,7 @@ from .palette import configured_filter
 from .preferences import DisplayOptions, DisplaySettings
 from .sound import Audio, Soundscapes
 from .speech import SpeakTask
-from .studio import ACTIONS, NATIVE, PREMIUM, Batch, Board, FocusClock, Note, Picker, Practice, Reschedule, week_choices
+from .studio import ACTIONS, NATIVE, Batch, Board, FocusClock, Note, Picker, Practice, Reschedule, week_choices
 from .widgets import VIEWS, ConfirmDelete, DetailScreen, KeyGuide, TaskList, ViewLink
 
 __all__ = ["EditResult", "EditTodoScreen", "SubtaskDraft", "TaskEntry", "TodoDashboardApp"]
@@ -404,7 +404,7 @@ class TodoDashboardApp(App[None]):
 
     def action_reload(self, preferred=None):
         try:
-            access.require_cloud(Path(self.config.data_dir))
+            access.check_workspace_path(Path(self.config.data_dir))
         except TodoCliError as exc:
             if not self._sync_paused:
                 self.notify(str(exc), title="Sync paused", severity="warning")
@@ -589,22 +589,15 @@ class TodoDashboardApp(App[None]):
             self.update_header()
 
     def action_actions(self):
-        locked = access.required(self.config) and not access.plus()
-        choices = tuple((key, label, "Plus" if locked and key in PREMIUM else shortcut)
-                        for key, label, shortcut in ACTIONS)
-        self.push_screen(Picker("Actions", choices), self.action_pick)
+        self.push_screen(Picker("Actions", ACTIONS), self.action_pick)
 
     def action_pick(self, key):
         if not key:
             return
         try:
-            if key in PREMIUM:
-                access.require(self.config, PREMIUM[key])
-            if key in {"plan", "overdue", "focus", "board", "week", "projects", "batch", "steps"}:
-                access.require_cloud(Path(self.config.data_dir))
+            access.check_workspace_path(Path(self.config.data_dir))
         except TodoCliError as error:
-            self.push_screen(Note("Task Zen Plus", str(error) + "\n\n" + access.RETRY +
-                                  "\n\nExisting tasks stay available. Use the free list or export a copy.", plus=True))
+            self.notify(str(error), severity="error")
             return
         selected = self.listing.selected
         if key == "native":
@@ -666,8 +659,7 @@ class TodoDashboardApp(App[None]):
             self.select_view(key[5:])
         elif key == "week":
             days = week_choices(list(self.task_index.values()), self.project)
-            self.push_screen(Picker("Week ahead   ·   choose a day", days,
-                                    guard=lambda: access.require(self.config, "Week ahead")), self.action_pick)
+            self.push_screen(Picker("Week ahead   ·   choose a day", days), self.action_pick)
         elif key.startswith("day:"):
             self.view = "open"
             self.filter_text = ""
@@ -694,14 +686,6 @@ class TodoDashboardApp(App[None]):
             self.push_screen(FocusClock(self.clock, selected))
         elif key == "board":
             self.push_screen(Board(self.storage, self.project, selected), self.board_closed)
-        elif key == "plus":
-            from ..cli.membership import describe
-            try:
-                status = describe(access.status())
-            except (TodoCliError, OSError) as error:
-                status = str(error)
-            self.push_screen(Note("Task Zen Plus", status + "\n\n" + access.RETRY +
-                                  "\n\nPlans, trials and restores are managed by Apple.", plus=True))
         elif key == "start":
             self.push_screen(Practice(), lambda add: self.action_prompt("add") if add else None)
         elif key in {"add", "search"}:

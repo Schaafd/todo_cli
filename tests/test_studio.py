@@ -40,8 +40,7 @@ async def test_palette_search_project_scope_and_back(studio, size):
         assert len(studio.screen_stack) == 1
 
 
-async def test_board_move_undo_and_loss_while_open(studio, monkeypatch):
-    monkeypatch.setattr("todo_cli.access.plus", lambda: True)
+async def test_free_board_move_undo_and_week_while_open(studio):
     async with studio.run_test(size=(116, 30)) as pilot:
         await pilot.press("b")
         assert studio.screen.query_one("#column0", OptionList).option_count == 3
@@ -50,13 +49,10 @@ async def test_board_move_undo_and_loss_while_open(studio, monkeypatch):
         assert studio.screen.query_one("#column1", OptionList).option_count == 1
         await pilot.press("u")
         assert studio.storage.load_project("inbox")[1][0].status == TodoStatus.PENDING
-        monkeypatch.setattr("todo_cli.access.plus", lambda: False)
         await pilot.press("4")
-        assert not any(t.completed for t in studio.storage.get_all_todos())
-        await pilot.press("escape", "b")
-        assert studio.screen.query_one("#plus-explain")
+        assert any(t.completed for t in studio.storage.get_all_todos())
         await pilot.press("escape", "w")
-        assert studio.screen.query_one("#plus-explain")
+        assert studio.screen.query_one(OptionList).option_count == 7
 
 
 async def test_review_overdue_no_change_before_commit(studio):
@@ -105,8 +101,7 @@ async def test_new_task_in_project_and_all_lists(studio):
         assert studio.view == "all" and len(studio.listing.rows) == 4
 
 
-async def test_narrow_board_turn_select_edit_and_week(studio, monkeypatch):
-    monkeypatch.setattr("todo_cli.access.plus", lambda: True)
+async def test_narrow_board_turn_select_edit_and_week(studio):
     tomorrow = date.today() + timedelta(days=1)
     studio.storage.save_project(Project("home"), [
         Todo(3, "Bread", project="home", due_date=datetime.combine(tomorrow, datetime.min.time(), UTC))
@@ -157,10 +152,9 @@ async def test_palette_can_style_selected_title_and_undo_it(studio):
         assert "zenTitleStyle" not in row.custom_fields
 
 
-async def test_board_includes_all_statuses_reorder_cancel_reopen_and_undo(studio, monkeypatch):
+async def test_board_includes_all_statuses_reorder_cancel_reopen_and_undo(studio):
     from todo_cli.tui.studio import Board
 
-    monkeypatch.setattr("todo_cli.access.plus", lambda: True)
     async with studio.run_test(size=(128, 24)) as pilot:
         await pilot.press("b")
         assert set(Board.STATES) == set(TodoStatus)
@@ -179,8 +173,7 @@ async def test_board_includes_all_statuses_reorder_cancel_reopen_and_undo(studio
         assert [r.id for r in studio.screen.rows[0]] == [1, 2, 3]
 
 
-async def test_enter_on_cancelled_card_opens_that_task(studio, monkeypatch):
-    monkeypatch.setattr("todo_cli.access.plus", lambda: True)
+async def test_enter_on_cancelled_card_opens_that_task(studio):
     async with studio.run_test(size=(52, 16)) as pilot:
         await pilot.press("b", "5", "enter")
         assert studio.view == "cancelled"

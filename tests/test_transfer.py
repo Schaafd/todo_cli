@@ -91,14 +91,13 @@ def test_reject_unsafe_or_ambiguous_rows(tmp_path, doc):
         transfer.read(file)
 
 
-def test_cli_import_denied_until_explicit_flatten(isolated_cli_config, monkeypatch):
+def test_cli_import_preserves_steps_or_flattens_on_request(isolated_cli_config):
     from click.testing import CliRunner
 
     from todo_cli.cli.tasks import main
     from todo_cli.config import ConfigModel
     from todo_cli.storage import Storage
 
-    monkeypatch.setattr("todo_cli.access.plus", lambda: False)
     path, root, backups = isolated_cli_config
     file = root.parent / "in.json"
     file.write_text(json.dumps([{"text": "Main", "id": 1}, {"title": "Step", "id": 2, "parent": 1}]))
@@ -107,8 +106,11 @@ def test_cli_import_denied_until_explicit_flatten(isolated_cli_config, monkeypat
     store = Storage(ConfigModel(data_dir=str(root), backup_dir=str(backups)))
     preview = runner.invoke(main, args, prog_name="todo-zen")
     assert preview.exit_code == 0 and not store.get_all_todos()
-    locked = runner.invoke(main, [*args, "--apply"], prog_name="todo-zen")
-    assert locked.exit_code and "Plus" in locked.output and not store.get_all_todos()
+    nested = runner.invoke(main, [*args, "--apply"], prog_name="todo-zen")
+    assert nested.exit_code == 0, nested.output
+    assert sorted(t.text for t in store.get_all_todos() if t.parent_id) == ["Step"]
+    assert runner.invoke(main, args[:2] + ["undo"], prog_name="todo-zen").exit_code == 0
+    assert not store.get_all_todos()
     for _ in range(2):
         saved = runner.invoke(main, [*args, "--flatten", "--apply"], prog_name="todo-zen")
         assert saved.exit_code == 0, saved.output

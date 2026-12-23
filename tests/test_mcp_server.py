@@ -84,10 +84,8 @@ async def test_stdio_protocol_and_two_profiles(tmp_path):
                 assert "focus_history" in tools and "start_focus" not in tools
                 assert not list((home / ".todo/projects").glob("*.md"))
                 continue
-            for tool, data in [("get_board", {}), ("get_week_ahead", {}),
-                               ("add_task", {"text": "No partial write", "subtasks": ["One"]})]:
-                denied = await session.call_tool(tool, data)
-                assert denied.isError and "Plus" in denied.content[0].text
+            for tool in ("get_board", "get_week_ahead"):
+                assert not (await session.call_tool(tool, {})).isError
             assert not list((root / "projects").glob("*.md"))
             assert tools["delete_task"].annotations.destructiveHint
             response = await session.call_tool("add_task", {"text": "Check a sample #studio tomorrow at 4 pm"})

@@ -56,7 +56,7 @@ curl -fsSL https://raw.githubusercontent.com/Schaafd/todo_cli/codex/task-zen/ins
 
 Try `todo-zen --local tui` for free. Press **a** to add, **Space** to complete, **u** to undo and **:** to find an action. Use `--local` before any task command for that same workspace.
 
-For iCloud, [verify Plus on this Mac](https://schaafd.github.io/todo_cli/plus.html#use-plus-in-a-mac-terminal). Run `todo-zen --init` **only for a new folder**. Otherwise, use `todo-zen info` to check the existing location. Choose that folder in **Sync & backup** on your phone. Your independent `todo` profile stays separate. These examples use the connected folder. Add `--local` after `todo-zen` to try them offline.
+The `todo` and `todo-zen` commands are free, including boards, subtasks, Week ahead and access to your iCloud files. Use `todo-zen info` to check the folder. Run `todo-zen --init` **only to create a new folder**. For automatic sync [connect that folder in the Apple app](https://schaafd.github.io/todo_cli/icloud.html) with Plus. The commands below work on the shared folder. For a separate local workspace, add `--local` after `todo-zen`.
 
 ```sh
 todo-zen add "Pay all my bills tomorrow at 4 pm" -p home
@@ -91,11 +91,11 @@ From `todo-zen --local tui`, press **:** and type a few letters, or use a key be
 | **Shift A** | Enter several tasks. **Ctrl S** reviews, then saves. |
 | **y** / **Shift Y** | Preview a new date for this task or rebalance overdue work. |
 | **f** / **Space** | Open Focus, then start, pause or resume the clock. |
-| **b** / **w** | Open the board or Week ahead with Plus. Move a card with **1–5** and reorder with **Shift ↑ / ↓**. |
+| **b** / **w** | Open the board or Week ahead. Move a card with **1–5** and reorder with **Shift ↑ / ↓**. |
 | **F2** | Practice adding, completing and undoing a task. Nothing is saved. |
 | **:** then `fits` | See up to four available tasks. Use **← / →** for minutes and **e** for energy. Try `todo-zen --local fits 25 --energy low` in the shell. |
 | **:** then `media` | Attach a local JPEG or video or add an HTTPS link to the description. [Opening and detaching files](https://schaafd.github.io/todo_cli/mac.html#share-a-link-or-keep-a-photo-local). |
-| **:** | Find **Format**, **Import**, **Export**, **Calendar**, **Repeat** or **Task Zen Plus**. |
+| **:** | Find **Format**, **Import**, **Export**, **Calendar** or **Repeat**. |
 | **Esc** / **q** | Back out of a panel or quit from the main list. |
 
 ## Your workspace

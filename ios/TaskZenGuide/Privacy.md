@@ -44,7 +44,7 @@ Titles may be visible to people who can see your screen. You can turn them off i
 | Notifications | Task Zen gives iOS the title and timing of scheduled local alerts. The system can show previews on the Lock Screen. With **Settings → Hide task titles in alerts**, Task Zen uses a generic title and removes pending and previously delivered task alerts with visible titles. Optional Focus alerts never contain task names. Change Apple Reminders previews separately in iOS Settings. |
 | Task Zen Plus and one-time packs | Apple processes payments and provides signed transaction information to the app through StoreKit. Task Zen uses that information on the device to check access. Task Zen does not send task text to the App Store with a purchase or receive your payment card details. |
 
-**Use in Terminal** is optional. If you save a purchase file, the file contains an Apple-signed transaction with purchase identifiers, dates and pricing. It includes no tasks or sign-in credentials. The terminal verifies it locally and keeps a private copy outside the task folder. Protect it like a receipt that can grant access until the signed period ends. Delete the transfer file and run `todo-zen plus forget` on a computer you stop using. The command does not cancel billing.
+The free `todo` and `todo-zen` commands work without a purchase record. Task Zen does not export Apple purchase data to Terminal or your projects.
 
 Apple controls its own services and any diagnostics and feedback shared through TestFlight. See [Apple’s privacy policy](https://www.apple.com/legal/privacy/). If you choose a different Files provider, its privacy terms apply to that folder.
 

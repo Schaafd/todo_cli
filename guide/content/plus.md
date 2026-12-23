@@ -16,7 +16,7 @@ The last page of the welcome tour lets you continue for free or see Plus plans. 
 | Apple Reminders, manual import, export and local backups | [Task Zen iCloud Drive sync](icloud.md) with folder review, merging and conflict resolution. |
 | Four Essentials scenes and all portal animations | [Seven more scene packs](scenes.md#browse-the-packs), including gradients and solid colors. |
 
-Calm and Terminal modes, [row effects](effects.md), voice capture, the left or right layout, alerts, Focus, included music, Siri, Spotlight and widgets are free on supported devices. In a shell, `todo-zen --local tui` opens a free workspace. The independent `todo` command keeps its existing local features.
+Calm and Terminal are two views in the Apple app. The same plan works in both. [Row effects](effects.md), voice capture, the left or right layout, alerts, Focus, included music, Siri, Spotlight and widgets are free on supported devices.
 
 [Rescheduling](planning.md), Calendar, [formatted writing and media](writing.md) are free. Each [scene and sound pack](scenes.md#use-a-scene-and-sound-pack) is a separate $2.99 U.S. purchase. Buying a pack unlocks only that pack. It works without Plus and stays yours when a subscription ends.
 
@@ -32,15 +32,17 @@ Eligible customers can choose **Start 7-day free trial**. It includes all Plus f
 
 Open **Task Zen Plus → Restore Purchases** with the Apple Account you used to buy the plan. Wait for the restore to finish. The optional Task Zen profile is separate. If Apple shows an active subscription and Plus still appears locked, check the network, retry the restore and [get support](support.md#contact-support) before buying again.
 
-## Use Plus in a Mac terminal
+## Free Terminal commands
 
-1. In the Apple app, confirm that **Task Zen Plus** shows an active plan. Open **Use in Terminal → Save purchase file**. Save the JSON somewhere private, outside your task folder.
-2. On the Mac, type `todo-zen plus import` followed by a space. Drag the purchase file into that Terminal window and press Return. This is a different command from importing tasks.
-3. Run `todo-zen plus`. Check the plan and end date before opening a [shared workspace](icloud.md#connect-a-mac). Delete the transfer file when you finish.
+Using a keyboard in the Terminal app on your computer? [Install the commands](mac.md#install-or-update). Every feature in `todo` and `todo-zen` is free, including boards, subtasks, Week ahead and editing files in an iCloud Drive folder. No account, subscription or purchase transfer is needed.
 
-Only share this file with your own computer. It includes Apple purchase identifiers and dates. A copy can grant terminal access until the signed billing period ends. The terminal verifies it offline and needs a **new file after renewal**. An early refund may take until that expiry to appear in an offline terminal. Run `todo-zen plus forget` to clear local access. This leaves your tasks and billing alone.
+| I want to… | Try this |
+| --- | --- |
+| Try a board on this Mac | Run `todo-zen --local tui` and press **b**. Press **w** for Week ahead. |
+| Use the same folder as my phone | [Connect your folder](icloud.md#connect-a-mac) with Plus in the Apple app. In Terminal, check `todo-zen info`, then run `todo-zen tui`. |
+| Move tasks once for free | [Export and import a copy](files.md). Check the preview before saving. |
 
-**Testing in TestFlight?** Use `todo-zen-beta` for each command above if your tester Mac has the private launcher. Test purchases work only in this separate setup. Connect the phone to a separate **Task Zen Beta** folder for sample tasks. The public `todo-zen` command accepts retail purchases only.
+In the **Apple app’s Terminal view**, type `plus` to see your plan. The shell commands above run on your computer.
 
 ## Manage or cancel
 

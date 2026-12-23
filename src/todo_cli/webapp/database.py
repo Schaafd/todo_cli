@@ -45,11 +45,11 @@ def hash_password(password: str) -> str:
 
 def get_db_path() -> Path:
     """Get database file path"""
-    from ..access import device_state, required
+    from ..access import device_state, uses_private_profile
     from ..config import get_config
 
     config = get_config()
-    todo_dir = device_state(config) if required(config) else Path.home() / ".todo"
+    todo_dir = device_state(config) if uses_private_profile(config) else Path.home() / ".todo"
     todo_dir.mkdir(exist_ok=True)
     return account_database(todo_dir, api=False)
 

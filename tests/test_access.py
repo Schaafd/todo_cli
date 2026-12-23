@@ -1,149 +1,73 @@
-"""Billing policy at the same boundaries used by the shell, dashboard and local server."""
+"""All shell workspaces are free. Isolation still applies to settings and test clients."""
 
 import json
-import time
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from click.testing import CliRunner
 
-from todo_cli import access
+from todo_cli import access, zen
 from todo_cli.cli.tasks import main
 from todo_cli.config import ConfigModel
 from todo_cli.core.errors import TodoCliError
 from todo_cli.domain import Project, Todo
 from todo_cli.storage import Storage
-from todo_cli.zen import profile
-
-SIGNED = "eyJhbGciOiJFUzI1NiJ9.e30.bm90LWFuLWFwcGxlLXNpZ25hdHVyZQ"
 
 
-@pytest.fixture
-def sale():
-    from appstoreserverlibrary.models.Environment import Environment
-    from appstoreserverlibrary.models.InAppOwnershipType import InAppOwnershipType
-    from appstoreserverlibrary.models.Type import Type
-
-    now = int(time.time()) * 1000
-    return SimpleNamespace(
-        environment=Environment.PRODUCTION, type=Type.AUTO_RENEWABLE_SUBSCRIPTION,
-        inAppOwnershipType=InAppOwnershipType.PURCHASED, bundleId="com.schaafd.TaskZen",
-        productId="com.schaafd.TaskZen.plus.monthly", subscriptionGroupIdentifier="22698818",
-        purchaseDate=now - 60000, signedDate=now - 2000, expiresDate=now + 120000,
-        revocationDate=None, revocationReason=None, isUpgraded=False, quantity=1,
-    )
-
-
-def fixture(tmp_path):
-    path = tmp_path / "Access.json"
-    path.write_text(json.dumps({"schema": "task-zen-plus-1", "transaction": SIGNED}))
-    return path
-
-
-def test_no_preferences_profile_or_fake_receipt_can_unlock(tmp_path, monkeypatch):
+@pytest.mark.parametrize("location", ["local", "cloud", "custom"])
+def test_every_terminal_workspace_has_all_task_tools(tmp_path, monkeypatch, capsys, location):
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("TASK_ZEN_PLUS", "true")
-    config = ConfigModel.from_yaml("task_zen: true\nplus: active\npacks: [kyoto, alpine, cosmic]")
-    assert not access.plus()
-    with pytest.raises(TodoCliError, match="Plus"):
-        access.require(config, "Boards")
-    with pytest.raises(TodoCliError, match="verify"):
-        access.activate(fixture(tmp_path))
-    assert not access.receipt_path().exists()
-    assert not access.plus()
-
-
-def test_signed_record_is_bound_to_bundle_group_type_environment_and_time(sale):
-    from appstoreserverlibrary.models.Environment import Environment
-    from appstoreserverlibrary.models.Type import Type
-
-    for product in ("com.schaafd.TaskZen.plus.yearly", "com.schaafd.TaskZen.plus.monthly"):
-        sale.productId = product
-        assert access._subscription(sale).ends == sale.expiresDate / 1000
-    for key, value in (
-        ("type", Type.NON_CONSUMABLE), ("environment", Environment.SANDBOX),
-        ("environment", Environment.XCODE), ("environment", Environment.LOCAL_TESTING),
-        ("subscriptionGroupIdentifier", "other"), ("revocationDate", sale.purchaseDate + 500),
-        ("revocationReason", 0), ("isUpgraded", True), ("bundleId", "another.app"),
-        ("productId", "com.schaafd.TaskZen.pack.kyoto"), ("purchaseDate", sale.expiresDate),
-        ("expiresDate", None), ("expiresDate", True), ("expiresDate", sale.signedDate),
-        ("signedDate", sale.expiresDate + 600000), ("quantity", 2),
-    ):
-        other = SimpleNamespace(**{**vars(sale), key: value})
-        with pytest.raises(TodoCliError):
-            access._subscription(other)
-
-
-def test_access_file_is_explicit_private_local_and_rechecked(tmp_path, monkeypatch, sale):
-    monkeypatch.setenv("HOME", str(tmp_path))
-    source = fixture(tmp_path)
-    monkeypatch.setattr(access, "_verified_transaction", lambda value: sale)
-    access.activate(source)
-    stamp = access.receipt_path()
-    assert access.plus() and stamp.is_file() and stamp.parent != source.parent
-    if __import__("os").name == "posix":
-        assert stamp.stat().st_mode & 0o077 == 0
-    stamp.write_text('{"plus":true}')
-    assert not access.plus()
-    access.activate(source)
-    monkeypatch.setattr(access, "now", lambda: sale.expiresDate / 1000)
-    assert not access.plus()
-    access.forget()
-    assert not stamp.exists() and source.exists()
-
-
-def test_task_zen_and_cloud_paths_cannot_be_redirected_to_a_free_profile(tmp_path, monkeypatch):
-    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("TASK_ZEN_DIR", raising=False)
     cloud = tmp_path / "Library/Mobile Documents/com~apple~CloudDocs"
-    root = cloud / "Test"
-    (root / "projects").mkdir(parents=True)
-    local = tmp_path / "local"
-    (local / "projects").mkdir(parents=True)
-    link = local / "alias"
-    link.symlink_to(cloud, target_is_directory=True)
-    assert access.in_icloud(root) and access.in_icloud(link / "Test")
-    standalone = ConfigModel(data_dir=str(root), backup_dir=str(local / "backups"))
-    with pytest.raises(TodoCliError, match="Plus"):
-        Storage(standalone).save_project(Project("inbox"), [Todo(1, "Not sent")])
-    assert not (root / "projects/inbox.md").exists()
-    cfg = profile(local)
-    for command in (["board"], ["week"]):
-        result = CliRunner().invoke(main, ["--config", str(cfg), *command], prog_name="todo-zen")
-        assert result.exit_code and "Plus" in result.output
-    assert CliRunner().invoke(main, ["--config", str(cfg), "add", "Buy fruit"]).exit_code == 0
-    config = ConfigModel.from_yaml(cfg.read_text())
-    with pytest.raises(TodoCliError, match="Plus"):
-        Storage(config).save_project(Project("inbox"), [Todo(1, "Buy fruit"), Todo(2, "Apples", parent_id=1)])
-    assert [t.text for t in Storage(config).get_all_todos()] == ["Buy fruit"]
+    cloud.mkdir(parents=True)
+    prefix = ["--local"] if location == "local" else []
+    root = {"local": tmp_path / "Library/Application Support/Task Zen/Local",
+            "cloud": cloud / "Task Zen", "custom": tmp_path / "Custom"}[location]
+    if location == "custom":
+        monkeypatch.setenv("TASK_ZEN_DIR", str(root))
+
+    def run(*args):
+        monkeypatch.setattr("sys.argv", ["todo-zen", *prefix, *args])
+        try:
+            zen.main()
+        except SystemExit as end:
+            assert end.code == 0, capsys.readouterr()
+        text = capsys.readouterr().out
+        assert "requires Plus" not in text and "purchase file" not in text
+        return text
+
+    run("--init")
+    run("add", "Pack lunch tomorrow #inbox")
+    run("week")
+    assert "Pack lunch" in run("board")
+    run("batch", "Prepare tea; Boil water; Find mug", "--steps", "--apply")
+    assert (root / "projects/inbox.md").is_file()
+    rows = Storage(ConfigModel.from_yaml(zen.profile(root).read_text())).get_all_todos()
+    assert sorted(t.text for t in rows if t.parent_id) == ["Boil water", "Find mug"]
+    run("done", "1")
+    assert not (root / "operation_history.json").exists()
+    assert not (tmp_path / "Library/Application Support/Task Zen/Purchases").exists()
 
 
-def test_activation_rejects_links_and_overlong_files_before_verification(tmp_path, monkeypatch):
+def test_cloud_files_are_writable_from_the_standard_command(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setattr(access, "_verified_transaction", lambda _: pytest.fail("Unsafe file was parsed"))
-    link = tmp_path / "alias"
-    link.symlink_to(fixture(tmp_path))
-    giant = tmp_path / "giant"
-    giant.write_bytes(b" " * (128 * 1024))
-    for candidate in (link, giant):
-        with pytest.raises(TodoCliError):
-            access.activate(candidate)
-    assert not access.plus()
+    root = tmp_path / "Library/Mobile Documents/com~apple~CloudDocs/Tasks"
+    config = ConfigModel(data_dir=str(root), backup_dir=str(tmp_path / "backups"))
+    path = tmp_path / "standalone.yaml"
+    path.write_text(config.to_yaml())
+    store = Storage(config)
+    store.save_project(Project("inbox"), [Todo(1, "Prepare"), Todo(2, "List", parent_id=1)])
+    for action in (["board"], ["week"], ["done", "2"]):
+        result = CliRunner().invoke(main, ["--config", str(path), *action])
+        assert result.exit_code == 0, result.output
+    assert store.find_task(2)[2].completed
+    assert not (root / "operation_history.json").exists()
 
 
-def test_purchase_directory_must_be_private(sale, tmp_path, monkeypatch):
-    import os
-
-    if os.name != "posix":
-        return
-    monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setattr(access, "_verified_transaction", lambda _: sale)
-    folder = access.receipt_path().parent
-    folder.mkdir(parents=True)
-    folder.chmod(0o755)
-    with pytest.raises(TodoCliError, match="private"):
-        access.activate(fixture(tmp_path))
-    assert not access.receipt_path().exists()
+def test_no_terminal_receipt_commands_or_installer_claims():
+    assert "spotlight install" not in zen.HELP
+    assert "plus import" not in zen.HELP.lower()
+    assert "plus" not in main.commands
 
 
 def test_invalid_path_fails_closed_when_resolving_workspace(tmp_path, monkeypatch):
@@ -153,7 +77,7 @@ def test_invalid_path_fails_closed_when_resolving_workspace(tmp_path, monkeypatc
         access.in_icloud(tmp_path)
 
 
-def test_paused_cloud_remains_readable_without_creating_workspace_files(tmp_path, monkeypatch):
+def test_cloud_reads_do_not_create_shared_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     cloud = tmp_path / "Library/Mobile Documents/com~apple~CloudDocs/Task Zen"
     local = tmp_path / "scratch"
@@ -161,7 +85,7 @@ def test_paused_cloud_remains_readable_without_creating_workspace_files(tmp_path
     storage.save_project(Project("inbox"), [Todo(1, "Old note")])
     cloud.parent.mkdir(parents=True)
     local.rename(cloud)
-    cfg = profile(cloud)
+    cfg = zen.profile(cloud)
     before = {p: p.read_bytes() for p in cloud.rglob("*") if p.is_file()}
     for action in [["list", "--json"], ["show", "1", "--json"]]:
         output = CliRunner().invoke(main, ["--config", str(cfg), *action], prog_name="todo-zen")
@@ -170,8 +94,6 @@ def test_paused_cloud_remains_readable_without_creating_workspace_files(tmp_path
 
 
 def test_local_command_pins_the_mcp_client_to_the_selected_folder(tmp_path, monkeypatch, capsys):
-    from todo_cli import zen
-
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("TASK_ZEN_DIR", str(tmp_path / "other"))
     monkeypatch.setattr("sys.argv", ["todo-zen", "--local", "mcp", "--print-config"])
@@ -182,24 +104,33 @@ def test_local_command_pins_the_mcp_client_to_the_selected_folder(tmp_path, monk
     assert Path(entry["env"]["TASK_ZEN_DIR"]) == tmp_path / "Library/Application Support/Task Zen/Local"
 
 
-def test_reads_respect_accessibility_flags_when_sync_is_paused(tmp_path, monkeypatch, capsys):
-    from todo_cli import zen
-
+@pytest.mark.parametrize(("args", "phrase"), [
+    (["--help"], "spotlight status"),
+    (["--local", "--help"], "F2"),
+    (["help", "board"], "Usage: todo-zen board"),
+    (["--local", "week", "--help"], "Usage: todo-zen --local week"),
+    (["spotlight", "status", "-h"], "Usage: todo-zen spotlight status"),
+    (["--plain", "batch", "--help"], "Usage: todo-zen batch"),
+    (["help", "open"], "Usage: todo-zen open"),
+])
+def test_read_only_help_works_before_setup(args, phrase, tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.delenv("TASK_ZEN_DIR", raising=False)
-    cloud = tmp_path / "Library/Mobile Documents/com~apple~CloudDocs/Task Zen"
-    local = tmp_path / "scratch"
-    store = Storage(ConfigModel(data_dir=str(local), backup_dir=str(tmp_path / "backups")))
-    store.save_project(Project("inbox"), [Todo(1, "Readable after lapse")])
-    cloud.parent.mkdir(parents=True)
-    local.rename(cloud)
-    for command in (["--plain", "list"], ["--no-banner", "--no-color", "-v", "show", "1"]):
-        monkeypatch.setattr("sys.argv", ["todo-zen", *command])
-        with pytest.raises(SystemExit) as finished:
-            zen.main()
-        assert finished.value.code == 0
-        assert "Readable after lapse" in capsys.readouterr().out
-    for action in (["--plain", "done", "1"], ["--no-color", "add", "Nope"]):
-        monkeypatch.setattr("sys.argv", ["todo-zen", *action])
-        with pytest.raises(SystemExit, match="requires Plus"):
-            zen.main()
+    monkeypatch.setattr("sys.argv", ["todo-zen", *args])
+    monkeypatch.setattr(zen, "profile", lambda *_: pytest.fail("Help must not open a profile."))
+    try:
+        zen.main()
+    except SystemExit as result:
+        assert result.code == 0
+    text = capsys.readouterr().out
+    assert phrase in text and "spotlight install" not in text
+    assert not list(tmp_path.iterdir())
+
+
+def test_task_flag_after_separator_is_not_help(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr("sys.argv", ["todo-zen", "--local", "add", "--", "--help"])
+    with pytest.raises(SystemExit) as end:
+        zen.main()
+    assert end.value.code == 0, capsys.readouterr()
+    assert "Free local workspace" not in capsys.readouterr().out

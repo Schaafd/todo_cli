@@ -1,13 +1,13 @@
 # Task Zen on Mac
 
-The Mac dashboard lets you work from a keyboard. Use `todo-zen --local tui` for a free local workspace. Use `todo-zen tui` for a [shared iCloud folder with Plus](icloud.md). The Apple app’s Terminal view has its own [in-app commands](commands.md).
+All the commands you run in Terminal are free. Start with `todo-zen --local tui` for a private workspace on this Mac, or use `todo-zen tui` to edit files in [your iCloud Drive folder](icloud.md#connect-a-mac). The Apple app has its own [Terminal view](commands.md) and [Plus features](plus.md#free-terminal-commands).
 
 ## Pick a starting point
 
 | What you want | Where to start |
 | --- | --- |
 | Try Task Zen on Mac | Install the Terminal commands below, run `todo-zen --local tui` and press **F2**. No purchase or iPhone is needed. |
-| Work on the same projects as your phone | [Activate Plus in Terminal](plus.md#use-plus-in-a-mac-terminal), then [connect one shared folder](icloud.md). For a one-time copy, use [Import & export](files.md) for free. |
+| Work on the same projects as your phone | [Connect one folder](icloud.md) with Plus in the Apple app. The Mac command opens that folder for free. To copy tasks once, use [Import & export](files.md) on the free plan. |
 | Add a task from another Mac app | If **Task Zen Search** is installed, open it in Spotlight. This optional companion handles quick actions. |
 | Use landscapes, the music picker or widgets | Open Task Zen on iPhone, Duo or iPad. The full Mac app is a separate development build. The Terminal installer installs the commands only. |
 
@@ -45,7 +45,7 @@ Check a folder with `todo-zen --local info` or `todo-zen info` before adding tas
 | --- | --- |
 | Task Zen on this Mac | `todo-zen --local tui`. Keep `--local` before each task command. |
 | Existing standalone Todo CLI profile | `todo tui`. Its independent local features stay available. |
-| Same project files as your phone | [Verify Plus](plus.md#use-plus-in-a-mac-terminal), then use `todo-zen tui`. |
+| Same project files as your phone | Check `todo-zen info`, then open `todo-zen tui`. |
 | Private TestFlight copy | On an enrolled Mac use `todo-zen-beta` and the separate **Task Zen Beta** folder. Keep practice tasks separate from your primary workspace. |
 
 If you [started on the phone](icloud.md#start-on-iphone-or-ipad), check for **iCloud Drive → Task Zen → projects** in Finder. Wait for the folder to download and choose **Keep Downloaded**. Skip initialization for an existing workspace.
@@ -99,7 +99,7 @@ Press **:** and search for an action. The dashboard uses your current project wh
 | To do this | In the dashboard |
 | --- | --- |
 | Reschedule | **y** for the selection or **Shift Y** for overdue tasks. Check capacity, press **Ctrl W** to skip weekends or **Ctrl T** for an exact day, then **Ctrl S** to apply. |
-| Add several tasks | **Shift A**, type one task per line and press **Ctrl S** to review. Press **Ctrl S** again to add. Search for **subtasks** for a nested list with Plus. |
+| Add several tasks | **Shift A**, type one task per line and press **Ctrl S** to review. Press **Ctrl S** again to add. Search for **subtasks** to create a parent with steps. |
 | Find work for a short break | Choose [What fits?](activity.md#find-work-that-fits). Use **←** or **→** to set the minutes and **e** to choose energy. |
 | Repeat a task | Choose **Repeat selected task**. Pick daily, weekdays, weekly, monthly or yearly. Choose **Off** on the newest occurrence to stop. |
 | Style text | Choose **Format title or description**, then the text and style. Choose **Clear** to remove formatting. |
@@ -108,7 +108,7 @@ Press **:** and search for an action. The dashboard uses your current project wh
 | Read a file | Choose **Import**, paste a path, press Return and review additions. **Ctrl F** makes separate tasks. **Ctrl S** adds new copies. Existing matches are skipped. |
 | Write a file | Choose **Export** and enter a new path ending in `.json`, `.csv`, `.tsv`, `.md`, `.txt` or `.ics`. Review the count, then press **Ctrl S**. Choose JSON for the most detail. |
 | Start Focus | **f**, then **Space** to start, pause or resume. **b** takes a break and **x** stops. Close with Esc to work while the clock runs. |
-| Move a card | **b** opens the board with Plus. Select a card, use **1–5** for its status or **Shift ↑ / ↓** to reorder it. Use **u** to undo. |
+| Move a card | **b** opens the board. Select a card, use **1–5** for its status or **Shift ↑ / ↓** to reorder it. Use **u** to undo. |
 
 To repeat task 12 every weekday, use `todo-zen --local repeat 12 weekdays`. Completing it creates the next task on this Mac, even offline. The new task keeps its due time and reminder. A short month uses its last valid day. Press **u** to reverse the completion and remove the new copy together. Reopening the original alone leaves the next copy in place.
 
@@ -205,7 +205,7 @@ todo-zen --local mcp --read-only --print-config
 todo-zen --local mcp --read-only --list-tools
 ~~~
 
-The read-only server lists 21 tools. Full access lists 44. For a connected workspace, verify Plus and leave out `--local`. Check **preview_reschedule** before using **apply_reschedule**. The same options and a matching revision are required to save a plan.
+The read-only server lists 21 tools. Full access lists 44. To use your iCloud folder, leave out `--local`. Check **preview_reschedule** before using **apply_reschedule**. The same options and a matching revision are required to save a plan.
 
 Add the generated **task-zen** entry to a trusted client’s server settings, keeping its other entries. Restart the client and ask it to preview a sample task without saving it. Check the workspace it names. For write access, review the [full tool list and setup](../../docs/TaskZenSearch.md#tool-reference) before using a configuration without `--read-only`.
 

@@ -128,9 +128,9 @@ class ConfigModel:
             require_directory(folder)
         for folder in folders:
             if not folder.exists():
-                from .access import require_cloud
+                from .access import check_workspace_path
 
-                require_cloud(folder)
+                check_workspace_path(folder)
                 folder.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     def to_yaml(self) -> str:

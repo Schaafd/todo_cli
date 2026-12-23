@@ -67,7 +67,6 @@ def save_changes(
     """Called under storage.transaction(). A single Undo also removes any new occurrences."""
     completing = [r for r in changes if r.after and r.before and r.after.get("completed")
                   and not r.before.get("completed") and r.after.get("recurrence")]
-    continuing: set[tuple[str, int, int]] = set()
     if completing:
         index = {(name, t.id): t for name, (_, rows) in projects.items() for t in rows}
         new_id = 0
@@ -83,16 +82,12 @@ def save_changes(
                 raise ValidationError("No more task IDs are available for repeats.")
             successor.id = new_id
             new_id += 1
-            if (successor.parent_id is not None and record.before.get("parent_id") == successor.parent_id
-                    and record.before_project == successor.project):
-                continuing.add((successor.project, successor.id, successor.parent_id))
             current.custom_fields["zenNextID"] = successor.id
             record.after = current.to_dict()
             projects[successor.project][1].append(successor)
             changes.append(OperationRecord.create("add", todo_id=successor.id, after=successor))
-    with storage._continuing_links(continuing):
-        for name in sorted(projects):
-            storage.save_project(*projects[name])
+    for name in sorted(projects):
+        storage.save_project(*projects[name])
     OperationHistory(storage.config).append_batch(changes)
 
 

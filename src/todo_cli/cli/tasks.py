@@ -16,7 +16,7 @@ from rich.console import Console
 from rich.markup import escape
 from rich.text import Text
 
-from ..access import device_state
+from ..access import check_workspace_path, device_state
 from .. import __version__
 from ..application.task_commands import prepare_task_from_input
 from ..config import get_config, load_config
@@ -148,7 +148,7 @@ COMMAND_CATEGORIES = [
     ("Organization", ["tag", "ctx", "dep"]),
     ("Focus and Notifications", ["focus", "notify"]),
     ("Integrations", ["mcp", "spotlight", "app-sync", "sync", "calendar", "ai", "voice", "web", "collab"]),
-    ("Maintenance", ["info", "plus", "open", "backup", "doctor", "theme", "completion"]),
+    ("Maintenance", ["info", "open", "backup", "doctor", "theme", "completion"]),
     ("Advanced", ["analytics", "dashboard-mgr", "demo"]),
 ]
 
@@ -156,7 +156,6 @@ COMMAND_CATEGORIES = [
 # Root help and shell discovery should not start the web server, read credentials
 # or initialize analytics. Import a service only when its command is selected.
 LAZY_COMMANDS = {
-    "plus": ("membership", "plus_group", "Show or connect a Task Zen Plus subscription."),
     "mcp": ("mcp_server", "mcp_command", "Connect a local MCP client over stdio."),
     "spotlight": ("spotlight", "spotlight", "Install or manage the Mac search companion."),
     "analytics": ("analytics_commands", "get_analytics_commands", "Review trends and completion data."),
@@ -646,9 +645,7 @@ def quick(text, project, priority, tag, context, due, time, remind):
 @click.option("--context", "-c", multiple=True, shell_complete=_complete_contexts, help="Filter by contexts")
 def board(project: str, group_by: str, tag: tuple, context: tuple):
     """Group tasks into columns."""
-    from ..access import require
 
-    require(get_config(), "Boards")
     tasks = [
         t
         for t in _tasks(project)
@@ -1465,7 +1462,7 @@ def main(ctx, config, verbose, debug, no_banner, plain, no_color):
     ctx.obj["debug"] = debug
     ctx.obj["no_banner"] = no_banner
 
-    if ctx.invoked_subcommand in {"completion", "plus", "open"}:
+    if ctx.invoked_subcommand in {"completion", "open", "help"}:
         return
 
     from pathlib import Path
@@ -1476,10 +1473,7 @@ def main(ctx, config, verbose, debug, no_banner, plain, no_color):
         exit_with_error(ValidationError(f"Configuration error: {exc}"), console=Console(stderr=True))
     if ctx.info_name == "todo-zen":
         settings.task_zen = True
-    if ctx.invoked_subcommand not in {"list", "show", "export", "help", "info"}:
-        from ..access import require_cloud
-
-        require_cloud(Path(settings.data_dir))
+    check_workspace_path(Path(settings.data_dir))
     ctx.obj["plain"] = plain or settings.table_style in {"ascii", "simple"} or os.getenv("TERM") == "dumb"
     ctx.obj["no_banner"] = no_banner or ctx.obj["plain"] or settings.theme_compact
     ctx.meta["no_color"] = no_color or ctx.obj["plain"]
@@ -1632,10 +1626,8 @@ def fits(minutes, energy, project, as_json):
 @click.option("--json", "as_json", is_flag=True)
 def week(project, as_json):
     """Show seven days of open work, remaining minutes and blocked tasks."""
-    from ..access import require
     from ..application.task_reports import week_ahead
 
-    require(get_config(), "Week ahead")
     workspace = _tasks()
     scope = validate_project_name(project) if project else None
     days = week_ahead([t for t in workspace if scope is None or t.project == scope], date.today(), workspace=workspace)

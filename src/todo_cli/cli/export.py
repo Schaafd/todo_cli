@@ -114,9 +114,9 @@ def export(
                 allowed = {"txt"}
             if destination.suffix.lower().removeprefix(".") not in allowed:
                 raise TodoCliError("Choose a matching file extension to open this report automatically.")
-        if access.required(config):
+        if access.uses_private_profile(config):
             selected = [portable(t) for t in selected]
-        if format_type == "txt" or (format_type in {"md", "markdown"} and access.required(config) and include_metadata):
+        if format_type == "txt" or (format_type in {"md", "markdown"} and access.uses_private_profile(config) and include_metadata):
             write_text_atomic(destination, checklist(selected, plain=format_type == "txt"))
         else:
             export_manager.export_todos(

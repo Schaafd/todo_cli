@@ -58,10 +58,8 @@ ACTIONS = (
     ("undo", "Undo last change", "u"),
     ("help", "Keyboard guide", "?"),
     ("start", "Getting started · practice a task", "F2"),
-    ("plus", "Task Zen Plus", ""),
     ("native", "Open in the Apple app", ""),
 )
-PREMIUM = {"steps": "Subtasks", "board": "Boards", "week": "Week ahead"}
 NATIVE = tuple((f"apple:{s}", "Apple app · " + s.replace("-", " ").capitalize(), "") for s in (*SCREENS, *LISTS))
 
 
@@ -76,9 +74,8 @@ class Picker(ModalScreen[str]):
         Binding("down", "choose(1)", "Next", priority=True),
     ]
 
-    def __init__(self, title: str, entries: tuple[tuple[str, str, str], ...], *, guard=None):
+    def __init__(self, title: str, entries: tuple[tuple[str, str, str], ...]):
         super().__init__()
-        self.guard = guard
         self.title_text = title
         self.entries = entries
 
@@ -92,18 +89,6 @@ class Picker(ModalScreen[str]):
     def on_mount(self):
         self.filter_choices("")
         self.query_one(Input).focus()
-        if self.guard:
-            self.set_interval(10, self.allowed)
-
-    def allowed(self):
-        if self.guard:
-            try:
-                self.guard()
-            except TodoCliError as error:
-                self.notify(str(error), severity="warning")
-                self.dismiss()
-                return False
-        return True
 
     def filter_choices(self, query):
         choices = self.query_one(OptionList)
@@ -128,12 +113,11 @@ class Picker(ModalScreen[str]):
 
     def on_input_submitted(self):
         selected = self.query_one(OptionList).highlighted_option
-        if selected and selected.id and self.allowed():
+        if selected and selected.id:
             self.dismiss(selected.id)
 
     def on_option_list_option_selected(self, event: OptionList.OptionSelected):
-        if self.allowed():
-            self.dismiss(event.option.id)
+        self.dismiss(event.option.id)
 
 
 class Practice(ModalScreen[bool]):
@@ -214,15 +198,15 @@ class Practice(ModalScreen[bool]):
 class Note(ModalScreen):
     BINDINGS = [("escape,enter,q", "dismiss", "Back")]
 
-    def __init__(self, title, text, *, plus=False):
+    def __init__(self, title, text):
         super().__init__()
-        self.title_copy, self.text, self.plus = title, text, plus
+        self.title_copy, self.text = title, text
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="zen-card note"):
             yield Static(heading(self.title_copy), classes="zen-title")
             with VerticalScroll():
-                yield Static(self.text, id="plus-explain" if self.plus else "learn", markup=False)
+                yield Static(self.text, id="learn", markup=False)
             yield Static("↑ ↓  Scroll    Enter or Esc  Back", classes="zen-foot")
 
     def on_mount(self):
@@ -587,8 +571,7 @@ class Board(ModalScreen):
 
     def allowed(self):
         try:
-            access.require_cloud(Path(self.store.config.data_dir))
-            access.require(self.store.config, "Boards")
+            access.check_workspace_path(Path(self.store.config.data_dir))
             return True
         except TodoCliError as error:
             self.notify(str(error), severity="warning")

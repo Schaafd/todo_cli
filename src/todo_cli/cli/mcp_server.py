@@ -147,7 +147,6 @@ def build_server(config: ConfigModel, *, read_only: bool = False) -> FastMCP:
     @server.tool(annotations=READ)
     def get_board(project: str | None = None, query: Query = "", limit: PageSize = 20, offset: Offset = 0) -> Data:
         """Read status columns in manual order. Limit and offset apply to each column. Archived tasks stay out."""
-        access.require(config, "Boards")
         with workspace(config) as data:
             rows = data.select(view="all", project=project, query=query, sort="manual")
             result = {}
@@ -238,8 +237,7 @@ def build_server(config: ConfigModel, *, read_only: bool = False) -> FastMCP:
 
     @server.tool(annotations=READ)
     def get_week_ahead(project: str | None = None, query: Query = "") -> Data:
-        """Read the seven days after today, remaining minutes, missing estimates and blockers. Requires Plus in Task Zen."""
-        access.require(config, "Week ahead")
+        """Read the seven days after today, remaining minutes, missing estimates and blockers."""
         with workspace(config) as data:
             rows = data.select(project=project, query=query)
             return {"days": task_reports.week_ahead(rows, date.today(), workspace=data.tasks)}
@@ -540,7 +538,7 @@ def client_config(ctx: click.Context, read_only: bool) -> Data:
     entry: Data = {"command": str(binary), "args": args}
     if zen and os.getenv("TASK_ZEN_DIR"):
         entry["env"] = {"TASK_ZEN_DIR": os.environ["TASK_ZEN_DIR"]}
-    return {"mcpServers": {access.store.client_name if zen else "todo": entry}}
+    return {"mcpServers": {access.client.client_name if zen else "todo": entry}}
 
 
 @click.command("mcp")

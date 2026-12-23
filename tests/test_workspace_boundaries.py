@@ -41,7 +41,7 @@ def test_task_zen_local_workspace_is_recognized_without_markers(isolated_cli_con
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     config.data_dir = str(tmp_path / "Library/Application Support/Task Zen/Local")
     config.task_zen = False
-    assert access.required(config)
+    assert access.uses_private_profile(config)
 
 
 @pytest.mark.parametrize("attack", ["\x1b[31m", "\x9b", "\u202e", "\u202d"])
@@ -76,10 +76,16 @@ def test_generic_device_sync_also_guards_icloud_destinations(isolated_cli_config
 
     cloud = tmp_path / "Library" / "Mobile Documents" / "Fake container"
     cloud.mkdir(parents=True)
-    monkeypatch.setattr(access, "plus", lambda: False)
+    from todo_cli.core.errors import ValidationError
+
+    def outside_test_folder(path):
+        if path == cloud:
+            raise ValidationError("Outside the selected test folder")
+
+    monkeypatch.setattr(access, "check_workspace_path", outside_test_folder)
     result = CliRunner().invoke(main, ["--config", str(isolated_cli_config[0]), "sync", "setup",
                                       "--provider", provider, "--path", str(cloud)])
-    assert result.exit_code != 0 and "Plus" in result.output
+    assert result.exit_code != 0 and "Outside the selected test folder" in result.output
     assert not list(cloud.iterdir())
 
 

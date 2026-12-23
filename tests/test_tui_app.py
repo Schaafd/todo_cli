@@ -505,8 +505,7 @@ def test_tui_toggle_pin_updates_task(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_zen_editor_keeps_existing_children_and_blocks_creation_without_access(tmp_path, monkeypatch):
-    monkeypatch.setattr("todo_cli.access.plus", lambda: False)
+async def test_zen_editor_adds_and_edits_children_for_free(tmp_path):
     config, storage = _storage_with_tasks(tmp_path)
     project, todos = storage.load_project("inbox")
     todos[1].parent_id = todos[0].id
@@ -516,24 +515,30 @@ async def test_zen_editor_keeps_existing_children_and_blocks_creation_without_ac
         await pilot.press("e")
         screen = app.screen
         assert isinstance(screen, EditTodoScreen)
-        assert "Plus" in str(screen.query_one("#subtask-add", Button).label)
+        assert str(screen.query_one("#subtask-add", Button).label) == "Add Subtask"
         await pilot.press("ctrl+n")
+        assert app.screen is not screen
+        assert app.screen.query_one("#edit-text", Input).value == "New subtask"
+        await pilot.press("escape")
         assert app.screen is screen
-        assert "Plus" in str(screen.query_one("#edit-error").render())
         await pilot.click("#subtask-0")
         assert app.screen is not screen
         assert app.screen.query_one("#edit-text", Input).value == todos[1].text
 
 
 @pytest.mark.asyncio
-async def test_dashboard_refresh_stops_on_subscription_loss(tmp_path, monkeypatch):
+async def test_dashboard_refresh_stays_free_but_respects_workspace_scope(tmp_path, monkeypatch):
     config, storage = _storage_with_tasks(tmp_path)
     app = TodoDashboardApp(config=config, storage=storage, zen=True)
     async with app.run_test(size=(83, 25)) as pilot:
         await pilot.pause()
-        monkeypatch.setattr("todo_cli.access.plus", lambda: False)
-        monkeypatch.setattr("todo_cli.access.in_icloud", lambda _: True)
-        monkeypatch.setattr(storage, "get_all_todos", lambda: pytest.fail("Read after expiry"))
+        from todo_cli.core.errors import ValidationError
+
+        def out_of_scope(_):
+            raise ValidationError("Choose the test folder.")
+
+        monkeypatch.setattr("todo_cli.access.check_workspace_path", out_of_scope)
+        monkeypatch.setattr(storage, "get_all_todos", lambda: pytest.fail("Read outside the permitted folder"))
         app.auto_reload()
         app.action_reload()
         assert len(app.task_index) == 2

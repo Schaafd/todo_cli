@@ -12,7 +12,7 @@ from .. import access
 def local_command(ctx: click.Context) -> tuple[bool, Path, list[str]]:
     root = ctx.find_root()
     zen = root.info_name == "todo-zen"
-    if zen and (command := access.store.client_command()):
+    if zen and (command := access.client.client_command()):
         return True, command[0], command[1]
     name = "todo-zen" if zen else "todo"
     invoked = Path(sys.argv[0])

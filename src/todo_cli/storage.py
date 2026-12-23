@@ -395,7 +395,7 @@ class Storage:
         if getattr(self._transaction, "originals", None) is not None:
             yield self
             return
-        access.require_cloud(Path(self.config.data_dir))
+        access.check_workspace_path(Path(self.config.data_dir))
         self._check_paths()
         lock = FileLock(str(Path(self.config.data_dir) / ".write.lock"), timeout=10)
         try:
@@ -496,20 +496,6 @@ class Storage:
                 suggestion="Check the project markdown file or restore from backup.",
             ) from e
 
-    @contextmanager
-    def _continuing_links(self, links: set[tuple[str, int, int]]):
-        """One write can continue an existing relationship during repeat or undo.
-
-        The permitted tuples are computed by the operation, never read from
-        incoming Markdown or carried over to a different writer.
-        """
-        previous: frozenset[tuple[str, int, int]] = getattr(self._transaction, "links", frozenset())
-        self._transaction.links = frozenset(links)
-        try:
-            yield
-        finally:
-            self._transaction.links = previous
-
     def save_project(self, project: Project, todos: List[Todo]) -> bool:
         """Save a project and its todos to markdown file."""
         project.name = validate_project_name(project.name)
@@ -536,18 +522,7 @@ class Storage:
             if len(encoded) > PROJECT_BYTES:
                 raise StorageError("This project exceeds 16 MB. Split it into smaller projects.")
             original = self._check_current(project_path)
-            access.require_cloud(project_path)
-            if any(task.parent_id is not None for task in todos) and access.required(self.config) and not access.plus():
-                # Only new or changed parent relationships cost Plus. The original
-                # entries remain readable, editable and completable indefinitely.
-                previous = ProjectMarkdownFormat.from_markdown(original.decode("utf-8"), project.name)[1] if original else []
-                parents = {task.id: task.parent_id for task in previous}
-                continuing: frozenset[tuple[str, int, int]] = getattr(self._transaction, "links", frozenset())
-                if any(
-                    task.parent_id is not None and parents.get(task.id) != task.parent_id
-                    and (project.name, task.id, task.parent_id) not in continuing for task in todos
-                ):
-                    raise ValidationError("Adding subtasks requires Task Zen Plus.", suggestion=access.RETRY)
+            access.check_workspace_path(project_path)
             self._write_text_atomic(project_path, content)
             self._remember(project_path, original, encoded)
             return True
@@ -585,7 +560,7 @@ class Storage:
         project_path = self.config.get_project_path(project_name)
 
         try:
-            access.require_cloud(project_path)
+            access.check_workspace_path(project_path)
             original = self._check_current(project_path)
             if original is None:
                 return False

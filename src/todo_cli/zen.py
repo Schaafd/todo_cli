@@ -11,20 +11,54 @@ from . import access
 from .core.errors import TodoCliError
 from .safe_files import PROJECT_BYTES, WORKSPACE_BYTES, read_regular, require_directory, require_regular
 
-HELP = """todo-zen --local tui           Start a local Task Zen workspace for free
-todo-zen open today             Go to Today in the installed Mac app
-todo-zen plus                   Check your desktop plan
-todo-zen plus import FILE       Verify a purchase file from the app
-todo-zen --init                 Create an empty Task Zen folder in iCloud Drive
-todo-zen --copy-from ~/.todo    Copy project Markdown once into a NEW folder
-todo-zen tui                    Open the shared dashboard
-todo-zen mcp --print-config     Connect a local MCP client to this folder
-todo-zen spotlight install      Install Task Zen Search on this Mac
-todo-zen info                   Check which folder is active
-todo-zen COMMAND ...            Use any todo command in that folder
+HELP = """Free local workspace
+  todo-zen --local tui           Open a free workspace. Press F2 to practice.
+  todo-zen --local list          List tasks saved here
+  todo-zen --local info          Check the local folder
+  todo-zen open today            Open Today in the installed Apple app
+  todo-zen --local spotlight status
+                                 Check for Task Zen Search on a Mac
 
-iCloud sync requires Plus. Choose this folder in Task Zen → Sync & backup.\nUse todo --help for commands.
-To use another location set TASK_ZEN_DIR to an absolute folder path."""
+Share files with another device
+  todo-zen --init                Create a NEW iCloud Drive folder once
+  todo-zen --copy-from ~/.todo   Copy local projects into a NEW shared folder
+  todo-zen info                  Check the selected shared folder
+  todo-zen tui                   Open the shared dashboard
+  todo-zen mcp --print-config    Connect a local assistant to this folder
+
+Keep --local before task commands to stay in your free workspace.
+The Terminal commands are free, including access to iCloud Drive folders.
+To sync from an Apple app, use Task Zen Plus there and choose the same folder.
+To choose a custom folder, set TASK_ZEN_DIR to its absolute path.
+Run todo-zen help COMMAND for details, or todo --help for all commands."""
+
+_DISPLAY_FLAGS = {"--plain", "--no-color", "--no-banner", "--verbose", "-v", "--debug"}
+
+
+def _show_help(args: list[str]) -> bool:
+    """Resolve only a help request. Never invoke task actions without a checked profile."""
+    words = args[:]
+    local = words[:1] == ["--local"]
+    if local:
+        words.pop(0)
+    while words and words[0] in _DISPLAY_FLAGS:
+        words.pop(0)
+    if words[:1] == ["help"]:
+        names = words[1:]
+    elif words[-1:] in (["-h"], ["--help"]) and "--" not in words:
+        names = words[:-1]
+    else:
+        return False
+    if not names:
+        print(HELP)
+        return True
+    if any(name.startswith("-") for name in names):
+        return False
+
+    from .cli import main as cli
+
+    cli(args=["help", *names], prog_name="todo-zen --local" if local else "todo-zen")
+    return True
 
 
 def _check_pages(folder: Path) -> list[Path]:
@@ -46,7 +80,7 @@ def _check_pages(folder: Path) -> list[Path]:
 
 
 def _new(root: Path, source: Path | None) -> None:
-    access.require_cloud(root)
+    access.check_workspace_path(root)
     if root.exists() or root.is_symlink():
         raise ValueError("The destination already exists. Nothing copied. Use todo-zen info to check it.")
     if not root.parent.is_dir():
@@ -72,7 +106,7 @@ def _new(root: Path, source: Path | None) -> None:
             raise ValueError("A project changed during the copy. Your originals are unchanged.")
         if (root / "projects").exists() or (root / "projects").is_symlink():
             raise ValueError("A different workspace appeared during the copy. Check the destination.")
-        access.require_cloud(root)
+        access.check_workspace_path(root)
         pages.rename(root / "projects")
     if files:
         print(f"Copied {len(files)} project files. The originals are unchanged.")
@@ -112,8 +146,7 @@ def profile(root: Path) -> Path:
 
 def main() -> None:
     args = sys.argv[1:]
-    if args[:1] in (["-h"], ["--help"]):
-        print(HELP)
+    if _show_help(args):
         return
     if args == ["--version"]:
         from . import __version__
@@ -124,11 +157,6 @@ def main() -> None:
         from .cli.companion import open_app
 
         open_app.main(args=args[1:], prog_name="todo-zen open")
-        return
-    if args[:1] == ["plus"]:
-        from .cli.membership import plus_group
-
-        plus_group.main(args=args[1:], prog_name="todo-zen plus")
         return
 
     local = args[:1] == ["--local"]
@@ -141,11 +169,7 @@ def main() -> None:
     try:
         if not root.is_absolute() or any(ch in str(root) for ch in "\r\n"):
             raise ValueError("Use an absolute folder path on one line.")
-        mode = next((arg for arg in args if arg not in {
-            "--plain", "--no-color", "--no-banner", "--verbose", "-v", "--debug"
-        }), None)
-        if mode not in {"info", "list", "show", "export", "help"}:
-            access.require_cloud(root)
+        access.check_workspace_path(root)
         if local:
             # The spawned MCP client must reopen the folder selected with --local.
             os.environ["TASK_ZEN_DIR"] = str(root)

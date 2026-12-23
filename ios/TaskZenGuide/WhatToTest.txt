@@ -16,8 +16,8 @@ Try these in order
 6. If your test plan expires, make sure existing steps stay usable, folder sync pauses and the pack you purchased still works.
 7. On Duo or iPad, move the list to the other side. Use a keyboard to add, schedule and complete a task.
 8. In Activity, try What fits? with 25 minutes and a task estimated at 45 with 20 logged. Week ahead starts tomorrow. Compare the same dates and blocked counts in Terminal.
-9. If you have the Mac beta command, use a separate Task Zen Beta folder. Check a styled title, a web link and an alert in both directions. Original photos and videos stay on their device.
+9. Mac Terminal commands are free. For test files only, use todo-zen-beta --init once to create Task Zen Beta, then todo-zen-beta tui. Connect that folder with Plus in the app. Check a styled title, web link and alert in both directions. Photos and videos stay on their device.
 
 The interactive guide is at https://schaafd.github.io/todo_cli/start.html
 
-Send Beta Feedback in TestFlight with your device, build, steps and expected result. Please leave out personal tasks, receipts and purchase files.
+Send Beta Feedback in TestFlight with your device, build, steps and expected result. Please leave out personal tasks and billing details.

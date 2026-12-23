@@ -116,7 +116,7 @@ todo-zen mcp --list-tools --read-only
 
 ## Tool reference
 
-For an offline local workspace, set up `todo-zen --local mcp --print-config --read-only`. To open an iCloud workspace with `todo-zen`, verify [Plus in Terminal](https://schaafd.github.io/todo_cli/plus.html#use-plus-in-a-mac-terminal) first. Boards, Week ahead and new subtask relationships check your plan when the action runs. The local server never imports purchase records. Only give clients a workspace you want them to read.
+For an offline workspace, use `todo-zen --local mcp --print-config --read-only`. Leave off `--local` to use files in iCloud Drive. Terminal and MCP commands are free. The Apple app needs [Plus](https://schaafd.github.io/todo_cli/plus.html) for automatic folder sync. Only give clients a workspace you want them to read.
 
 Read-only mode publishes 21 tools and the `taskzen://help/search` resource. Full mode adds 23 actions for 44 tools total. Use these only with a client you trust to change your data. The server exposes Task Zen operations within a single workspace. It cannot run shell commands, switch profiles, read credentials, install software or call external providers.
 

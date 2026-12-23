@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Press **:** to find an action. Switch projects, review a batch, plan overdue work, run a Focus timer and move cards across five statuses.
 - Preview six import formats, keep compatible styles and alerts, save an independent calendar block and share project order across devices.
-- Use `todo-zen --local tui` for free. Task Zen Plus now controls iCloud folder sync, Week ahead, boards and adding subtasks. The separate `todo` profile retains its existing local features.
+- All Terminal features are free in `todo` and `todo-zen`, including shared folder access, boards, Week ahead and subtasks. The Apple apps now require Plus for automatic iCloud Drive sync in both Calm and Terminal views.
 - TestFlight purchases now follow the same product checks as the release. Each one-time pack needs its own purchase or restore.
 - Prevent stale updates, restrict connected files and web access, and keep per-device settings and undo out of shared folders.
 - Practice in the welcome tour or the [interactive guide](https://schaafd.github.io/todo_cli/start.html).

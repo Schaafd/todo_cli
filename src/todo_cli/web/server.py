@@ -131,9 +131,9 @@ class ErrorResponse(BaseModel):
 
 
 def _workspace_access() -> None:
-    """Long-running servers must recheck cloud eligibility on each request."""
+    """Long-running servers must check the workspace boundary on each request."""
     try:
-        access.require_cloud(Path(get_config().data_dir))
+        access.check_workspace_path(Path(get_config().data_dir))
     except ValidationError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
 
@@ -308,11 +308,6 @@ async def get_tasks(
     query_engine=Depends(get_query_engine)
 ):
     """Get all tasks with optional filtering."""
-    if board:
-        try:
-            access.require(storage.config, "Boards")
-        except ValidationError as exc:
-            raise HTTPException(status_code=403, detail=str(exc)) from exc
     if status and status not in {state.value for state in TodoStatus}:
         raise HTTPException(status_code=422, detail="Unknown status")
     try:

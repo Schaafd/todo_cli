@@ -149,7 +149,6 @@ class OperationHistory:
         """Verify the entire batch before writing. Never blindly replace an ID."""
         names = {name for r in changes for name in (r.after_project, r.before_project) if name}
         projects = {name: storage.load_project(name) for name in names}
-        restored: set[tuple[str, int, int]] = set()
         for change in reversed(changes):
             if change.operation not in {"add", "edit", "done", "delete"}:
                 raise TodoCliError(f"Cannot undo operation '{change.operation}'.")
@@ -174,11 +173,8 @@ class OperationHistory:
                 prior = Todo.from_dict(change.before)
                 if prior.id != change.todo_id or prior.project != change.before_project:
                     raise TodoCliError("The undo snapshot has an inconsistent ID or project.")
-                if prior.parent_id is not None:
-                    restored.add((prior.project, prior.id, prior.parent_id))
                 destination.append(prior)
 
-        with storage._continuing_links(restored):
-            for project, rows in projects.values():
-                assert project is not None
-                storage.save_project(project, rows)
+        for project, rows in projects.values():
+            assert project is not None
+            storage.save_project(project, rows)

@@ -17,7 +17,7 @@ const guideSearch = (() => {
     'lists.html#find-the-controls': ['buttons', 'screen tour', 'icons', 'navigation', 'where to tap', 'toolbar'],
     'start.html#start-from-a-mac-keyboard': ['local only', 'offline on mac', 'no icloud', 'start in shell'],
     'icloud.html#when-folder-sync-is-paused': ['paused sync', 'folder sync paused', 'expired sync', 'restore sync'],
-    'plus.html#use-plus-in-a-mac-terminal': ['plus import', 'purchase file', 'terminal subscription', 'renew terminal', 'beta cli'],
+    'plus.html#free-terminal-commands': ['terminal price', 'terminal subscription', 'free cli', 'terminal cost', 'is todo-zen free', 'free terminal commands'],
     'plus.html#compare-features': ['what is free', 'paid features', 'is sync free', 'free tier', 'compare plans'],
     'start.html#choose-how-to-start': ['welcome', 'onboarding', 'replay welcome', 'skip tour'],
     'effects.html#try-it-here': ['preview sound', 'ash wash', 'tv blink', 'frost', 'freeze', 'embers', 'hear sounds'],
@@ -79,8 +79,9 @@ const guideSearch = (() => {
         return choices;
       });
       return index.map(item => {
-        const alias = item.tags.some(tag => query === tag || phrase === tag || query.endsWith(' ' + tag));
-        let score = alias ? 180 : item.heading === query ? 200 :
+        const exact = item.tags.some(tag => query === tag || phrase === tag);
+        const alias = exact || item.tags.some(tag => query.endsWith(' ' + tag));
+        let score = exact ? 190 : alias ? 180 : item.heading === query ? 200 :
           item.heading.includes(query) ? 72 : item.body.includes(query) ? 12 : 0;
         if (!alias) {
           for (const choices of alternatives) {

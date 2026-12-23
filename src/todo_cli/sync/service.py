@@ -210,7 +210,7 @@ class LocalFileAdapter(SyncAdapter):
         if not self.config.sync_path:
             raise ValueError("No sync folder configured.")
         folder = Path(self.config.sync_path)
-        access.require_cloud(folder)
+        access.check_workspace_path(folder)
         require_directory(folder)
         return folder
 
@@ -338,7 +338,7 @@ class SyncManager:
         self.adapter: Optional[SyncAdapter] = None
 
         # Sync state files
-        access.require_cloud(Path(self.config_obj.data_dir))
+        access.check_workspace_path(Path(self.config_obj.data_dir))
         self.sync_dir = access.device_state(self.config_obj) / "sync"
         require_directory(self.sync_dir)
         self.sync_dir.mkdir(parents=True, exist_ok=True)
@@ -416,7 +416,7 @@ class SyncManager:
     def configure_sync(self, sync_config: SyncConfig) -> bool:
         """Configure synchronization settings"""
         if sync_config.sync_path:
-            access.require_cloud(Path(sync_config.sync_path))
+            access.check_workspace_path(Path(sync_config.sync_path))
         self.sync_config = sync_config
 
         # Create appropriate adapter
@@ -592,9 +592,9 @@ class SyncManager:
             print("Sync not configured")
             return False
 
-        access.require_cloud(Path(self.config_obj.data_dir))
+        access.check_workspace_path(Path(self.config_obj.data_dir))
         if self.sync_config.sync_path:
-            access.require_cloud(Path(self.sync_config.sync_path))
+            access.check_workspace_path(Path(self.sync_config.sync_path))
         if not self.sync_config.enabled:
             print("Sync is disabled")
             return False

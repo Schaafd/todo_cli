@@ -31,7 +31,8 @@ def split(text: str, *, steps: bool = False) -> list[str]:
     lines = CLAUSE.sub("\n", cleaned).splitlines()
     if steps and lines:
         first = lines[:1] if len(lines) > 1 else []
-        lines = first + re.split(SEPARATOR, "\n".join(lines[len(first):]), flags=re.IGNORECASE)
+        # Keep each newline/semicolon boundary when splitting step lists.
+        lines = first + [part for row in lines[len(first):] for part in re.split(SEPARATOR, row, flags=re.IGNORECASE)]
     result = [part for line in lines if (part := BULLET.sub("", line.strip()).strip())]
     validate(result, steps)
     return result

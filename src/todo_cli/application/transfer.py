@@ -15,7 +15,6 @@ from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 from typing import Any
 
-from .. import access
 from ..core.errors import ValidationError
 from ..domain import Todo
 from ..domain.schedule import ALERT, PRESETS, TIME, parse_clock, read_schedule, set_schedule
@@ -313,8 +312,6 @@ class ImportReview:
     def save(self, data: WorkspaceTasks) -> None:
         if not self.additions:
             return
-        if any(row.parent_id for row in self.additions):
-            access.require(data.storage.config, "Importing subtasks")
         if self.additions[0].id != data.next_id:
             raise ValidationError("The workspace changed during review. Preview the file again.")
         for row in self.additions:

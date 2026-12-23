@@ -8,7 +8,6 @@ from click.testing import CliRunner
 from todo_cli.application.task_tools import WorkspaceTasks
 from todo_cli.cli.tasks import main
 from todo_cli.config import ConfigModel
-from todo_cli.core.errors import TodoCliError
 from todo_cli.domain import Project, Todo, TodoStatus
 from todo_cli.services.operation_history import OperationHistory
 from todo_cli.storage import Storage
@@ -80,20 +79,15 @@ def test_change_rule_reopen_does_not_duplicate_and_off_disables(workspace):
     assert len(store.load_project("inbox")[1]) == 2
 
 
-def test_existing_repeat_can_continue_after_lapse_but_forged_link_cannot_create_children(workspace, monkeypatch):
+def test_repeated_steps_keep_parent_and_undo_in_a_free_workspace(workspace):
     store, run = workspace
     project, tasks = store.load_project("inbox")
     tasks[0].parent_id = 2
     tasks.append(Todo(2, "Expenses"))
-    with monkeypatch.context() as paid:
-        paid.setattr("todo_cli.access.plus", lambda: True)
-        store.save_project(project, tasks)
+    store.save_project(project, tasks)
     run("done", "1")
     old, parent, added = sorted(store.load_project("inbox")[1], key=lambda row: row.id)
     assert added.parent_id == 2 and old.completed
-    old.custom_fields["zenNextID"] = 14
-    with pytest.raises(TodoCliError, match="Plus"):
-        store.save_project(project, [old, parent, added, Todo(14, "Injected", parent_id=2)])
     run("undo")
     change_one(store, "inbox", 1, "delete")
     OperationHistory(store.config).undo_last(store)

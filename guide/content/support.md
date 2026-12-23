@@ -57,7 +57,7 @@ Open **… → Settings → Replay welcome**. The tour is optional and updates s
 
 Compare the folder in **Sync & backup** with the one Finder shows. The mobile app, `todo-zen --local`, `todo-zen` and `todo` can each have different workspaces. Run `todo-zen info` to check the shared path. A paused folder keeps local edits on your device until [Plus is restored](icloud.md#when-folder-sync-is-paused). Avoid connecting a second folder to fix a delay.
 
-For **Use in Terminal**, export the current plan again after renewal. The standard Mac command expects a retail transaction. TestFlight uses a separate private launcher. Never attach a purchase file to a bug report.
+If `todo-zen` can’t find your files, check `todo-zen info` and use **Keep Downloaded** in Finder. Both Terminal commands are free. Only the [Apple app’s sync](icloud.md) uses Plus.
 
 ## Plus is missing
 

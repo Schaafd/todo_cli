@@ -32,7 +32,7 @@ def import_tasks(file: Path, project: str | None, flatten: bool, keep_duplicates
     if len(plan.additions) > 25:
         click.echo(f"Showing the first 25 of {len(plan.additions)}.")
     if any(t.parent_id for t in plan.additions):
-        click.echo("Subtasks require Plus in Task Zen. Use --flatten for separate tasks.")
+        click.echo("Subtasks keep their parent links. Use --flatten for separate tasks.")
     click.echo("Preview only. Add --apply to save new tasks.")
 
 

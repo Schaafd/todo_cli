@@ -35,7 +35,7 @@ def start(host: str, port: int, debug: bool, allow_lan: bool):
     if host not in {"127.0.0.1", "::1", "localhost"}:
         if not allow_lan:
             raise click.UsageError("Use localhost or explicitly pass --allow-lan. Anyone who connects can change tasks.")
-        if access.required(get_config()):
+        if access.uses_private_profile(get_config()):
             raise click.UsageError("Task Zen workspaces can only be served on localhost.")
 
     # Display startup message

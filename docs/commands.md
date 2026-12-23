@@ -19,9 +19,9 @@ Use `todo-zen --local` in front of a task command to work offline. Leave out `--
 | `todo-zen --local style 12 bold --phrase "proofs"` | Format a unique phrase. Choose `--description` for notes. Try italic, highlight, underline, code, strike or clear. |
 | `todo-zen --local export json -o tasks.json` | Save a copy. JSON retains the most fields. CSV, TSV, Markdown, plain text and ICS work for transfer too. |
 | `todo-zen --local import tasks.json` | Preview additions. Existing matches are skipped. Use `--flatten` to separate steps. Use `--apply` only after review. |
-| `todo-zen --local board` / `todo-zen --local week` | Open a paid view with an active Plus plan. Use **Next 7 days** in Lists for the free date filter. |
+| `todo-zen --local board` / `todo-zen --local week` | View tasks by status or compare remaining estimates over the next seven days. Both commands are free. |
 | `todo-zen open voice --link` | Print a navigation link to a draft. A link never starts recording. |
-| `todo-zen plus` | Check receipt status. `plus import FILE` validates an Apple purchase. `plus forget` removes it locally. [Purchase handoff](https://schaafd.github.io/todo_cli/plus.html#use-plus-in-a-mac-terminal) |
+| `todo-zen info` | Check which folder is connected. Both Terminal commands work without a plan. [Compare with the Apple app](https://schaafd.github.io/todo_cli/plus.html#free-terminal-commands). |
 
 The web interface stays on the local computer by default. The standalone `todo web start --allow-lan --host ADDRESS` option exposes an unauthenticated server and should only be used on a trusted network. Task Zen profiles require a local address.
 

@@ -36,8 +36,11 @@ def test_batch_cli_preview_save_and_undo(isolated_cli_config):
     assert saved.exit_code == 0 and len(storage.get_all_todos()) == 2
     assert runner.invoke(main, [*before, "undo"]).exit_code == 0
     assert not storage.get_all_todos()
-    denied = runner.invoke(main, [*before, "batch", "Plan: go, come home", "--apply", "--steps"], prog_name="todo-zen")
-    assert denied.exit_code != 0 and "Plus" in denied.output and not storage.get_all_todos()
+    saved = runner.invoke(main, [*before, "batch", "Plan: go, come home", "--apply", "--steps"], prog_name="todo-zen")
+    assert saved.exit_code == 0, saved.output
+    assert len(storage.get_all_todos()) == 3
+    assert runner.invoke(main, [*before, "undo"], prog_name="todo-zen").exit_code == 0
+    assert not storage.get_all_todos()
 
 
 def test_apple_links_only_support_explicit_safe_destinations():
@@ -47,3 +50,12 @@ def test_apple_links_only_support_explicit_safe_destinations():
     for name in ["https://example.org", "../../", "", "focus?a", "open\nshell", "voice#play"]:
         with pytest.raises(ValidationError):
             address(name)
+
+
+@pytest.mark.parametrize("text", [
+    "Prepare tea; Boil water; Find mug",
+    "Prepare tea\n1. Boil water\n2. Find mug",
+    "Prepare tea: Boil water and Find mug",
+])
+def test_step_rows_stay_separate(text):
+    assert split(text, steps=True) == ["Prepare tea", "Boil water", "Find mug"]

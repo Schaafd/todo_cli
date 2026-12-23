@@ -264,10 +264,6 @@ class WorkspaceTasks(TaskSet):
         return self.projects[name]
 
     def prepare(self, text: str, project: str | None, parent_id: int | None = None) -> Todo:
-        if parent_id is not None:
-            from ..access import require
-
-            require(self.storage.config, "Adding subtasks")
         parent = self.require(parent_id) if parent_id is not None else None
         if project is not None:
             project = project_key(project)
@@ -408,9 +404,9 @@ def summary(rows: list[Todo]) -> Data:
 
 def check_workspace(config: ConfigModel) -> None:
     """A running client cannot switch roots or follow project-file symlinks."""
-    from ..access import require_cloud
+    from ..access import check_workspace_path
 
-    require_cloud(Path(config.data_dir))
+    check_workspace_path(Path(config.data_dir))
     root = Path(config.data_dir)
     pages = root / "projects"
     device = device_state(config)
