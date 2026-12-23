@@ -53,6 +53,12 @@ Check **Settings → Portal animation**. Choose two different [list backgrounds]
 
 Open **… → Settings → Replay welcome**. The tour is optional and updates skip it. Check **Task Zen Plus** for the available plans. A trial appears when Apple confirms an eligible account and an active introductory offer. You can continue for free. [Check prices and eligibility](plus.md#plans-and-the-seven-day-trial).
 
+## The folder is paused or the wrong list is open
+
+Compare the folder in **Sync & backup** with the one Finder shows. The mobile app, `todo-zen --local`, `todo-zen` and `todo` can each have different workspaces. Run `todo-zen info` to check the shared path. A paused folder keeps local edits on your device until [Plus is restored](icloud.md#when-folder-sync-is-paused). Avoid connecting a second folder to fix a delay.
+
+For **Use in Terminal**, export the current plan again after renewal. The standard Mac command expects a retail transaction. TestFlight uses a separate private launcher. Never attach a purchase file to a bug report.
+
 ## Plus is missing
 
 Try **Settings → Task Zen Plus → Restore Purchases** with the original Apple Account. Beta purchases and live subscriptions are separate. [Review Plus and manage billing](plus.md).

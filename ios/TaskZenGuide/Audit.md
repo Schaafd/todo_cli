@@ -1,6 +1,6 @@
 # Security and reliability review
 
-Task Zen 1.5 · December 22, 2026 · [Tester checklist](TestFlight.md) · [Privacy](Privacy.md)
+Task Zen 1.5 · December 23, 2026 · [Tester checklist](TestFlight.md) · [Privacy](Privacy.md)
 
 This dated review covers the 1.5 beta app, widgets, shared file format, Mac companion, CLI, TUI, local integrations and delivery workflow. It combines source review, regression tests and local builds using disposable workspaces. It does not certify every device or external provider. Keep the private beta separate from a decision to release publicly.
 
@@ -20,6 +20,23 @@ This dated review covers the 1.5 beta app, widgets, shared file format, Mac comp
 | A navigation image could expose outdated tasks | Capture is confined to the active app root. Revision changes, backgrounding and interrupted navigation discard old frames. A separate cover hides the workspace and sheets in the app switcher. | App tests exercise the cover and stale transitions. Also inspect the app switcher on device. [Apple background guidance](https://developer.apple.com/documentation/uikit/preparing-your-ui-to-run-in-the-background) |
 | Task feedback could repeat edits or interfere with later actions | A saved local change drives one sound per gesture. Temporary row copies ignore taps. Undo and changes from another device invalidate stale copies. | Check the row tests and [terminal audio failures](../../tests/test_desktop_audio.py). A controlled animation clock tests short effects under slow CI. |
 
+## Access and recovery checks
+
+| Capability | Expected behavior across the app and terminal |
+| --- | --- |
+| Offline work, capture, projects, rescheduling, reminders, Focus and task files | Free. A clean start needs no sign-in or cloud folder. Transfer files add copies with new IDs. A matching local ID alone never creates a parent relationship. |
+| iCloud Drive sync | Plus checks apply before choosing, reviewing and writing the folder. Losing access pauses transfers. The local workspace and existing folder remain available for recovery. The terminal also checks iCloud destinations used by the generic sync command. |
+| Boards, Week ahead and creating subtasks | Plus. Check every entry path including the editor, bulk changes, imports, deep links, the web board and local assistant tools. Existing relationships remain readable. Finishing a recurring step and undoing changes remain possible. |
+| Appearance | Four Essentials scenes are free. Seven more collections require Plus. A saved locked background falls back to an available scene. The three scene and sound products have independent ownership. Previews do not grant persistent playback. |
+| Trial and renewal | Apple determines eligibility across the monthly and yearly products. Expiry, a revoked transaction or a plan change triggers another access check. A billing grace period needs a verified end date. |
+| Profile and institutional boundaries | The optional Apple profile and the App Store purchase account are separate. The independently installed `todo` keeps its local features. A separate test launcher validates sandbox transactions only in the test workspace. |
+
+**Terminal purchase files.** The Mac validates Apple's signed record with Apple’s App Store Server library and a fixed store, app, subscription group and product list. The terminal accepts the current paid period or trial. It does not authenticate a person holding a copy, automatically renew an offline record or see early revocations until it receives updated evidence or the signed period ends. Protect the file, remove the transfer copy after activation and keep shared computers separate. Personal Markdown files can be edited outside the app. Subscription enforcement applies to the app’s features.
+
+**Local input.** Project readers check linked files, byte limits and stale writes. Calendar, timer, saved query, recurring task and transfer readers have bounded input. Local transfers reject terminal control sequences and ambiguous task links. Media copies stream into new protected files and check the source again before use. Web task access defaults to this computer. Standalone LAN mode needs an explicit opt-in and has no user authentication.
+
+**Feature coverage.** The Mac Catalyst, iPhone, Duo and iPad builds share the SwiftUI application and task model. A cross-platform check maps 12 lists and 29 app destinations to the keyboard command set. Shell users can schedule, batch, format, transfer, plan, focus and move cards from the keyboard. Features that need native frameworks, such as StoreKit, Photos, a Music library, widgets and full-screen scenes, open in the app. Device-only features depend on the hardware and permissions. A printed link requires a device with the app installed.
+
 ## Where information moves
 
 **Workspace and recovery.** The local vault writes atomically. On iOS the workspace and recovery files use protection until first unlock. They can remain available after relocking. Widget snapshots, the private Spotlight index and local media use complete protection. See [Apple’s protection classes](https://support.apple.com/guide/security/data-protection-classes-secb010e978a/web). Restoring a copy disconnects sync, clears the timer and leaves widget titles, Spotlight and hands-free capture off. Earlier copies and undo history can retain removed information. A local snapshot cannot restore a lost device.
@@ -30,7 +47,7 @@ This dated review covers the 1.5 beta app, widgets, shared file format, Mac comp
 
 **Links and media.** Opening a task does not request its links. Previewing one can disclose a URL and network address to the site. Direct media uses a temporary session without stored credentials, cookies or a URL cache. Redirects must match the original HTTPS host. Direct files are limited to 24 MiB for an image and 100 MiB for a video. System link previews and external apps have their own behavior. Portable task files filter private fields, but visible text, notes and URLs can contain sensitive material.
 
-**Account and payment.** The optional profile checks the sign-in request state and uses a device-only Keychain entry available when unlocked. Signing out leaves local tasks in place. A profile does not gate access to tasks or grant Plus. The store checks signed transactions, plan, expiration and revocation. A seven-day offer requires both a matching free trial and [Apple eligibility](https://developer.apple.com/documentation/storekit/product/subscriptioninfo/iseligibleforintrooffer). The price and offer are checked again before checkout. The internal beta unlocks the three test packs. The store channel requires purchases.
+**Account and payment.** The optional profile checks the sign-in request state and uses a device-only Keychain entry available when unlocked. Signing out leaves local tasks in place. A profile does not gate access to tasks or grant Plus. The store checks signed transactions, plan, expiration and revocation. A seven-day offer requires both a matching free trial and [Apple eligibility](https://developer.apple.com/documentation/storekit/product/subscriptioninfo/iseligibleforintrooffer). The price and offer are checked again before checkout. Both beta and store check each pack separately. Only a verified transaction for that product unlocks it. The beta uses Apple’s sandbox.
 
 **Desktop tools.** The Mac bridge fixes the executable and profile at install. The terminal uses an explicit local model for its Speak action, with no automatic cloud fallback. [The MCP server](../../src/todo_cli/cli/mcp_server.py) runs over standard input and output. Prefer `todo-zen mcp --read-only` when a client does not need to edit. A connected client can still read task data. Only connect trusted clients. The optional local web interface has [browser-origin checks](../../src/todo_cli/web/privacy.py) and no user login. Keep it on loopback. Other local programs can access it. Separate optional account services have [session tests](../../tests/test_web_sessions.py).
 
@@ -38,13 +55,14 @@ This dated review covers the 1.5 beta app, widgets, shared file format, Mac comp
 
 ## Evidence and remaining checks
 
-| Check on the reviewed source | Result |
+| Area | Evidence from this review |
 | --- | --- |
-| Python on macOS with isolated profiles | 1,317 passed, none skipped. Separate display and audio tests also passed. |
-| Swift models and interchange | 2,144 checks passed. The stress run covered 6,500 simulated merges and 500 repeated sync cycles without duplicates or redundant writes. |
-| Graphics and navigation | 510 Metal frames checked across portrait, wide and off-center transitions. |
-| Desktop lifecycle | Install, update, terminal resizing, undo and removal preserved test data. Checked the built wheel against 211 source files. All four Mac App Intents passed the isolated action checks. |
-| Dependencies and delivery | The locked dependency audit reported no known advisories or adverse project statuses in 131 packages. All 42 release-tool tests passed without production credentials. |
-| Browser client and guide | Four client tests passed. Guide checks covered 98 examples, seven import samples, 165 search destinations and both online and offline links. Chrome and WebKit checks spanned widths from 320 to 1,440 pixels, keyboard navigation, zoom, reduced motion and local audio. |
+| Access and billing | Local StoreKit tests covered both plans, a shared introductory offer, expiration, restoration, single-pack ownership and withdrawal of access. Negative tests blocked reparenting and cloud writes after access ended. |
+| Terminal and desktop | The public package passed over 1,400 tests in isolated profiles. Install, update, completion, terminal resizing and removal preserved test data. Public and private shared files were compared by content. |
+| Swift and task files | The model suite and simulated merges exercised 6,500 merges and 500 repeated sync cycles. Device tests check the iPhone, Duo and iPad layouts. The Mac build also inspects app, widget and entitlement configuration. |
+| Dependencies and delivery | The locked audit reported no known advisories or adverse statuses among 136 packages. The release pipeline tests unsigned archives and purchase settings before any owner-approved upload. |
+| Browser and guide | The guide checks 98 examples, seven sample files, internal links and the offline edition. Browser checks covered keyboard practice at four widths. A scan of 28 pages in light and dark views found no remaining automated accessibility violations. |
+
+Automated checks cannot establish physical-device behavior, a live Apple purchase, receipt renewal across computers or an uninterrupted iCloud connection. Repeat the upgrade, restore and disconnection tests with a private practice workspace before a public launch.
 
 Use the [terminal development guide](../../WARP.md) for public checks. Private testers can [check the app on their devices](TestFlight.md). Repeat the tests on a fresh install and an upgrade. Include sync in both directions, undo, voice cancellation, widget privacy, a purchase and a restore before relying on a new build. [How to report a problem](Support.md).

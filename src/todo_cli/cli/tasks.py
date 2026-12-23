@@ -656,7 +656,8 @@ def board(project: str, group_by: str, tag: tuple, context: tuple):
         click.echo("No matching tasks.")
         return
     groups: dict[str, list[Todo]] = {}
-    for task in sorted(tasks, key=agenda_key):
+    ranked = group_by == "status" and any("zenOrder" in t.custom_fields for t in tasks)
+    for task in sorted(tasks, key=manual_key if ranked else agenda_key):
         keys = {
             "status": [task.status.value],
             "priority": [task.priority.value],

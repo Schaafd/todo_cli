@@ -1,12 +1,12 @@
 # Set up iCloud Drive
 
-Use iCloud Drive to share your projects across devices, including the Mac terminal. Task Zen stores a Markdown file for each project in a single folder. You choose that folder in Files. Signing in to a Task Zen profile is optional.
+**Task Zen Plus** keeps task files in sync across iPhone, Duo, iPad and Mac. Task Zen compares edits, merges compatible changes and asks you about conflicts. You bring your own iCloud storage. A Task Zen profile is optional.
 
 ## Choose the right connection
 
 | You want to | Use |
 | --- | --- |
-| Keep projects in sync on iPhone, iPad and Mac | One private folder in iCloud Drive. |
+| Keep all projects current on several devices | One private iCloud Drive folder and [Plus](plus.md) on each device. |
 | See a particular project in Reminders | [Pair a Reminders list](reminders.md). You can do this with or without Drive. |
 | Transfer tasks just once | [Import or export a file](files.md). |
 | Take a safety copy before connecting | [Save a snapshot](recovery.md#save-a-local-snapshot) and export a separate copy. |
@@ -16,7 +16,7 @@ Every project in the workspace participates in Drive sync. Anyone who can read t
 ## Start on iPhone or iPad
 
 1. In **Files → Browse → iCloud Drive**, create a folder named **Task Zen** at the top level. Already have a workspace? Use its existing folder.
-2. In Calm, open **… → Sync & backup → iCloud Drive → Choose a folder in Files**.
+2. In Calm, open **… → Sync & backup → iCloud Drive**. If you see **Sync with iCloud Drive** with a Plus badge, tap it to see plans or restore a purchase. Once active, choose **Choose a folder in Files**.
 3. Select **Task Zen**. It should be empty or contain the `projects` folder. If you see individual Markdown files, go up one level.
 4. Review the incoming and outgoing changes. Check unexpected titles, deletions or conflicts. When the counts look right, tap **Connect and sync**. An empty folder gains its own `projects` directory.
 5. In Files or Finder, choose **Keep Downloaded** where available. Let iCloud finish transferring before you edit on another device.
@@ -33,7 +33,7 @@ On another iPhone or iPad, use the same iCloud account and select the same folde
 
 ## Connect a Mac
 
-[Install the Task Zen commands](mac.md#install-or-update) first. For a folder created on your phone, wait for **Task Zen → projects** in Finder, then run these commands in Terminal.
+[Install the Task Zen commands](mac.md#install-or-update) and [verify your active Plus plan](plus.md#use-plus-in-a-mac-terminal). For a folder created on your phone, wait for **Task Zen → projects** in Finder. Choose **Keep Downloaded**, then run the following in Terminal.
 
 ~~~sh
 todo-zen info
@@ -56,6 +56,12 @@ The regular `todo` command keeps using its existing local profile. Make future e
 3. Select the test task and press Space to finish it. Return to Task Zen and pull down on the list. Look in **Portals → Lists → Completed**. Tap the check to reopen it and verify it returns on the Mac.
 
 Task Zen checks after edits, when you return and periodically while it’s open. A change on the Mac may need time to download before it appears on the phone. Settings, saved searches, the running timer, local Undo and device connections stay separate.
+
+## When folder sync is paused
+
+If Plus expires, the app keeps its local data and remembers the folder. It pauses transfers until you renew or restore. Under **Sync & backup**, use **Renew or restore sync** or disconnect the folder. Disconnecting leaves the files intact. Check the next preview carefully if you edited both copies while apart.
+
+On the Mac, `todo-zen info`, `list`, `show` and `export` can read files you already have. Use `todo-zen --local tui` for new local work. That command opens a different folder. To bring tasks over once, export the existing workspace and [import a copy](files.md). If you only need a shared shopping list, [Apple Reminders](reminders.md) works on the free plan.
 
 ## Resolve a conflict
 

@@ -65,7 +65,7 @@ Rainlit Kyoto, Alpine Air and Cosmic Drift each pair three backgrounds with an o
 ## Use a scene and sound pack
 
 1. Open the list where you want to try a scene. Choose **… → Settings → Scene & sound packs** and tap a collection.
-2. Switch between the three thumbnails. Under **Listen**, tap a track. An unowned pack offers a 15-second preview. The private beta includes all three packs for testing.
+2. Switch between the three thumbnails. Under **Listen**, tap a track. An unowned pack offers a 15-second preview. The private beta uses Apple’s test purchase sheet. A pack stays locked until a test purchase or restore succeeds.
 3. With access, choose **Use on** followed by the list’s name. To apply a scene to a whole project or as your default, go back to **Scene & sound** and choose that scope.
 4. Play one track from the pack or open [Soundscapes](music.md#mix-piano-and-rain) to combine a score and ambience. A specific music choice continues across lists. Choose **Follow the scene** to hear the matching score when you change backgrounds.
 
@@ -75,4 +75,4 @@ Rainlit Kyoto, Alpine Air and Cosmic Drift each pair three backgrounds with an o
 | Alpine Air | Alpenglow, Above the clouds, First snow | Snowline, Summit wind, Glacier melt |
 | Cosmic Drift | Eclipse, Star nursery, Far orbit | Light years, Star chimes, Solar wind |
 
-The planned U.S. price is **$2.99 once per pack**, sold separately from Plus. Where available, check Apple’s confirmation sheet before buying. To recover a purchase, choose **Restore Purchases** on the packs screen with the original Apple Account. If a price is missing, check your connection and tap **Reload prices**. Private beta access ends with the preview and creates no purchase to restore.
+The U.S. price is **$2.99 once per pack**, sold separately from Plus. Where available, check Apple’s confirmation sheet before buying. To recover a purchase, choose **Restore Purchases** on the packs screen with the original Apple Account. If a price is missing, check your connection and tap **Reload prices**. Private beta access ends with the preview and creates no purchase to restore.

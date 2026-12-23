@@ -15,6 +15,10 @@ const guideSearch = (() => {
   const keywords = {
     'start.html': ['get started', 'quick start', 'first task', 'new task', 'tutorial'],
     'lists.html#find-the-controls': ['buttons', 'screen tour', 'icons', 'navigation', 'where to tap', 'toolbar'],
+    'start.html#start-from-a-mac-keyboard': ['local only', 'offline on mac', 'no icloud', 'start in shell'],
+    'icloud.html#when-folder-sync-is-paused': ['paused sync', 'folder sync paused', 'expired sync', 'restore sync'],
+    'plus.html#use-plus-in-a-mac-terminal': ['plus import', 'purchase file', 'terminal subscription', 'renew terminal', 'beta cli'],
+    'plus.html#compare-features': ['what is free', 'paid features', 'is sync free', 'free tier', 'compare plans'],
     'start.html#choose-how-to-start': ['welcome', 'onboarding', 'replay welcome', 'skip tour'],
     'effects.html#try-it-here': ['preview sound', 'ash wash', 'tv blink', 'frost', 'freeze', 'embers', 'hear sounds'],
     'effects.html#set-it-up-in-task-zen': ['task effects', 'delete animation', 'blocked sound', 'task animation', 'completion animation', 'change chime'],

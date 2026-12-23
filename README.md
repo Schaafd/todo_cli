@@ -32,7 +32,7 @@ In the dashboard, press `a`, type `Send proofs #press due tomorrow` and press En
 
 In the private beta, [find the microphone and slashed music note](https://schaafd.github.io/todo_cli/lists.html#find-the-controls), move the list to either side of a wide display and [preview a portal](https://schaafd.github.io/todo_cli/scenes.html#preview-a-portal). [Try all four task effects and seven sounds](https://schaafd.github.io/todo_cli/effects.html) without changing a task.
 
-You can also [spread overdue work across quieter days](https://schaafd.github.io/todo_cli/planning.html), add a separate Apple Calendar event or [format a title and attach a clip](https://schaafd.github.io/todo_cli/writing.html). Preview [three new scene and sound packs](https://schaafd.github.io/todo_cli/scenes.html#hear-the-three-packs). Private testers can use them without a purchase. Each pack is planned as a separate $2.99 US purchase.
+You can also [spread overdue work across quieter days](https://schaafd.github.io/todo_cli/planning.html), create a Calendar event, [format a title and attach a clip](https://schaafd.github.io/todo_cli/writing.html), or [preview three scene and sound packs](https://schaafd.github.io/todo_cli/scenes.html#hear-the-three-packs). Each pack is a separate $2.99 U.S. purchase. The beta uses Apple’s test purchase sheet.
 
 [Put Task Zen on your Home Screen](https://schaafd.github.io/todo_cli/widgets.html). The widget beta includes six layouts, from a single task to an extra-large iPad dashboard. Assign **Speak to Task Zen** to the iPhone Action Button to capture a task or start a Pomodoro by voice. Recognition runs on the device. You can type if speech is unavailable.
 
@@ -40,7 +40,7 @@ The free app includes timed reminders, natural-language batches, four background
 
 For a one-time transfer, use **… → Import & export** on iPhone. [Choose a file format](ios/TaskZenGuide/README.md#import-and-export) and review the tasks before adding them. Keep exports outside your iCloud Drive projects folder.
 
-Sign in with Apple is optional. [Task Zen Plus](ios/TaskZenGuide/README.md#task-zen-plus) adds seven scene packs, subtask creation, boards and [Week ahead](ios/TaskZenGuide/README.md#week-ahead) for daily workload estimates. Eligible US customers can try either plan free for seven days, then pay $4.99/month or $49.99/year. The CLI works independently of the iPhone subscription.
+Sign in with Apple is optional. [Task Zen Plus](https://schaafd.github.io/todo_cli/plus.html) adds iCloud Drive sync, seven background collections, new subtasks, boards and Week ahead. Eligible U.S. customers can try either plan free for seven days, then pay $4.99 per month or $49.99 per year. Apple Reminders, manual file transfers and offline tasks stay free.
 
 [See the app and listen](ios/TaskZenGuide/README.md) · [TestFlight for invited testers](ios/TaskZenGuide/TestFlight.md) · [Share projects through iCloud Drive](ios/TaskZenGuide/README.md#share-projects-through-icloud-drive) · [Use Task Zen on a Mac](ios/TaskZenGuide/README.md#try-it-on-a-mac)
 
@@ -54,7 +54,9 @@ The stable installer includes both `todo` and `todo-zen`. If you follow the Task
 curl -fsSL https://raw.githubusercontent.com/Schaafd/todo_cli/codex/task-zen/install.sh | TODO_CHANNEL=task-zen sh -s -- update
 ```
 
-Run `todo-zen --init` **only for a new workspace**. Otherwise, run `todo-zen info` to check the existing iCloud Drive folder. Choose the same **Task Zen** folder in **Sync & backup** on your iPhone. Open `todo-zen tui` to work there. Your usual `todo` profile stays separate.
+Try `todo-zen --local tui` for free. Press **a** to add, **Space** to complete, **u** to undo and **:** to find an action. Use `--local` before any task command for that same workspace.
+
+For iCloud, [verify Plus on this Mac](https://schaafd.github.io/todo_cli/plus.html#use-plus-in-a-mac-terminal). Run `todo-zen --init` **only for a new folder**. Otherwise, use `todo-zen info` to check the existing location. Choose that folder in **Sync & backup** on your phone. Your independent `todo` profile stays separate. These examples use the connected folder. Add `--local` after `todo-zen` to try them offline.
 
 ```sh
 todo-zen add "Pay all my bills tomorrow at 4 pm" -p home
@@ -78,6 +80,20 @@ The public terminal includes MCP and can connect to an existing Mac companion. N
 | See the complete tool list | `todo-zen mcp --list-tools` |
 
 Use `todo` in place of `todo-zen` for the ordinary local profile. An existing Mac companion can put open tasks in Spotlight and capture selected text from other apps. Supported builds include [four native Siri and Shortcuts actions](docs/TaskZenSearch.md#mac-shortcuts-and-siri). MCP runs on demand over standard input and output. The full configuration permits task changes.
+
+## Find a Task Zen action
+
+From `todo-zen --local tui`, press **:** and type a few letters, or use a key below. The [five-minute walkthrough](https://schaafd.github.io/todo_cli/start.html) has an interactive example that leaves your tasks untouched.
+
+| Key | What happens |
+| --- | --- |
+| **v** | Choose a project. Filter the actions menu for **Lists** to switch views. |
+| **Shift A** | Enter several tasks. **Ctrl S** reviews, then saves. |
+| **y** / **Shift Y** | Preview a new date for this task or rebalance overdue work. |
+| **f** / **Space** | Open Focus, then start, pause or resume the clock. |
+| **b** / **w** | Open the board or Week ahead with Plus. Move a card with **1–5** and reorder with **Shift ↑ / ↓**. |
+| **:** | Find **Format**, **Import**, **Export**, **Calendar**, **Getting started** or **Task Zen Plus**. |
+| **Esc** / **q** | Back out of a panel or quit from the main list. |
 
 ## Your workspace
 

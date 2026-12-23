@@ -4,6 +4,26 @@
 
 Run `todo -h` for the command map. Both `todo help recurring create` and `todo recurring create -h` show arguments, options and defaults. Put profile and debugging options before the command, as in `todo --config ~/studio.yaml --verbose list`. Replace task IDs in examples with your own.
 
+## Task Zen commands
+
+Use `todo-zen --local` in front of a task command to work offline. Leave out `--local` for a connected folder. The same commands work on the standalone `todo` profile. [See the in-app Terminal commands](https://schaafd.github.io/todo_cli/commands.html) when working on iPhone or iPad.
+
+| Try this from a shell | Expected result |
+| --- | --- |
+| `todo-zen --local tui` | Press **:** to search commands or **?** to see keys. |
+| `todo-zen --local batch "Water plants; Order coffee"` | Preview two tasks. Append `--apply` to save them together. Use `--steps` to review subtasks under a parent. |
+| `todo-zen --local reschedule 12` | Suggest a day for one task. Use `--start 2027-04-02` and `--fixed` for a specific day. |
+| `todo-zen --local reschedule --overdue --weekdays --tasks 5 --minutes 240` | Spread overdue tasks over weekdays using count and time budgets. Review before `--apply`. Use `undo` to reverse the batch. |
+| `todo-zen --local calendar event 12 -o time.ics --open-after` | Create a title-only time block in a new calendar file and review it in your calendar app. |
+| `todo-zen --local style 12 bold --phrase "proofs"` | Format a unique phrase. Choose `--description` for notes. Try italic, highlight, underline, code, strike or clear. |
+| `todo-zen --local export json -o tasks.json` | Save a copy. JSON retains the most fields. CSV, TSV, Markdown, plain text and ICS work for transfer too. |
+| `todo-zen --local import tasks.json` | Preview additions. Existing matches are skipped. Use `--flatten` to separate steps. Use `--apply` only after review. |
+| `todo-zen --local board` / `todo-zen --local week` | Open a paid view with an active Plus plan. Use **Next 7 days** in Lists for the free date filter. |
+| `todo-zen open voice --link` | Print a navigation link to a draft. A link never starts recording. |
+| `todo-zen plus` | Check receipt status. `plus import FILE` validates an Apple purchase. `plus forget` removes it locally. [Purchase handoff](https://schaafd.github.io/todo_cli/plus.html#use-plus-in-a-mac-terminal) |
+
+The web interface stays on the local computer by default. The standalone `todo web start --allow-lan --host ADDRESS` option exposes an unauthenticated server and should only be used on a trusted network. Task Zen profiles require a local address.
+
 ## Capture
 
 ```sh

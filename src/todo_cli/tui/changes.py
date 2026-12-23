@@ -40,7 +40,7 @@ def move_to(todo: Todo, key: str) -> None:
         todo.set_blocked(todo.status != TodoStatus.BLOCKED)
     elif key == "toggle":
         todo.reopen() if todo.completed else todo.complete()
-    elif key in {"open", "done", "in_progress", "blocked"}:
+    elif key in {"open", "done", "in_progress", "blocked", "cancelled"}:
         set_status(
             todo,
             {
@@ -48,6 +48,7 @@ def move_to(todo: Todo, key: str) -> None:
                 "done": TodoStatus.COMPLETED,
                 "in_progress": TodoStatus.IN_PROGRESS,
                 "blocked": TodoStatus.BLOCKED,
+                "cancelled": TodoStatus.CANCELLED,
             }[key],
         )
 

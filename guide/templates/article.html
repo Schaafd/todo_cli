@@ -30,6 +30,7 @@
         {% if slug == 'reminders' %}{% include 'sync-map.html' %}{% endif %}
         {% if slug == 'widgets' %}{% include 'widget-gallery.html' %}{% endif %}
       </header>
+      {% if slug == 'start' %}{% include 'walkthrough.html' %}{% endif %}
       {% if slug in ['commands', 'keyboard'] %}
       {% set thing = 'commands' if slug == 'commands' else 'shortcuts' %}
       <div class="filter-box js-only">{{ icon('search') }}<input id="filter" type="search" aria-label="Filter {{ thing }}" placeholder="Filter…" autocomplete="off" autocapitalize="off" spellcheck="false"><span id="filter-total" role="status"></span></div>

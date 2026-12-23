@@ -21,6 +21,59 @@
     noticeTimer = setTimeout(() => { toast.textContent = ''; }, 2400);
   }
 
+  // A deterministic practice task. No keyboard interception, storage or network requests.
+  const walk = $('.walkthrough');
+  if (walk) {
+    const views = {
+      touch: [
+        ['Tap + in Today, choose Single and check the preview.', 'Choose a trail #daytrip due today', 'Add'],
+        ['Open Portals, then Projects. The task you added to Today is also in daytrip.', 'Today   ·   Choose a trail', 'Open daytrip'],
+        ['The project and Today show the same task. Tap the circle to finish it.', 'Choose a trail   ·   Today', 'Check it off'],
+        ['The task moves to Completed. Tap Undo before your next edit to bring it back.', 'Choose a trail', 'Undo']
+      ],
+      prompt: [
+        ['Choose Terminal in the app. Type this at the prompt and press Return.', 'add Choose a trail #daytrip due today', 'Return'],
+        ['Use the task number shown in your list. In this example it’s 12.', 'show 12', 'Return'],
+        ['Type done followed by the number. You can also tap the brackets in the list.', 'done 12', 'Return'],
+        ['The same change shows up in Calm. Type undo to bring the task back.', 'undo', 'Return']
+      ],
+      mac: [
+        ['Run todo-zen --local tui in a shell, then press a to add.', 'Choose a trail #daytrip due today', 'Return'],
+        ['Press v to search projects. Type daytrip, then press Return.', 'daytrip', 'Return'],
+        ['Use ↑ and ↓ to select the task, then press Space to finish it.', 'Choose a trail   ·   Today', 'Space'],
+        ['Press u to undo, or q to leave the dashboard. Your tasks stay on this Mac.', 'Choose a trail', 'Undo with u']
+      ]
+    };
+    let view = 'touch';
+    let step = 0;
+    const links = {
+      touch: ['#add-your-first-task', 'Try it in the app'],
+      prompt: ['commands.html', 'See all commands'],
+      mac: ['#start-from-a-mac-keyboard', 'Set up the CLI']
+    };
+    const render = () => {
+      const [instruction, example, action] = views[view][step];
+      walk.dataset.mode = view;
+      walk.dataset.step = String(step);
+      $('#walk-step').textContent = step === 3 ? 'Done' : '0' + (step + 1) + ' / 03';
+      $('#walk-title').textContent = ['Add one task', 'Find it again', 'Finish the task', 'You’re done'][step];
+      $('#walk-instruction').textContent = instruction;
+      $('#walk-example').textContent = example;
+      $('#walk-next').textContent = action;
+      $('#walk-link').setAttribute('href', links[view][0]);
+      $('#walk-link').firstChild.textContent = links[view][1] + ' ';
+      all('[data-walk]', walk).forEach(button => on(button, button.dataset.walk === view));
+    };
+    all('[data-walk]', walk).forEach(button => button.addEventListener('click', () => {
+      view = button.dataset.walk;
+      step = 0;
+      render();
+    }));
+    $('#walk-next').addEventListener('click', () => { step = step === 3 ? 2 : step + 1; render(); });
+    $('#walk-restart').addEventListener('click', () => { step = 0; render(); });
+    render();
+  }
+
   const theme = $('[data-theme]');
   function setMode(mode) {
     root.dataset.mode = mode;

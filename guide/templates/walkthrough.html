@@ -1,0 +1,26 @@
+<section class="walkthrough js-only" aria-labelledby="walk-heading">
+  <div class="walk-top">
+    <h2 id="walk-heading">Try it here</h2>
+    <div class="walk-device" role="group" aria-label="Choose your view">
+      <button type="button" data-walk="touch" aria-pressed="true">iPhone &amp; iPad</button>
+      <button type="button" data-walk="prompt" aria-pressed="false">In-app Terminal</button>
+      <button type="button" data-walk="mac" aria-pressed="false">Mac CLI</button>
+    </div>
+  </div>
+  <div class="walk-card">
+    <img src="media/TarnWide.jpg" width="1254" height="1254" alt="" aria-hidden="true">
+    <div class="walk-status"><span id="walk-step">01 / 03</span> <span aria-hidden="true">·</span> Practice only</div>
+    <div class="walk-desk">
+      <div aria-live="polite" aria-atomic="true">
+        <strong id="walk-title">Add a task</strong>
+        <p id="walk-instruction"></p>
+        <div class="walk-example"><span aria-hidden="true"></span><span id="walk-example"></span></div>
+      </div>
+      <div class="walk-actions">
+        <button type="button" id="walk-next"></button>
+        <button type="button" id="walk-restart">Start over</button>
+      </div>
+    </div>
+  </div>
+  <div class="walk-caption"><span>Nothing is saved or sent.</span><a id="walk-link" href="#add-your-first-task">Try it in the app {{ icon('next') }}</a></div>
+</section>

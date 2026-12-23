@@ -3,7 +3,7 @@
   pages:
     start:
       label: Your first five minutes
-      tip: Add a task, find it in Today and check it off. Then try the same list in Terminal.
+      tip: Practice adding a task and undoing a checkmark on your phone, iPad or Mac.
     lists:
       label: Today and other lists
       tip: Find the controls on an iPhone and keep today’s checkmarks on screen.
@@ -41,8 +41,8 @@
 - title: Sync & files
   pages:
     icloud:
-      label: Set up iCloud Drive
-      tip: Give your iPhone, iPad and Mac the same project folder and check for changes.
+      label: iCloud Drive sync with Plus
+      tip: Share a private project folder, review changes and resume a paused connection.
     reminders:
       label: Connect Apple Reminders
       tip: Pair a project with a list, preview the changes and test sync in both directions.

@@ -25,6 +25,10 @@ Install the [widget beta](TestFlight.md#try-the-widget-beta), open Task Zen once
 
 Check microphone and Speech Recognition access in the device’s Settings. If on-device speech isn’t available, use the text field or choose **Start a Pomodoro** for a timer without voice. [Action Button setup](https://schaafd.github.io/todo_cli/widgets.html#set-up-the-action-button)
 
+## Folder sync paused
+
+Task Zen Plus is required for automatic iCloud Drive sync. After a plan ends you can keep editing on the device, export a copy and use Apple Reminders. Under **Sync & backup** choose **Renew or restore sync** to resume or disconnect to forget the folder. On a Mac, run `todo-zen plus` to check the billing period. Keep purchase files private.
+
 ## Restore or cancel Plus
 
 Open **… → Settings → Task Zen Plus → Restore Purchases** with the Apple Account that paid for Plus. Signing in to a Task Zen profile is optional. If Apple shows an active plan, avoid purchasing again.
@@ -37,7 +41,7 @@ Open the task on the device where you selected it. Files from Photos stay there.
 
 ## A scene or sound pack is missing
 
-In the current private beta, **Settings → Scene & sound packs** should offer all three collections without a purchase. Check your installed build in TestFlight. A store purchase is separate from Plus. To recover a purchased pack, use **Restore Purchases** on the packs screen with the original Apple Account.
+Open **Settings → Scene & sound packs**. Unowned packs allow a 15-second sample. Each pack is a separate one-time purchase. **Restore Purchases** uses your Apple Account. TestFlight uses Apple’s test environment and no longer unlocks all packs automatically. A test purchase unlocks just that pack.
 
 ## The list stays in one column
 

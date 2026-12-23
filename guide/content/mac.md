@@ -1,6 +1,6 @@
 # Task Zen on Mac
 
-Use the Mac dashboard to edit the same project files as your phone. For the shared workspace, start commands with `todo-zen`. Your regular `todo` profile keeps its own location. You can use the terminal tools without Plus.
+The Mac dashboard lets you work from a keyboard. Use `todo-zen --local tui` for a free local workspace. Use `todo-zen tui` for a [shared iCloud folder with Plus](icloud.md). The Apple app’s Terminal view has its own [in-app commands](commands.md).
 
 ## Install or update
 
@@ -18,7 +18,24 @@ todo-zen --version
 
 Both public install channels include the local and shared commands. [Installation details](../../INSTALLATION.md#task-zen-for-iphone-and-icloud-drive).
 
+## Try a private workspace first
+
+~~~sh
+todo-zen --local tui
+~~~
+
+Press **a**, type `Book the museum tickets tomorrow at 4 pm`, then press Return. Press **Space** to complete it, **u** to undo and **q** to quit. Run the same command to reopen your work. The **:** key opens a searchable list of actions. Press **?** for keyboard help.
+
 ## Choose a workspace
+
+Check a folder with `todo-zen --local info` or `todo-zen info` before adding tasks. If a list looks empty, make sure you opened the same workspace. Starting a local folder never copies or deletes the tasks on your phone.
+
+| Where you want to work | Start here |
+| --- | --- |
+| Task Zen on this Mac | `todo-zen --local tui`. Keep `--local` before each task command. |
+| Existing standalone Todo CLI profile | `todo tui`. Its independent local features stay available. |
+| Same project files as your phone | [Verify Plus](plus.md#use-plus-in-a-mac-terminal), then use `todo-zen tui`. |
+| Private TestFlight copy | On an enrolled Mac use `todo-zen-beta` and the separate **Task Zen Beta** folder. Keep practice tasks separate from your primary workspace. |
 
 If you [started on the phone](icloud.md#start-on-iphone-or-ipad), check for **iCloud Drive → Task Zen → projects** in Finder. Wait for the folder to download and choose **Keep Downloaded**. Skip initialization for an existing workspace.
 
@@ -62,7 +79,36 @@ todo-zen edit 12 --due tomorrow --at 16:00 --remind 30m
 
 Open the linked iPhone app to receive the change and schedule the alert. The [desktop command reference](../../docs/commands.md) covers other operations.
 
-For a browser on the same Mac, run `todo-zen web start` and open `http://127.0.0.1:8000`. Keep the server on its default local address. Press Ctrl-C in Terminal to stop it.
+For a browser on this Mac, run `todo-zen --local web start` and open `http://127.0.0.1:8000`. Press **Ctrl C** in Terminal to stop sharing. Task Zen workspaces only accept a loopback address. Keep standalone `todo` profiles on the default address too. Its optional `--allow-lan` setting lets anyone who can connect read and change tasks.
+
+## Plan, organize and transfer tasks
+
+Press **:** and search for an action. The dashboard uses your current project where shown. Press **v** and choose **All projects** before a workspace-wide export or overdue review.
+
+| To do this | In the dashboard |
+| --- | --- |
+| Reschedule | **y** for the selection or **Shift Y** for overdue tasks. Check capacity, press **Ctrl W** to skip weekends or **Ctrl T** for an exact day, then **Ctrl S** to apply. |
+| Add several tasks | **Shift A**, type one task per line and press **Ctrl S** to review. Press **Ctrl S** again to add. Search for **subtasks** for a nested list with Plus. |
+| Style text | Choose **Format title or description**, then the text and style. Choose **Clear** to remove formatting. |
+| Create a calendar block | Choose **Create a calendar event**, confirm the date and save a new `.ics`. Open it in Calendar to review or change the time. This creates an independent event. |
+| Read a file | Choose **Import**, paste a path, press Return and review additions. **Ctrl F** makes separate tasks. **Ctrl S** adds new copies. Existing matches are skipped. |
+| Write a file | Choose **Export** and enter a new path ending in `.json`, `.csv`, `.tsv`, `.md`, `.txt` or `.ics`. Review the count, then press **Ctrl S**. Choose JSON for the most detail. |
+| Start Focus | **f**, then **Space** to start, pause or resume. **b** takes a break and **x** stops. Close with Esc to work while the clock runs. |
+| Move a card | **b** opens the board with Plus. Select a card, use **1–5** for its status or **Shift ↑ / ↓** to reorder it. Use **u** to undo. |
+
+Try a preview from the shell. Replace `12` with a task number you see in the list. The first two commands below show the proposed changes. Append `--apply` after reviewing. The final command creates a calendar file and opens it for review.
+
+~~~sh
+todo-zen --local reschedule --overdue --weekdays
+todo-zen --local batch "Pack a snack; Fill the water bottle"
+todo-zen --local calendar event 12 -o walk.ics --open-after
+~~~
+
+## Open a page in the Apple app
+
+On a Mac with the full Task Zen app installed, try `todo-zen open focus` or `todo-zen open packs`. Use `todo-zen open --help` to see the destinations, or `todo-zen open today --link` to copy a navigation address for a device running Task Zen. Links open a screen without passing a task title, starting the microphone or changing a purchase.
+
+The shell and the full app share task fields through a connected folder. Apple controls such as the Photos picker, widgets, personal music library, StoreKit purchases and animated landscapes live in the app. The separate **Task Zen Search** window is a shortcut for quick actions. It does not install the full desktop app.
 
 ## Dictate offline in Terminal
 
@@ -116,12 +162,14 @@ Choose a side below to see a sample window. In the app, click the split-pane but
 The optional Model Context Protocol (MCP) server runs when a client starts it. Begin with read-only access. These commands print a configuration and the available tools without editing tasks.
 
 ~~~sh
-todo-zen mcp --read-only --print-config
+todo-zen --local mcp --read-only --print-config
 ~~~
 
 ~~~sh
-todo-zen mcp --read-only --list-tools
+todo-zen --local mcp --read-only --list-tools
 ~~~
+
+The read-only server lists 21 tools. Full access lists 44. For a connected workspace, verify Plus and leave out `--local`. Check **preview_reschedule** before using **apply_reschedule**. The same options and a matching revision are required to save a plan.
 
 Add the generated **task-zen** entry to a trusted client’s server settings, keeping its other entries. Restart the client and ask it to preview a sample task without saving it. Check the workspace it names. For write access, review the [full tool list and setup](../../docs/TaskZenSearch.md#tool-reference) before using a configuration without `--read-only`.
 

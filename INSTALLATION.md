@@ -32,7 +32,13 @@ todo-zen --version
 todo-zen --help
 ```
 
+For a free Task Zen workspace, run `todo-zen --local tui`. This creates a local folder and keeps it separate from your regular `todo` profile. Reuse `--local` for that folder, including for `todo-zen --local mcp --read-only --print-config`. Confirm you have 0.6.0 or later with `todo-zen --version`.
+
+**Moving from 0.5?** Task Zen’s iCloud sync now requires Plus. The app and terminal keep local and shared data in place. [Transfer an Apple-verified purchase](https://schaafd.github.io/todo_cli/plus.html#use-plus-in-a-mac-terminal) and run `todo-zen plus` to check the expiration. A paused folder still allows inspection and manual export. The free plan includes Apple Reminders. A TestFlight receipt works only with the separate private tester launcher.
+
 In a checkout of `codex/task-zen`, use `./install.sh update` instead. On the Mac, `todo-zen --init` creates a new **iCloud Drive → Task Zen** folder. If that folder already contains a workspace, use `todo-zen info` instead. See [folder pairing, backup and two-way sync](ios/TaskZenGuide/README.md#share-projects-through-icloud-drive).
+
+Before uninstalling you can remove the Mac’s purchase record with `todo-zen plus forget`. This does not change your Apple subscription. For billing, use **Manage Subscription** in the app. Keep your projects, exports and backups in a safe location.
 
 To remove both commands together, use `./install.sh uninstall` in this checkout or `uv tool uninstall todo-cli`. The installer leaves the iCloud folder, normal CLI data and local profiles in place. The installer refuses to overwrite an unmanaged executable. If you linked a beta launcher by hand, confirm its target and move that symlink aside first.
 

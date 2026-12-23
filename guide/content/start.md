@@ -1,16 +1,28 @@
 # Your first five minutes
 
-Give yourself one small job for today. Add it, find it in two different views, then check it off. You can do all three offline without signing in.
+Add a task, find it in Today and check it off. You can do this offline, with no account, payment or permissions. Pick a device below to practice first.
 
 ## Choose how to start
 
-On a fresh install, tap **Next** for a short tour or **Skip** to go straight to your tasks. **Continue for free** keeps everyday tasks, Focus, reminders and sync available. You don’t need an account or a purchase.
+Open Task Zen on iPhone, Duo or iPad. Tap the circle beside **Pick up film** in the welcome tour. Tap it again to undo. This example never enters your lists. Choose **Next** to see the shortcuts or **Skip** to start right away.
 
-On the last screen, eligible customers can review a **7-day trial**. In the U.S., Plus renews at **$4.99 per month** or **$49.99 per year** after the trial. Check the plan and price shown in Apple’s confirmation sheet before accepting. You can [compare or restore plans](plus.md) later.
+**Continue for free** keeps local tasks, Focus, alerts, Apple Reminders and file transfers available. [Plus](plus.md#compare-features) adds iCloud folder sync, boards, subtasks, Week ahead and more backgrounds. Eligible accounts can start a seven-day trial. The U.S. renewal price is $4.99 monthly or $49.99 annually. Opening the plans screen won’t start a subscription.
 
 To see the tour again, open **… → Settings → Replay welcome**. An existing workspace goes straight to your tasks after an update.
 
-![First page of the Task Zen welcome tour with Skip and Next](../../ios/TaskZenGuide/images/Welcome.jpg "Skip opens your tasks. Next walks through the controls and free plan.")
+![The welcome tour with Pick up film and an empty circle](../../ios/TaskZenGuide/images/Welcome.jpg "Try the checkmark as many times as you like. Nothing is saved.")
+
+## Start from a Mac keyboard
+
+[Install the commands](mac.md#install-or-update), then run this in the macOS Terminal app. It opens a free local Task Zen workspace. Use the same command next time.
+
+~~~sh
+todo-zen --local tui
+~~~
+
+Press **a**, type `Choose a trail #daytrip due today`, then press **Return**. Press **v** to find **daytrip**. Select the task, press **Space** to check it off, then **u** to undo. Press **:** to find actions by name, **?** for keys or **q** to quit.
+
+Already have a workspace? [Check which folder to use](mac.md#choose-a-workspace) before you add anything. The **Terminal** button inside the Apple app changes how you view your tasks. The Mac shell uses its own folder until you connect one.
 
 ## Add your first task
 
@@ -56,4 +68,4 @@ To reopen it later, go to **Portals → Lists → Completed** and tap the check.
 
 - [Set an alert for 30 minutes before a deadline](capture.md#choose-when-to-get-an-alert).
 - [Start a 25-minute timer](focus.md) by tapping the center of the clock.
-- [See the same task on a Mac](icloud.md) or [pair a Reminders list](reminders.md). Each connection is optional.
+- [Pair a Reminders list for free](reminders.md), [move a file](files.md) or [keep devices in sync with Plus](icloud.md).

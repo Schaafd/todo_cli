@@ -116,14 +116,16 @@ todo-zen mcp --list-tools --read-only
 
 ## Tool reference
 
-Read-only mode publishes 19 tools and the `taskzen://help/search` resource. Full mode adds 22 actions for 41 tools total. Use these only with a client you trust to change your data. The server exposes Task Zen operations within a single workspace. It cannot run shell commands, switch profiles, read credentials, install software or call external providers.
+For an offline local workspace, set up `todo-zen --local mcp --print-config --read-only`. To open an iCloud workspace with `todo-zen`, verify [Plus in Terminal](https://schaafd.github.io/todo_cli/plus.html#use-plus-in-a-mac-terminal) first. Boards, Week ahead and new subtask relationships check your plan when the action runs. The local server never imports purchase records. Only give clients a workspace you want them to read.
+
+Read-only mode publishes 21 tools and the `taskzen://help/search` resource. Full mode adds 23 actions for 44 tools total. Use these only with a client you trust to change your data. The server exposes Task Zen operations within a single workspace. It cannot run shell commands, switch profiles, read credentials, install software or call external providers.
 
 | Purpose | Read and preview |
 | --- | --- |
 | Workspace and projects | `workspace_info`, `list_projects`, `get_project` |
 | Search, inspect and plan | `list_tasks`, `get_task`, `get_board`, `list_labels`, `recommend_tasks` |
 | Preview, filters and history | `preview_task`, `saved_searches`, `recent_changes` |
-| Calendar and reports | `get_agenda`, `get_insights`, `workspace_health`, `export_tasks` |
+| Calendar and reports | `get_agenda`, `get_insights`, `get_week_ahead`, `preview_reschedule`, `workspace_health`, `export_tasks` |
 | Focus and schedules | `focus_status`, `focus_history`, `list_recurring`, `preview_recurring` |
 
 | Purpose | Additional tools with write access |
@@ -131,8 +133,10 @@ Read-only mode publishes 19 tools and the `taskzen://help/search` resource. Full
 | Create | `create_project`, `add_task`, `add_tasks` |
 | Edit | `update_task`, `set_task_status`, `bulk_update`, `append_note`, `log_time` |
 | Organize | `set_dependencies`, `move_task`, `reorder_task`, `edit_labels` |
-| Focus and schedules | `start_focus`, `control_focus`, `create_recurring`, `change_recurring`, `generate_recurring` |
+| Focus and schedules | `start_focus`, `control_focus`, `create_recurring`, `change_recurring`, `generate_recurring`, `apply_reschedule` |
 | Save and recover | `save_search`, `delete_search`, `backup_project`, `undo_last`, `delete_task` |
+
+Use `preview_reschedule` with either `task_id` or `overdue=true`. Review the days, skipped tasks and capacity. To commit the same plan, send its `revision` and the same inputs to `apply_reschedule`. A changed plan needs a new preview.
 
 Ask for a preview before making a batch change. One `add_task` can include a `subtasks` array. `add_tasks` and `bulk_update` accept up to 100 rows per call. The batch saves together and has one undo step. `list_tasks` defaults to open tasks. Use `view="all"` to include closed work and `next_offset` to request another page. [Search examples](../src/todo_cli/query_syntax.md)
 

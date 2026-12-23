@@ -23,10 +23,11 @@ from ..cli.companion import LISTS, SCREENS
 from ..core.errors import TodoCliError, ValidationError
 from ..domain import Todo, TodoStatus
 from ..domain.schedule import schedule_label
-from ..presentation import MINT, MUTED, PEACH, ROSE, SKY, agenda_key
+from ..domain.order import manual_key
+from ..presentation import IRIS, MINT, MUTED, PEACH, ROSE, SKY
 from ..services.operation_history import OperationHistory
 from ..storage import Storage
-from .changes import change_one
+from .changes import change_one, reorder_tasks
 
 ERRORS = (TodoCliError, ValueError, OSError)
 ACTIONS = (
@@ -406,19 +407,21 @@ class FocusClock(ModalScreen):
 
 
 class Board(ModalScreen):
-    """Four columns on a wide screen, one at a time in a narrow pane."""
+    """All five statuses. Keep the selected lane visible on smaller screens."""
     BINDINGS = [
         ("escape,q,b", "dismiss", "Back"),
         ("left,h", "turn(-1)", "Previous"), ("right,l", "turn(1)", "Next"),
         ("j", "step(1)", "Down"), ("k", "step(-1)", "Up"),
         ("1", "place(0)", "Open"), ("2", "place(1)", "Start"),
-        ("3", "place(2)", "Block"), ("4", "place(3)", "Complete"),
+        ("3", "place(2)", "Block"), ("4", "place(3)", "Complete"), ("5", "place(4)", "Cancel task"),
+        Binding("shift+up", "reorder(-1)", "Move up", priority=True),
+        Binding("shift+down", "reorder(1)", "Move down", priority=True),
         ("u,ctrl+z", "undo", "Undo"),
     ]
-    KEYS = ("open", "in_progress", "blocked", "done")
-    TITLES = ("Open", "Doing", "Blocked", "Done")
-    COLORS = (SKY, PEACH, ROSE, MINT)
-    STATES = (TodoStatus.PENDING, TodoStatus.IN_PROGRESS, TodoStatus.BLOCKED, TodoStatus.COMPLETED)
+    KEYS = ("open", "in_progress", "blocked", "done", "cancelled")
+    TITLES = ("Open", "Doing", "Blocked", "Done", "Cancelled")
+    COLORS = (SKY, PEACH, ROSE, MINT, IRIS)
+    STATES = (TodoStatus.PENDING, TodoStatus.IN_PROGRESS, TodoStatus.BLOCKED, TodoStatus.COMPLETED, TodoStatus.CANCELLED)
 
     def __init__(self, storage: Storage, project: str | None, current: Todo | None):
         super().__init__()
@@ -429,11 +432,11 @@ class Board(ModalScreen):
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="zen-card board-card"):
-            yield Static(heading("Board   ·   " + (self.project or "All projects")), classes="zen-title")
+            yield Static(heading("Board"), id="board-heading", classes="zen-title")
             with Horizontal(id="board-columns"):
-                for index in range(4):
+                for index in range(len(self.STATES)):
                     yield OptionList(id=f"column{index}", classes="board-col", markup=False)
-            yield Static("← →  Column   ↑ ↓  Card   1–4  Move   Enter  Open   u  Undo   Esc  Back",
+            yield Static("← →  Column   ↑ ↓  Card   1–5  Move   Enter  Open   u  Undo   Esc  Back",
                          id="board-keys", classes="zen-foot")
 
     def on_mount(self):
@@ -460,8 +463,8 @@ class Board(ModalScreen):
             self.notify(str(error), severity="error")
             self.dismiss()
             return
-        self.rows = [[], [], [], []]
-        for task in sorted(tasks, key=agenda_key):
+        self.rows = [[] for _ in self.STATES]
+        for task in sorted(tasks, key=manual_key):
             if task.archived or (self.project is not None and task.project != self.project):
                 continue
             state = TodoStatus.COMPLETED if task.completed else task.status
@@ -498,13 +501,32 @@ class Board(ModalScreen):
     def adapt(self, width=None):
         if not self.columns:
             return
-        narrow = (width or self.size.width) < 89
+        available = width or self.size.width
+        count = min(len(self.columns), max(1, (available - 6) // 25))
+        first = max(0, min(self.position - count // 2, len(self.columns) - count))
+        visible = f"{first + 1}–{first + count}" if count > 1 else str(first + 1)
+        marker = f"   ·   {visible} of {len(self.columns)}" if count < len(self.columns) else ""
+        title = "Board" + marker + "   ·   " + (self.project or "All projects")
+        self.query_one("#board-heading", Static).update(heading(title))
         for index, column in enumerate(self.columns):
-            column.display = not narrow or index == self.position
+            column.display = first <= index < first + count
         self.query_one("#board-keys", Static).update(
-            "← → Column  1 Open  2 Doing  3 Block  4 Done\nEnter Open  u Undo  Esc Back" if narrow else
-            "← →  Column   ↑ ↓  Card   1–4  Move   Enter  Open   u  Undo   Esc  Back"
+            "1 Open  2 Doing  3 Block  4 Done  5 Cancel\n← → Column  ⇧↑↓ Rank  u Undo  Esc Back" if available < 89 else
+            "← → Column   1–5 Move   ⇧↑↓ Reorder   Enter Edit   u Undo   Esc Back"
         )
+
+    def action_reorder(self, delta):
+        if not self.allowed() or not (task := self.selected()):
+            return
+        index = self.current_column()
+        row = self.columns[index].highlighted
+        if row is None:
+            return
+        try:
+            reorder_tasks(self.store, self.rows[index], row, delta)
+            self.refresh_rows(task)
+        except ERRORS as error:
+            self.notify(str(error), severity="error")
 
     def action_turn(self, delta):
         self.position = (self.current_column() + delta) % len(self.columns)

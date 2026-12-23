@@ -64,4 +64,15 @@ The number keys stay within the current project. Press **Esc** to clear a filter
 
 In [todo-zen tui](mac.md#use-the-dashboard), arrows, number keys, **a**, Space and **u** work much like the mobile list. **r** reloads files, **?** opens help and **q** quits from the list. **Shift B**, **Shift L**, **Shift M** and **Shift V** handle Block, list side, sound and offline voice. Press **,** for display and feedback preferences. In the Mac editor, use Tab and Shift-Tab between fields and Ctrl-S to save and close. [Full Mac key guide](../../README.md#your-workspace).
 
+| Shortcut | Task Zen keyboard dashboard |
+| --- | --- |
+| **:** or **Ctrl K** | Filter all actions by name. Press ↑ or ↓, then Return. |
+| **v** | Pick a project. Choose **All projects** to clear it. |
+| **y** or **Shift Y** | Plan one task or review all overdue tasks. **Ctrl S** saves. |
+| **Shift A** | Enter several tasks. Press **Ctrl S** to review, then again to add. |
+| **f** then **Space** | Start, pause or resume Focus. Press **x** to stop. |
+| **b** then **← / →** | Navigate board columns with Plus. **1** opens, **2** starts, **3** blocks, **4** completes, **5** cancels. **u** reverses a move. |
+| **w** | Open Week ahead with Plus. Press Return on a day to see its tasks. |
+| **:** then `import` or `export` | Review file changes before saving. Use Esc to back out. |
+
 On this website, **⌘K**, **Ctrl K** or **/** opens guide search. Use the arrows to select a result, Return to visit it and Escape to close.

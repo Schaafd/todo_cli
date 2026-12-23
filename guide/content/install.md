@@ -18,6 +18,12 @@ Open **TestFlight** and tap **Update** for Task Zen. Keep the current installati
 
 Before a major change, let sync finish and [export your entire workspace](files.md#save-a-copy) to a private folder. A snapshot on the phone helps undo changes while the app is installed.
 
+## Check sync after updating
+
+Folder sync now needs [Task Zen Plus](plus.md). The free app keeps your local tasks and Apple Reminders connection. If a folder was linked before the update, look for **Folder sync paused** under **Sync & backup**. Restore Plus to resume. Check the folder name before syncing, especially if you also have a test workspace.
+
+TestFlight uses test purchases. Check that Apple’s confirmation sheet shows the test environment. Restore a previous purchase or try one pack and check that the other two still show their prices. Purchases in the beta stay separate from live billing.
+
 ## Try the new controls
 
 You can try the update without changing any of your tasks.

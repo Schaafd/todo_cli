@@ -150,3 +150,33 @@ async def test_palette_can_style_selected_title_and_undo_it(studio):
         await pilot.press("u")
         row = next(t for t in studio.storage.get_all_todos() if t.id == selected.id)
         assert "zenTitleStyle" not in row.custom_fields
+
+
+async def test_board_includes_all_statuses_reorder_cancel_reopen_and_undo(studio, monkeypatch):
+    from todo_cli.tui.studio import Board
+
+    monkeypatch.setattr("todo_cli.access.plus", lambda: True)
+    async with studio.run_test(size=(128, 24)) as pilot:
+        await pilot.press("b")
+        assert set(Board.STATES) == set(TodoStatus)
+        assert studio.screen.selected().id == 1
+        await pilot.press("shift+down")
+        assert [r.id for r in studio.screen.rows[0]] == [2, 1, 3]
+        await pilot.press("5")
+        assert studio.screen.selected().id == 1
+        assert studio.screen.selected().status == TodoStatus.CANCELLED
+        assert studio.screen.query_one("#column4").display
+        await pilot.press("1")
+        assert studio.screen.selected().status == TodoStatus.PENDING
+        await pilot.press("u")
+        assert studio.screen.selected().status == TodoStatus.CANCELLED
+        await pilot.press("u", "u")
+        assert [r.id for r in studio.screen.rows[0]] == [1, 2, 3]
+
+
+async def test_enter_on_cancelled_card_opens_that_task(studio, monkeypatch):
+    monkeypatch.setattr("todo_cli.access.plus", lambda: True)
+    async with studio.run_test(size=(52, 16)) as pilot:
+        await pilot.press("b", "5", "enter")
+        assert studio.view == "cancelled"
+        assert studio.screen.query_one("#edit-text", Input).value == "Draft"

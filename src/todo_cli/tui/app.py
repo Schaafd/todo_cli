@@ -729,7 +729,7 @@ class TodoDashboardApp(App[None]):
             self.filter_text, self.filter_day = "", None
         self.action_reload(item)
         if item and (task := self.task_index.get(item)):
-            self.view = "done" if task.completed else "open"
+            self.view = "cancelled" if task.status == TodoStatus.CANCELLED else "done" if task.completed else "open"
             self.filter_rows(preferred=item)
             self.action_editor()
 
