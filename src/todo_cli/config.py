@@ -247,7 +247,9 @@ class ConfigModel:
 
     def get_config_path(self) -> Path:
         """Get the config file path."""
-        return Path(self.data_dir) / "config.yaml"
+        from .access import device_state
+
+        return device_state(self) / "config.yaml"
 
     def get_backup_path(self, timestamp: Optional[str] = None) -> Path:
         """Get backup directory path."""
@@ -328,5 +330,6 @@ def get_config_dir() -> Path:
     Returns:
         Path to the configuration directory
     """
-    config = get_config()
-    return Path(config.data_dir)
+    from .access import device_state
+
+    return device_state(get_config())

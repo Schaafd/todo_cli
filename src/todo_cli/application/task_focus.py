@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
+from ..access import device_state
 from ..config import ConfigModel
 from ..core.errors import StorageError, ValidationError
 from ..domain import Todo
@@ -42,7 +43,7 @@ class LocalFocus:
         ):
             raise ValidationError("Focus durations and break intervals must be positive.")
         try:
-            return PomodoroTimer(options, Path(self.config.data_dir), strict=True)
+            return PomodoroTimer(options, device_state(self.config), strict=True)
         except StorageError as error:
             raise ValidationError("Check the local focus history before proceeding.") from error
 

@@ -47,3 +47,21 @@ def read_regular(path: Path, limit: int) -> tuple[bytes, os.stat_result]:
                 or not os.path.samestat(path.lstat(), info)):
             raise ValueError("The file changed while it was being read. Refresh and try again.")
         return data, after
+
+
+def checked_database(path: Path, *, create: bool = False) -> Path:
+    """Check the database and SQLite side files on each new connection."""
+    path = Path(path)
+    if str(path) == ":memory:":
+        return path
+    require_directory(path.parent)
+    for suffix in ("", "-wal", "-journal", "-shm"):
+        require_regular(path.with_name(path.name + suffix), missing=True)
+    if create and not path.exists():
+        try:
+            descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        except FileExistsError:
+            require_regular(path)
+        else:
+            os.close(descriptor)
+    return path

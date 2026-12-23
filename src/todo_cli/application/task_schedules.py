@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
+from ..access import device_state
 from ..core.errors import ValidationError
 from ..domain import Todo
 from ..domain.recurring import RecurrenceParser, RecurringTask, RecurringTaskManager
@@ -44,7 +45,7 @@ def create(
     rule.max_occurrences = maximum
     if through:
         rule.end_date = datetime.combine(through, datetime.min.time())
-    manager = RecurringTaskManager(config.data_dir)
+    manager = RecurringTaskManager(str(device_state(config)))
     return describe(manager.create_recurring_task(template, rule))
 
 
@@ -73,7 +74,7 @@ def change(
 
 def occurrences(data: WorkspaceTasks, days: int, *, review: str | None = None) -> Data:
     """Preview or apply exactly the same bounded batch. The CLI also shares this cursor."""
-    manager = RecurringTaskManager(data.storage.config.data_dir)
+    manager = RecurringTaskManager(str(device_state(data.storage.config)))
     until = datetime.now() + timedelta(days=days)
     tasks = manager.generate_due_tasks(until, limit=100)
     rows = []

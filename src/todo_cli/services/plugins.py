@@ -8,11 +8,12 @@ Features:
 - Lifecycle management
 - Event system for plugin communication
 - API interfaces for analytics and dashboard extensions
-- Security and sandboxing
+- Local, explicitly installed extensions that run with the user’s permissions
 - Plugin marketplace support
 """
 
 import os
+import re
 import sys
 import json
 import uuid
@@ -26,10 +27,55 @@ from pathlib import Path
 from enum import Enum
 import inspect
 
+from ..access import device_state
+from ..safe_files import PROJECT_BYTES, read_regular, require_directory, require_regular
+from ..storage import write_text_atomic
+from ..validation import validate_display
 from ..domain import Todo, Priority, TodoStatus
 from .analytics import AnalyticsReport, ProductivityAnalyzer
 from .dashboard import Widget, WidgetData, DataSource, Dashboard, DashboardManager
 from ..config import get_config
+
+
+def _root(directory: Path, plugin_id: str) -> Path:
+    """No manifest or saved registry may address a path outside the local registry."""
+    if (not isinstance(plugin_id, str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}", plugin_id)
+            or plugin_id.endswith(".") or plugin_id.casefold() in {"registry.json", "configs.json"}):
+        raise ValueError("Choose a single plugin identifier.")
+    require_directory(directory)
+    folder = directory / plugin_id
+    require_directory(folder)
+    return folder
+
+
+def _entry(folder: Path, value: str) -> Path:
+    require_directory(folder)
+    if (not isinstance(value, str) or not value.endswith(".py")
+            or not all(re.fullmatch("[a-zA-Z0-9_][a-zA-Z0-9_.-]*", part) for part in value.split("/"))):
+        raise ValueError("The entry point must be a Python file inside this plugin.")
+    for part in value.split("/")[:-1]:
+        folder = folder / part
+        require_directory(folder)
+    target = folder / value.split("/")[-1]
+    require_regular(target)
+    return target
+
+
+def _metadata(path: Path) -> dict[str, Any]:
+    content = json.loads(read_regular(path, PROJECT_BYTES)[0])
+    if not isinstance(content, dict):
+        raise ValueError("Use a plugin metadata object.")
+    validate_display(content)
+    return content
+
+
+def _save(path: Path, value: dict[str, Any]) -> None:
+    require_directory(path.parent)
+    require_regular(path, missing=True)
+    text = json.dumps(value, indent=2)
+    if len(text.encode("utf-8")) > PROJECT_BYTES:
+        raise ValueError("Plugin metadata is too large.")
+    write_text_atomic(path, text)
 
 
 class PluginType(Enum):
@@ -272,7 +318,8 @@ class PluginManager:
     
     def __init__(self):
         self.config = get_config()
-        self.plugins_dir = Path(self.config.data_dir) / "plugins"
+        self.plugins_dir = device_state(self.config) / "plugins"
+        require_directory(self.plugins_dir)
         self.plugins_dir.mkdir(parents=True, exist_ok=True)
         
         self.installed_plugins: Dict[str, PluginInfo] = {}
@@ -300,11 +347,11 @@ class PluginManager:
         registry_file = self.plugins_dir / "registry.json"
         if registry_file.exists():
             try:
-                with open(registry_file, 'r') as f:
-                    data = json.load(f)
+                data = _metadata(registry_file)
                 
                 for plugin_data in data.get('plugins', []):
                     plugin_info = PluginInfo.from_dict(plugin_data)
+                    _root(self.plugins_dir, plugin_info.id)
                     self.installed_plugins[plugin_info.id] = plugin_info
             except Exception as e:
                 print(f"Error loading plugin registry: {e}")
@@ -318,8 +365,7 @@ class PluginManager:
                 'updated': datetime.now().isoformat()
             }
             
-            with open(registry_file, 'w') as f:
-                json.dump(data, f, indent=2)
+            _save(registry_file, data)
         except Exception as e:
             print(f"Error saving plugin registry: {e}")
     
@@ -328,8 +374,7 @@ class PluginManager:
         configs_file = self.plugins_dir / "configs.json"
         if configs_file.exists():
             try:
-                with open(configs_file, 'r') as f:
-                    self.plugin_configs = json.load(f)
+                self.plugin_configs = _metadata(configs_file)
             except Exception as e:
                 print(f"Error loading plugin configs: {e}")
     
@@ -337,8 +382,7 @@ class PluginManager:
         """Save plugin configurations"""
         configs_file = self.plugins_dir / "configs.json"
         try:
-            with open(configs_file, 'w') as f:
-                json.dump(self.plugin_configs, f, indent=2)
+            _save(configs_file, self.plugin_configs)
         except Exception as e:
             print(f"Error saving plugin configs: {e}")
     
@@ -347,10 +391,12 @@ class PluginManager:
         discovered = []
         
         for plugin_dir in self.plugins_dir.iterdir():
-            if plugin_dir.is_dir() and not plugin_dir.name.startswith('.'):
-                manifest_file = plugin_dir / "plugin.json"
-                if manifest_file.exists():
+            try:
+                directory = _root(self.plugins_dir, plugin_dir.name)
+                if require_regular(directory / "plugin.json", missing=True):
                     discovered.append(plugin_dir.name)
+            except (ValueError, OSError):
+                continue
         
         return discovered
     
@@ -375,8 +421,8 @@ class PluginManager:
             return False
         
         try:
-            with open(manifest_file, 'r') as f:
-                manifest = json.load(f)
+            require_directory(plugin_path_obj)
+            manifest = _metadata(manifest_file)
             
             plugin_info = PluginInfo(
                 id=manifest['id'],
@@ -396,14 +442,27 @@ class PluginManager:
             )
             
             # Copy plugin files to plugins directory
-            plugin_install_dir = self.plugins_dir / plugin_info.id
+            plugin_install_dir = _root(self.plugins_dir, plugin_info.id)
+            _entry(plugin_path_obj, plugin_info.entry_point)
+            if plugin_install_dir.resolve().is_relative_to(plugin_path_obj.resolve()):
+                raise ValueError("Choose a plugin outside its installation directory.")
             if plugin_install_dir.exists():
                 print(f"Plugin {plugin_info.id} already installed")
                 return False
             
-            # Simple file copy (in production, would use proper installation)
+            # Reject redirects throughout the package, including resources.
+            # Preserve any link introduced during the copy so it is not followed.
             import shutil
-            shutil.copytree(plugin_path_obj, plugin_install_dir)
+            import tempfile
+            for file in plugin_path_obj.rglob("*"):
+                require_directory(file) if file.is_dir() else require_regular(file)
+            with tempfile.TemporaryDirectory(dir=self.plugins_dir) as temp:
+                stage = Path(temp) / "package"
+                shutil.copytree(plugin_path_obj, stage, symlinks=True)
+                for file in stage.rglob("*"):
+                    require_directory(file) if file.is_dir() else require_regular(file)
+                _entry(stage, plugin_info.entry_point)
+                stage.rename(plugin_install_dir)
             
             # Register plugin
             self.installed_plugins[plugin_info.id] = plugin_info
@@ -427,7 +486,10 @@ class PluginManager:
             self.unload_plugin(plugin_id)
         
         # Remove plugin directory
-        plugin_dir = self.plugins_dir / plugin_id
+        try:
+            plugin_dir = _root(self.plugins_dir, plugin_id)
+        except (ValueError, OSError):
+            return False
         if plugin_dir.exists():
             import shutil
             shutil.rmtree(plugin_dir)
@@ -458,8 +520,8 @@ class PluginManager:
         
         try:
             # Load plugin module
-            plugin_dir = self.plugins_dir / plugin_id
-            entry_file = plugin_dir / plugin_info.entry_point
+            plugin_dir = _root(self.plugins_dir, plugin_id)
+            entry_file = _entry(plugin_dir, plugin_info.entry_point)
             
             if not entry_file.exists():
                 raise Exception(f"Entry point {plugin_info.entry_point} not found")
@@ -616,8 +678,9 @@ class PluginManager:
         errors = []
         
         try:
-            with open(manifest_path, 'r') as f:
-                manifest = json.load(f)
+            manifest = _metadata(Path(manifest_path))
+            if "id" in manifest:
+                _root(self.plugins_dir, manifest["id"])
         except Exception as e:
             return False, [f"Invalid JSON: {e}"]
         

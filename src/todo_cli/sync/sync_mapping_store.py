@@ -11,6 +11,7 @@ from datetime import datetime, timezone, timedelta
 from typing import List, Optional, Dict, Any
 from pathlib import Path
 
+from ..safe_files import checked_database
 from .app_sync_models import (
     AppSyncProvider,
     SyncMapping,
@@ -46,7 +47,7 @@ class SyncMappingStore:
     def _init_database(self):
         """Initialize the SQLite database with required tables."""
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.execute("PRAGMA foreign_keys = ON")
                 
                 # Create sync_mappings table
@@ -156,7 +157,7 @@ class SyncMappingStore:
             mapping: SyncMapping to save
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.execute("""
                     INSERT OR REPLACE INTO sync_mappings 
                     (todo_id, external_id, provider, last_synced, sync_hash, 
@@ -192,7 +193,7 @@ class SyncMappingStore:
             SyncMapping if found, None otherwise
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.execute("""
                     SELECT * FROM sync_mappings 
@@ -219,7 +220,7 @@ class SyncMappingStore:
             SyncMapping if found, None otherwise
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.execute("""
                     SELECT * FROM sync_mappings 
@@ -245,7 +246,7 @@ class SyncMappingStore:
             List of sync mappings
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.execute("""
                     SELECT * FROM sync_mappings 
@@ -269,7 +270,7 @@ class SyncMappingStore:
             List of sync mappings
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.execute("""
                     SELECT * FROM sync_mappings 
@@ -294,7 +295,7 @@ class SyncMappingStore:
             True if mapping was deleted, False if not found
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 cursor = conn.execute("""
                     DELETE FROM sync_mappings 
                     WHERE todo_id = ? AND provider = ?
@@ -320,7 +321,7 @@ class SyncMappingStore:
             Number of mappings deleted
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 cursor = conn.execute("""
                     DELETE FROM sync_mappings 
                     WHERE todo_id = ?
@@ -360,7 +361,7 @@ class SyncMappingStore:
             conflict: SyncConflict to save
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 # Safely serialize objects with custom datetime handling
                 local_todo_json = None
                 if conflict.local_todo:
@@ -416,7 +417,7 @@ class SyncMappingStore:
             SyncConflict if found, None otherwise
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.execute("""
                     SELECT * FROM sync_conflicts 
@@ -443,7 +444,7 @@ class SyncMappingStore:
             List of sync conflicts
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.row_factory = sqlite3.Row
                 
                 if resolved is None:
@@ -475,7 +476,7 @@ class SyncMappingStore:
             List of sync conflicts
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.row_factory = sqlite3.Row
                 
                 if resolved is None:
@@ -507,7 +508,7 @@ class SyncMappingStore:
             True if conflict was deleted, False if not found
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 cursor = conn.execute("""
                     DELETE FROM sync_conflicts 
                     WHERE todo_id = ? AND provider = ?
@@ -537,7 +538,7 @@ class SyncMappingStore:
                 hour=0, minute=0, second=0, microsecond=0
             ) - timedelta(days=older_than_days)
             
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 cursor = conn.execute("""
                     DELETE FROM sync_conflicts 
                     WHERE resolved = TRUE AND resolved_at < ?
@@ -595,7 +596,7 @@ class SyncMappingStore:
         try:
             stats = {}
             
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 # Mapping counts
                 cursor = conn.execute("SELECT COUNT(*) FROM sync_mappings")
                 stats['total_mappings'] = cursor.fetchone()[0]
@@ -646,7 +647,7 @@ class SyncMappingStore:
             # Create placeholders for the IN clause
             placeholders = ','.join('?' * len(existing_todo_ids))
             
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 cursor = conn.execute(f"""
                     DELETE FROM sync_mappings 
                     WHERE todo_id NOT IN ({placeholders})

@@ -6,6 +6,8 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from ..safe_files import checked_database
+
 
 def signing_key(variable: str, algorithm: str) -> str:
     """Use an independent process key unless the operator supplied a persistent one."""
@@ -28,6 +30,8 @@ def account_database(directory: Path, *, api: bool) -> Path:
     """
     legacy = directory / "webapp.db"
     separate = directory / ("webapp-api.db" if api else "webapp-ui.db")
+    checked_database(legacy)
+    checked_database(separate)
     if separate.exists():
         return separate
     if legacy.is_file():

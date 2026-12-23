@@ -14,6 +14,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
+from ..access import device_state
 from ..config import ConfigModel
 from ..core.errors import ValidationError
 from ..domain import Priority, Project, Todo, TodoStatus
@@ -244,7 +245,7 @@ class WorkspaceTasks(TaskSet):
             and _in_view(row, view, today)
         ]
         if query.strip():
-            rows = QueryEngine(self.storage.config.data_dir).search(rows, query.strip())
+            rows = QueryEngine(str(device_state(self.storage.config))).search(rows, query.strip())
         if sort == "title":
             return sorted(rows, key=lambda t: (t.text.casefold(), t.id))
         if sort == "id":
@@ -407,20 +408,21 @@ def summary(rows: list[Todo]) -> Data:
 
 def check_workspace(config: ConfigModel) -> None:
     """A running client cannot switch roots or follow project-file symlinks."""
-    from ..access import device_state, require_cloud
+    from ..access import require_cloud
 
     require_cloud(Path(config.data_dir))
     root = Path(config.data_dir)
     pages = root / "projects"
+    device = device_state(config)
     paths = [
         root,
         pages,
         Path(config.backup_dir),
-        root / "saved_queries.yaml",
-        device_state(config) / "operation_history.json",
-        root / "recurring_tasks.yaml",
-        root / "pomodoro_history.json",
-        root / "pomodoro_history.json.lock",
+        device / "saved_queries.yaml",
+        device / "operation_history.json",
+        device / "recurring_tasks.yaml",
+        device / "pomodoro_history.json",
+        device / "pomodoro_history.json.lock",
         root / ".write.lock",
     ]
     if any(path.is_symlink() for path in paths):

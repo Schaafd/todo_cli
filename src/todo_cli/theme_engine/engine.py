@@ -70,7 +70,9 @@ class ThemeEngine:
         Returns:
             ThemeEngine instance
         """
-        config_dir = Path(config.data_dir) if hasattr(config, 'data_dir') else None
+        from ..access import device_state
+
+        config_dir = device_state(config) if hasattr(config, 'data_dir') else None
         return cls(config_dir)
     
     @classmethod

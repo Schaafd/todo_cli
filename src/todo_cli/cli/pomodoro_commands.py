@@ -10,6 +10,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from ..access import device_state
 from ..config import get_config
 from ..storage import Storage
 from ..theme import get_themed_console
@@ -35,7 +36,7 @@ def _profile_timer():
         < 1
     ):
         raise click.ClickException("Focus durations and break intervals must be positive.")
-    return PomodoroTimer(options, Path(prefs.data_dir))
+    return PomodoroTimer(options, device_state(prefs))
 
 
 def _make_progress_bar(remaining: float, total: float, state_label: str, task_text: str = "") -> Panel:

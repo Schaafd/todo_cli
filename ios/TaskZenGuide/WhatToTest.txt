@@ -5,7 +5,7 @@ What changed
 • iCloud Drive folder sync now requires Plus. A lapsed plan pauses the connection and preserves local tasks and folder contents. Apple Reminders and manual file transfers remain free.
 • The three scene and sound packs now use individual TestFlight purchases. Plus does not include these packs.
 • Updated safeguards cover task files, linked media, concurrent changes and access after a subscription expires.
-• The Mac terminal adds scheduling, batch entry, formatting, file previews, a five-column board and Focus shortcuts.
+• In the Mac terminal, try F2 for practice. Test scheduling, repeats, bulk entry, formatting, file previews, the five-column board and Focus shortcuts.
 
 Try these in order
 1. Update in place. Check your existing lists. Open Settings → Replay welcome. Complete and reopen the practice task. No real task should appear.

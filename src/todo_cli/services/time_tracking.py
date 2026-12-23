@@ -18,6 +18,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from ..access import device_state
 from ..config import get_config
 from ..domain import Todo
 from .analytics import AnalyticsTimeframe
@@ -308,7 +309,7 @@ class TimeTracker:
 
     def __init__(self):
         self.config = get_config()
-        self.tracking_dir = Path(self.config.data_dir) / "time_tracking"
+        self.tracking_dir = device_state(self.config) / "time_tracking"
         self.tracking_dir.mkdir(parents=True, exist_ok=True)
         self.entries_file = self.tracking_dir / "time_entries.json"
         self.active_entry_file = self.tracking_dir / "active_entry.json"

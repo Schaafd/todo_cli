@@ -197,7 +197,7 @@ def require_cloud(path: Path) -> None:
 def required(config: ConfigModel) -> bool:
     store.check_scope(Path(config.data_dir))
     path = Path(config.data_dir)
-    if config.task_zen or in_icloud(path):
+    if getattr(config, "task_zen", False) is True or in_icloud(path):
         return True
     local = Path.home() / "Library/Application Support/Task Zen/Local"
     try:

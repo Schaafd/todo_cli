@@ -118,3 +118,73 @@ def test_sync_refuses_outside_and_linked_device_files(tmp_path):
         assert not adapter.upload_data("changed", file)
         assert not adapter.delete_file(file)
         assert fake.read_text() == "stay"
+
+
+def test_shared_folder_cannot_supply_integrations_sessions_or_executables(isolated_cli_config, tmp_path, monkeypatch):
+    from todo_cli.cli.tasks import _get_query_engine
+    from todo_cli.config import get_config_dir
+    from todo_cli.services.plugins import PluginManager
+    from todo_cli.sync.app_sync_config import get_app_sync_config_manager
+    from todo_cli.sync.sync_mapping_store import SyncMappingStore
+    from todo_cli.webapp.database import get_db_path
+    from todo_cli.webapp.storage_bridge import UserPermissions
+
+    config = load_config(isolated_cli_config[0])
+    config.task_zen = True
+    monkeypatch.setenv("HOME", str(tmp_path / "user"))
+    root = Path(config.data_dir)
+    (root / "web_permissions.json").write_text('{"1":{"inbox":["write"]}}')
+    (root / "plugins").mkdir()
+    (root / "plugins/registry.json").write_text('{"plugins":[]}')
+    (root / "saved_queries.yaml").write_text("untrusted: tag:work")
+    before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    device = access.device_state(config)
+    assert get_config_dir() == device and device != root
+    assert PluginManager().plugins_dir.parent == device
+    assert get_db_path().parent == device
+    assert UserPermissions(None).permissions_file.parent == device
+    assert get_app_sync_config_manager().config_file.parent == device
+    assert SyncMappingStore().db_path.parent == device
+    queries = _get_query_engine()
+    assert Path(queries.queries_file).parent == device
+    assert not queries.list_saved_queries()
+    assert before == {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+def test_registry_rejects_invalid_plugin_paths_and_unmanaged_entries(isolated_cli_config, tmp_path):
+    import json
+
+    from todo_cli.services.plugins import PluginManager
+
+    load_config(isolated_cli_config[0])
+    manager = PluginManager()
+    package = tmp_path / "sample"
+    package.mkdir()
+    (package / "main.py").write_text("# no executable fixture")
+    manifest = {"id": "sample", "name": "Test", "author": "Dev", "type": "analytics",
+                "version": "1", "description": "QA", "entry_point": "main.py"}
+    for override in ({"id": "not/a/single/id"}, {"entry_point": str(package / "main.py")}, {"id": "."}):
+        (package / "plugin.json").write_text(json.dumps({**manifest, **override}))
+        assert not manager.install_plugin(str(package))
+    (package / "plugin.json").write_text(json.dumps(manifest))
+    (package / "shortcut").symlink_to(tmp_path)
+    assert not manager.install_plugin(str(package))
+    (package / "shortcut").unlink()
+    assert manager.install_plugin(str(package))
+    assert manager.uninstall_plugin("sample")
+    assert (package / "main.py").exists()
+
+
+@pytest.mark.parametrize("side", ["", "-wal", "-shm", "-journal"])
+def test_account_and_mapping_files_refuse_redirects(tmp_path, side):
+    from todo_cli.sync.sync_mapping_store import SyncMappingStore
+    from todo_cli.webapp.session_settings import account_database
+
+    outside = tmp_path / "notes"
+    outside.write_text("safe")
+    for name, action in (("webapp.db", lambda: account_database(tmp_path, api=False)),
+                         ("mapping.db", lambda: SyncMappingStore(tmp_path / "mapping.db"))):
+        (tmp_path / (name + side)).symlink_to(outside)
+        with pytest.raises((ValueError, StorageError)):
+            action()
+        assert outside.read_text() == "safe"

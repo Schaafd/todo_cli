@@ -9,6 +9,7 @@ from click.shell_completion import CompletionItem
 from rich.console import Console
 from rich.markup import escape
 
+from ..access import device_state
 from ..config import get_config
 from ..core.errors import StorageError
 from ..domain import RecurringTaskManager, create_recurring_task_from_text
@@ -20,9 +21,9 @@ from ..validation import validate_project_name
 def _manager() -> RecurringTaskManager:
     ctx = click.get_current_context(silent=True)
     if ctx is None:
-        return RecurringTaskManager(get_config().data_dir)
+        return RecurringTaskManager(str(device_state(get_config())))
     if "recurring" not in ctx.meta:
-        ctx.meta["recurring"] = RecurringTaskManager(get_config().data_dir)
+        ctx.meta["recurring"] = RecurringTaskManager(str(device_state(get_config())))
     return ctx.meta["recurring"]
 
 

@@ -16,6 +16,7 @@ from rich.console import Console
 from rich.markup import escape
 from rich.text import Text
 
+from ..access import device_state
 from .. import __version__
 from ..application.task_commands import prepare_task_from_input
 from ..config import get_config, load_config
@@ -83,7 +84,7 @@ def get_console():
 def _get_query_engine():
     from ..services import QueryEngine
 
-    return QueryEngine(get_config().data_dir)
+    return QueryEngine(str(device_state(get_config())))
 
 
 def _get_recommend_engine():
@@ -319,7 +320,7 @@ def _saved_query_names(ctx):
     try:
         from ..services import QueryEngine
 
-        return QueryEngine(_completion_config(ctx).data_dir).list_saved_queries().keys()
+        return QueryEngine(str(device_state(_completion_config(ctx)))).list_saved_queries().keys()
     except Exception:
         return []
 

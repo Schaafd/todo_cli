@@ -15,6 +15,7 @@ from fastapi import FastAPI, HTTPException, Request, Depends, status
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from ..access import device_state
 from .privacy import LocalBrowserPolicy
 from pydantic import BaseModel, Field, StrictInt
 import uvicorn
@@ -224,7 +225,7 @@ def get_todo_storage():
 def get_query_engine():
     """Get the query engine instance."""
     config = get_config()
-    return QueryEngine(config.data_dir)
+    return QueryEngine(str(device_state(config)))
 
 
 def todo_to_response(todo: Todo) -> TaskResponse:

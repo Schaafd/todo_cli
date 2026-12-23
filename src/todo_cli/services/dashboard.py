@@ -21,6 +21,7 @@ from pathlib import Path
 from enum import Enum
 from abc import ABC, abstractmethod
 
+from ..access import device_state
 from ..domain import Todo, Priority, TodoStatus
 from .analytics import AnalyticsTimeframe, ProductivityAnalyzer, AnalyticsReport
 from .time_tracking import TimeTracker, TimeAnalyzer, TimeReport
@@ -531,7 +532,7 @@ class DashboardManager:
     
     def __init__(self):
         self.config = get_config()
-        self.dashboards_dir = Path(self.config.data_dir) / "dashboards"
+        self.dashboards_dir = device_state(self.config) / "dashboards"
         self.dashboards_dir.mkdir(parents=True, exist_ok=True)
         
         # Initialize data sources

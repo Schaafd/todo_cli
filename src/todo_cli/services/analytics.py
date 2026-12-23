@@ -18,6 +18,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from ..access import device_state
 from ..config import get_config
 from ..domain import Priority, Todo
 from ..storage import write_text_atomic
@@ -263,7 +264,7 @@ class ProductivityAnalyzer:
 
     def __init__(self):
         self.config = get_config()
-        self.analytics_dir = Path(self.config.data_dir) / "analytics"
+        self.analytics_dir = device_state(self.config) / "analytics"
         self.analytics_dir.mkdir(parents=True, exist_ok=True)
         self.cache_file = self.analytics_dir / "analytics_cache.json"
         self.cache = self._load_cache()

@@ -19,6 +19,8 @@ from html import escape
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from ..safe_files import PROJECT_BYTES, read_regular, require_regular
+from ..access import device_state
 from ..config import get_config
 from ..core.errors import StorageError
 from ..domain import Todo
@@ -379,7 +381,7 @@ class NotificationScheduler:
 
         # Get notifications storage path
         config = get_config()
-        self.notifications_file = Path(config.data_dir) / "notifications.json"
+        self.notifications_file = device_state(config) / "notifications.json"
         self.history = self._load_notification_history()
 
     def _load_notification_history(self) -> List[Notification]:
@@ -388,9 +390,8 @@ class NotificationScheduler:
             return []
 
         try:
-            with open(self.notifications_file, "r") as f:
-                data = json.load(f)
-                return [Notification.from_dict(item) for item in data]
+            data = json.loads(read_regular(self.notifications_file, PROJECT_BYTES)[0])
+            return [Notification.from_dict(item) for item in data]
         except (ValueError, TypeError, KeyError) as exc:
             raise StorageError(f"Cannot read notification history: {exc}") from exc
 
@@ -401,6 +402,7 @@ class NotificationScheduler:
         # Keep only last 1000 notifications
         recent_history = self.history[-1000:] if len(self.history) > 1000 else self.history
 
+        require_regular(self.notifications_file, missing=True)
         write_text_atomic(self.notifications_file, json.dumps([n.to_dict() for n in recent_history], indent=2))
 
     def should_send_notification(self, notification: Notification) -> bool:
@@ -639,13 +641,12 @@ class NotificationManager:
     def _load_preferences(self) -> NotificationPreferences:
         """Load notification preferences from config"""
         config = get_config()
-        prefs_file = Path(config.data_dir) / "notification_preferences.json"
+        prefs_file = device_state(config) / "notification_preferences.json"
 
         if prefs_file.exists():
             try:
-                with open(prefs_file, "r") as f:
-                    data = json.load(f)
-                    return NotificationPreferences.from_dict(data)
+                data = json.loads(read_regular(prefs_file, 1024 * 1024)[0])
+                return NotificationPreferences.from_dict(data)
             except (ValueError, KeyError, TypeError) as exc:
                 raise StorageError(f"Could not load {prefs_file}: {exc}") from exc
 
@@ -655,7 +656,8 @@ class NotificationManager:
     def save_preferences(self):
         """Save notification preferences to config"""
         config = get_config()
-        prefs_file = Path(config.data_dir) / "notification_preferences.json"
+        prefs_file = device_state(config) / "notification_preferences.json"
+        require_regular(prefs_file, missing=True)
         prefs_file.parent.mkdir(parents=True, exist_ok=True)
 
         prefs = self.preferences

@@ -234,6 +234,7 @@ class KeyGuide(ModalScreen):
                     ("Esc", "Clear filter or go back"),
                     ("s", "Cycle agenda, priority, ID, title and manual order"),
                     ("Shift+↑ / Shift+↓", "Move a task in manual order"),
+                    ("F2", "Practice adding, completing and undoing a task"),
                     (": / Ctrl+K", "All actions and getting started"),
                     ("v", "Choose a project. Esc clears the scope"),
                     ("Shift+A", "Add several tasks and review before saving"),

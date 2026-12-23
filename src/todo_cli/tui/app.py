@@ -45,7 +45,7 @@ from .palette import configured_filter
 from .preferences import DisplayOptions, DisplaySettings
 from .sound import Audio, Soundscapes
 from .speech import SpeakTask
-from .studio import ACTIONS, NATIVE, PREMIUM, Batch, Board, FocusClock, Note, Picker, Reschedule, week_choices
+from .studio import ACTIONS, NATIVE, PREMIUM, Batch, Board, FocusClock, Note, Picker, Practice, Reschedule, week_choices
 from .widgets import VIEWS, ConfirmDelete, DetailScreen, KeyGuide, TaskList, ViewLink
 
 __all__ = ["EditResult", "EditTodoScreen", "SubtaskDraft", "TaskEntry", "TodoDashboardApp"]
@@ -174,6 +174,7 @@ class TodoDashboardApp(App[None]):
         ("f", "pick('focus')", "Focus"),
         ("r", "reload", "Reload"),
         ("question_mark,f1", "guide", "Help"),
+        ("f2", "pick('start')", "Practice"),
         ("down,j", "move(1)", "Next"),
         ("shift+up", "reorder(-1)", "Move task up"),
         ("shift+down", "reorder(1)", "Move task down"),
@@ -450,9 +451,9 @@ class TodoDashboardApp(App[None]):
                 empty.update(
                     Text.assemble(
                         ("All clear\n\n", f"bold {MINT}"),
-                        "Press a to add a task\n",
+                        ("a  ", f"bold {MINT}"), "Add your first task\n" if not self.task_index else "Add another task\n",
                         ("Try  Buy tea #home due today\n\n", MUTED),
-                        ":  All actions      ?  Keyboard guide",
+                        "F2  Practice    :  Actions    ?  Keys",
                     )
                 )
             else:
@@ -689,10 +690,7 @@ class TodoDashboardApp(App[None]):
             self.push_screen(Note("Task Zen Plus", status + "\n\n" + access.RETRY +
                                   "\n\nPlans, trials and restores are managed by Apple.", plus=True))
         elif key == "start":
-            self.push_screen(Note("Your first minute", "1   Press a, type Buy tea tomorrow at 4 pm #home, then Enter."
-                                  "\n\n2   Press v to choose home. Use ↑ and ↓ to pick a task."
-                                  "\n\n3   Space checks it off. u puts it back. Esc clears a filter."
-                                  "\n\nPress : for every action or ? for the keyboard guide."))
+            self.push_screen(Practice(), lambda add: self.action_prompt("add") if add else None)
         elif key in {"add", "search"}:
             self.action_prompt(key)
         elif key == "editor":

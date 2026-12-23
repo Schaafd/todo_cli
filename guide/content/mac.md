@@ -24,6 +24,8 @@ Both public install channels include the local and shared commands. [Installatio
 todo-zen --local tui
 ~~~
 
+Want to try the keys first? Press **F2** or press **:** and choose **Getting started**. Practice with **a**, **Space** and **u**. Return advances each step and Esc exits. The example stays out of your tasks. At the end, Return opens a blank entry for your own task.
+
 Press **a**, type `Book the museum tickets tomorrow at 4 pm`, then press Return. Press **Space** to complete it, **u** to undo and **q** to quit. Run the same command to reopen your work. The **:** key opens a searchable list of actions. Press **?** for keyboard help.
 
 ## Choose a workspace
@@ -106,6 +108,12 @@ todo-zen --local reschedule --overdue --weekdays
 todo-zen --local batch "Pack a snack; Fill the water bottle"
 todo-zen --local calendar event 12 -o walk.ics --open-after
 ~~~
+
+## What stays on this computer
+
+Task Zen shares project Markdown files. Your undo history, Focus history, saved searches, local recurring templates, alerts, extension settings, user permissions and third-party sync connections belong to the local profile for that folder. Reconnect integrations on a new Mac. A shared folder cannot set them up for you.
+
+If you used an earlier test version, your old settings files are left in place. Keep a private backup and review those files before sharing anything. Use a managed repeat on the task itself to carry a schedule between devices.
 
 ## Use Apple Reminders
 

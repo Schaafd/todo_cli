@@ -4,6 +4,7 @@ This module extends the existing config system to handle app synchronization
 configurations, provider settings, and sync preferences.
 """
 
+import io
 import os
 import json
 import logging
@@ -57,6 +58,9 @@ from .app_sync_models import (
     ConflictStrategy, 
     SyncDirection
 )
+from ..safe_files import read_regular, require_directory, require_regular
+from ..storage import write_text_atomic
+from ..validation import validate_display
 from ..config import get_config_dir
 
 
@@ -152,6 +156,7 @@ class AppSyncConfigManager:
             config_dir: Optional config directory path
         """
         self.config_dir = config_dir or get_config_dir()
+        require_directory(self.config_dir)
         self.config_dir.mkdir(exist_ok=True)
         self.config_file = self.config_dir / self.CONFIG_FILE
         
@@ -170,8 +175,9 @@ class AppSyncConfigManager:
             return
         
         try:
-            with open(self.config_file, 'r', encoding='utf-8') as f:
-                data = _load_sync_config(f)
+            raw = read_regular(self.config_file, 1024 * 1024)[0].decode("utf-8")
+            data = _load_sync_config(io.StringIO(raw))
+            validate_display(data)
 
             if not data:
                 return
@@ -221,7 +227,7 @@ class AppSyncConfigManager:
             self.logger.debug(f"Loaded app sync config from {self.config_file}")
             
         except Exception as e:
-            self.logger.error(f"Failed to load app sync config: {e}")
+            self.logger.error("Cannot load sync settings. Check the file and its permissions.")
             # Continue with defaults
     
     def save(self):
@@ -258,13 +264,15 @@ class AppSyncConfigManager:
             # Ensure config directory exists
             self.config_file.parent.mkdir(parents=True, exist_ok=True)
             
-            # Write with atomic operation using safe_dump
-            temp_file = self.config_file.with_suffix('.tmp')
-            with open(temp_file, 'w', encoding='utf-8') as f:
-                _dump_sync_config(data, f)
-            
-            temp_file.rename(self.config_file)
-            
+            require_directory(self.config_file.parent)
+            require_regular(self.config_file, missing=True)
+            buffer = io.StringIO()
+            _dump_sync_config(data, buffer)
+            contents = buffer.getvalue()
+            if len(contents.encode("utf-8")) > 1024 * 1024:
+                raise ValueError("The sync settings exceed 1 MB.")
+            write_text_atomic(self.config_file, contents)
+
             self.logger.debug(f"Saved app sync config to {self.config_file}")
             
         except Exception as e:
@@ -456,8 +464,10 @@ class AppSyncConfigManager:
             provider_data.pop('credentials', None)  # Don't export credentials
             data['providers'][provider.value] = provider_data
         
-        with open(file_path, 'w') as f:
-            _dump_sync_config(data, f)
+        require_regular(file_path, missing=True)
+        stream = io.StringIO()
+        _dump_sync_config(data, stream)
+        write_text_atomic(file_path, stream.getvalue())
         
         self.logger.info(f"Exported app sync config to {file_path}")
     
@@ -468,10 +478,11 @@ class AppSyncConfigManager:
             file_path: Path to import from
             merge: Whether to merge with existing config or replace
         """
-        with open(file_path, 'r') as f:
-            data = _load_sync_config(f)
-            if not data:
-                raise ValueError("Cannot import empty or invalid settings.")
+        raw = read_regular(file_path, 1024 * 1024)[0].decode("utf-8")
+        data = _load_sync_config(io.StringIO(raw))
+        validate_display(data)
+        if not data:
+            raise ValueError("Cannot import empty or invalid settings.")
         
         if not merge:
             self.global_settings = GlobalSyncSettings()

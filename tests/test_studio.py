@@ -190,3 +190,27 @@ async def test_set_repeat_from_dashboard(studio):
         assert saved.recurrence == "weekly" and saved.custom_fields["zenManagedRepeat"] is True
         await pilot.press("u")
         assert studio.storage.find_task(selected.id)[2].recurrence is None
+
+
+@pytest.mark.parametrize("size", [(52, 16), (118, 30)])
+async def test_first_minute_rehearses_capture_completion_and_undo_without_saving(studio, size):
+    from textual.widgets import Static
+
+    async with studio.run_test(size=size) as pilot:
+        original = studio.storage.get_all_todos()
+        await pilot.press("f2")
+        card = studio.screen
+        assert card.query_one("#practice-action").region.bottom <= size[1]
+        await pilot.press("a")
+        assert "tea" in str(card.query_one("#practice-card", Static).render()).lower()
+        await pilot.press("space")
+        assert "done" in str(card.query_one("#practice-card", Static).render()).lower()
+        await pilot.press("u")
+        assert "undo" in str(card.query_one("#practice-card", Static).render()).lower()
+        assert studio.storage.get_all_todos() == original
+        await pilot.press("enter")
+        assert studio.mode == "add" and len(studio.screen_stack) == 1
+        await pilot.press("escape")
+        await pilot.press(":", *"getting", "enter", "enter", "escape")
+        assert len(studio.screen_stack) == 1
+        assert studio.storage.get_all_todos() == original

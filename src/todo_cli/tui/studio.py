@@ -55,7 +55,7 @@ ACTIONS = (
     ("settings", "Display, effects and sounds", ","),
     ("undo", "Undo last change", "u"),
     ("help", "Keyboard guide", "?"),
-    ("start", "Getting started", ""),
+    ("start", "Getting started · practice a task", "F2"),
     ("plus", "Task Zen Plus", ""),
     ("native", "Open in the Apple app", ""),
 )
@@ -132,6 +132,81 @@ class Picker(ModalScreen[str]):
     def on_option_list_option_selected(self, event: OptionList.OptionSelected):
         if self.allowed():
             self.dismiss(event.option.id)
+
+
+class Practice(ModalScreen[bool]):
+    """Learn the real keys with one disposable example. No disk or account access."""
+
+    BINDINGS = [
+        Binding("escape,q", "leave", "Close", priority=True),
+        Binding("enter", "advance", "Continue", priority=True),
+    ]
+    STEPS = (
+        ("Add a task", "Try a natural-language entry.", "a", "Add the example"),
+        ("Complete it", "The date, time and project are ready.", "space", "Check it off"),
+        ("Undo", "Finished by mistake? Put it back.", "u", "Undo completion"),
+        ("Ready to go", "Undo restored the task. Try your own.", "enter", "Write my own task"),
+    )
+
+    def __init__(self):
+        super().__init__()
+        self.step = 0
+
+    def compose(self) -> ComposeResult:
+        with Vertical(classes="zen-card practice"):
+            yield Static(heading("Practice   ·   Nothing is saved"), classes="zen-title")
+            with VerticalScroll():
+                yield Static(id="practice-card")
+            yield Button(id="practice-action")
+            yield Static("Enter  Continue    Esc  Close", id="practice-keys", classes="zen-foot")
+
+    def on_mount(self):
+        self.render_step()
+
+    def render_step(self):
+        title, help_text, key, action = self.STEPS[self.step]
+        content = Text()
+        content.append(f"{self.step + 1} of 4   ", f"bold {SKY}")
+        content.append(title + "\n", f"bold {MINT}")
+        content.append(help_text + "\n\n")
+        if self.step == 0:
+            content.append("  ›  ", f"bold {MINT}")
+            content.append("Buy tea tomorrow at 4 pm #home", f"bold {PEACH}")
+        else:
+            done = self.step == 2
+            content.append("  ✓  " if done else "  ○  ", f"bold {MINT}")
+            content.append("Buy tea", f"strike {MUTED}" if done else "bold")
+            content.append("  ·  Done" if done else "  ·  #home", f"bold {MINT}")
+            content.append("\n     Tomorrow at 4 pm", MUTED)
+        if self.step == 3:
+            content.append("\n\n:  All actions     ?  Keyboard guide", SKY)
+            self.query_one("#practice-keys", Static).update("Esc  Finish without adding")
+        self.query_one("#practice-card", Static).update(content)
+        self.query_one(VerticalScroll).scroll_home(animate=False)
+        cap = key.capitalize() if key in ("space", "enter") else key
+        self.query_one(Button).label = f"{cap}   {action}"
+        self.query_one(Button).focus()
+
+    def on_key(self, event: events.Key):
+        if event.key in ("a", "space", "u"):
+            event.stop()
+            event.prevent_default()
+            if event.key == self.STEPS[self.step][2]:
+                self.action_advance()
+
+    def action_leave(self):
+        self.dismiss(False)
+
+    def action_advance(self):
+        if self.step == len(self.STEPS) - 1:
+            self.dismiss(True)
+            return
+        self.step += 1
+        self.render_step()
+
+    def on_button_pressed(self, event: Button.Pressed):
+        event.stop()
+        self.action_advance()
 
 
 class Note(ModalScreen):

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Optional, List
 from datetime import datetime, timezone
 
+from ...safe_files import checked_database
 from ..session_settings import account_database
 from .models import User, Session
 
@@ -36,7 +37,7 @@ class UserDatabase:
     def _init_database(self):
         """Initialize database schema."""
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.execute("PRAGMA foreign_keys = ON")
                 
                 # Users table
@@ -118,7 +119,7 @@ class UserDatabase:
             created_at = datetime.now(timezone.utc)
             settings_json = json.dumps(settings or {})
             
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 cursor = conn.execute("""
                     INSERT INTO users (username, email, password_hash, created_at, settings)
                     VALUES (?, ?, ?, ?, ?)
@@ -157,7 +158,7 @@ class UserDatabase:
             User instance or None if not found
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.execute("""
                     SELECT * FROM users WHERE id = ?
@@ -182,7 +183,7 @@ class UserDatabase:
             User instance or None if not found
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.execute("""
                     SELECT * FROM users WHERE username = ?
@@ -207,7 +208,7 @@ class UserDatabase:
             User instance or None if not found
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.execute("""
                     SELECT * FROM users WHERE email = ?
@@ -232,7 +233,7 @@ class UserDatabase:
             True if successful
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.execute("""
                     UPDATE users 
                     SET username = ?, email = ?, password_hash = ?, 
@@ -266,7 +267,7 @@ class UserDatabase:
             True if successful
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.execute("""
                     UPDATE users SET last_login = ? WHERE id = ?
                 """, (datetime.now(timezone.utc).isoformat(), user_id))
@@ -289,7 +290,7 @@ class UserDatabase:
             List of User instances
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.execute("""
                     SELECT * FROM users 
@@ -330,7 +331,7 @@ class UserDatabase:
 
     def store_sessions(self, sessions: tuple[Session, ...], *, replacing: Optional[str] = None) -> bool:
         """Write a pair atomically. Only one refresh can consume a prior session."""
-        with sqlite3.connect(self.db_path) as conn:
+        with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
             conn.execute("PRAGMA foreign_keys = ON")
             if replacing is not None:
                 consumed = conn.execute(
@@ -351,7 +352,7 @@ class UserDatabase:
 
     def revoke_pair(self, session_id: str) -> bool:
         """Invalidate one device's access and refresh records together."""
-        with sqlite3.connect(self.db_path) as conn:
+        with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
             deleted = conn.execute(
                 "DELETE FROM sessions WHERE id IN (?, ?)", ("access." + session_id, "refresh." + session_id)
             )
@@ -367,7 +368,7 @@ class UserDatabase:
             Session instance or None if not found
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.execute("""
                     SELECT * FROM sessions WHERE id = ?
@@ -392,7 +393,7 @@ class UserDatabase:
             List of Session instances
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.execute("""
                     SELECT * FROM sessions 
@@ -416,7 +417,7 @@ class UserDatabase:
             True if successful
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 conn.execute("""
                     DELETE FROM sessions WHERE id = ?
                 """, (session_id,))
@@ -439,7 +440,7 @@ class UserDatabase:
             Number of sessions deleted
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 cursor = conn.execute("""
                     DELETE FROM sessions WHERE user_id = ?
                 """, (user_id,))
@@ -460,7 +461,7 @@ class UserDatabase:
             Number of sessions deleted
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with sqlite3.connect(checked_database(self.db_path, create=True)) as conn:
                 cursor = conn.execute("""
                     DELETE FROM sessions WHERE expires_at < ?
                 """, (datetime.now(timezone.utc).isoformat(),))

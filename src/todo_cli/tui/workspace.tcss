@@ -72,7 +72,7 @@ DisplaySettings, SpeakTask, Soundscapes { align: center middle; background: #050
 #speech-hint { height: auto; margin: 1 0; }
 
 /* Keyboard workspace overlays. Narrow terminals keep every action reachable. */
-Picker, Board, FocusClock, Reschedule, Batch, Note, Exchange {
+Picker, Board, FocusClock, Reschedule, Batch, Note, Practice, Exchange {
     align: center middle;
     background: #050b15 72%;
 }
@@ -100,6 +100,11 @@ Picker, Board, FocusClock, Reschedule, Batch, Note, Exchange {
 #earliest { width: 16; }
 #capacity, #minutes { width: 12; }
 .zen-card #plan-rows > .option-list--option { padding: 0 1 1 1; }
+.zen-card.practice { height: 17; width: 57; }
+.practice VerticalScroll { padding: 0 1; }
+#practice-card { width: 100%; height: auto; color: #ebf3fc; }
+#practice-action { background: #245861; color: #f2fffa; width: 100%; height: 3; }
+#practice-action:focus { text-style: bold; border: tall #6ce5ca; }
 .zen-card.note { height: 20; width: 68; }
 .zen-card.note VerticalScroll { padding: 0 1; }
 .zen-card.timer-card { width: 54; height: 15; align: center middle; }

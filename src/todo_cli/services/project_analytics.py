@@ -18,6 +18,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from ..access import device_state
 from ..config import get_config
 from ..domain import Todo, TodoStatus
 from ..utils.datetime import ensure_aware, now_utc
@@ -335,7 +336,7 @@ class ProjectAnalyzer:
     def __init__(self, time_tracker: Optional[TimeTracker] = None):
         self.config = get_config()
         self.time_tracker = time_tracker
-        self.projects_dir = Path(self.config.data_dir) / "project_analytics"
+        self.projects_dir = device_state(self.config) / "project_analytics"
         self.projects_dir.mkdir(parents=True, exist_ok=True)
 
     def generate_project_dashboard(

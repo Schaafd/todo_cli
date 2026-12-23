@@ -14,6 +14,8 @@ from datetime import UTC, datetime
 import json
 import threading
 
+from ..safe_files import read_regular, require_regular
+from ..access import device_state
 from ..storage import Storage, write_text_atomic
 from ..application.task_schedule import SCHEDULE_FIELDS, update_schedule
 from ..validation import validate_project_name, validate_task_text
@@ -31,7 +33,7 @@ class UserPermissions:
     
     def __init__(self, db: DatabaseManager, profile: Optional[Path] = None):
         self.db = db
-        self.permissions_file = (profile or Path(get_config().data_dir)) / "web_permissions.json"
+        self.permissions_file = (profile or device_state(get_config())) / "web_permissions.json"
         self._lock = threading.Lock()
         self._ensure_permissions_file()
     
@@ -48,13 +50,22 @@ class UserPermissions:
             Dict mapping user_id -> {project_name: [permissions]}
         """
         try:
-            with open(self.permissions_file, 'r') as f:
-                return json.load(f)
+            permissions = json.loads(read_regular(self.permissions_file, 4 * 1024 * 1024)[0])
+            if not isinstance(permissions, dict):
+                return {}
+            for rules in permissions.values():
+                if not isinstance(rules, dict) or any(
+                    not isinstance(actions, list) or not all(isinstance(a, str) for a in actions)
+                    for actions in rules.values()
+                ):
+                    return {}
+            return permissions
         except Exception:
             return {}
     
     def _save_permissions(self, permissions: Dict[str, Dict[str, List[str]]]):
         """Save permissions to file"""
+        require_regular(self.permissions_file, missing=True)
         write_text_atomic(self.permissions_file, json.dumps(permissions, indent=2))
     
     def grant_project_access(
@@ -165,7 +176,7 @@ class StorageBridge:
         self.db = db or get_db()
         self.config = config or get_config()
         self.storage = Storage(self.config)
-        self.permissions = UserPermissions(self.db, Path(self.config.data_dir))
+        self.permissions = UserPermissions(self.db, device_state(self.config))
         self._lock = threading.Lock()
     
     # ========================================================================
@@ -512,7 +523,10 @@ class StorageBridge:
             
             # Find and update task
             for i, todo in enumerate(todos):
+                if todo.id == task_id and todo != task:
+                    raise ValueError("The task changed. Reload before saving.")
                 if todo.id == task_id:
+                    before = Todo.from_dict(todo.to_dict())
                     if "text" in updates:
                         updates["text"] = validate_task_text(updates["text"])
                     if "completed" in updates:
@@ -526,7 +540,15 @@ class StorageBridge:
                             setattr(todo, key, value)
                     todo.modified = datetime.now(UTC)
                     todos[i] = todo
-                    self.storage.save_project(project, todos)
+                    if todo.completed and todo.recurrence and not before.completed:
+                        from ..application.repetition import save_changes
+                        from ..services.operation_history import OperationRecord
+
+                        save_changes(self.storage, {project.name: (project, todos)}, [
+                            OperationRecord.create("edit", todo_id=task_id, before=before, after=todo)
+                        ])
+                    else:
+                        self.storage.save_project(project, todos)
                     return todo
         
         return None
@@ -611,7 +633,8 @@ def get_storage_bridge() -> StorageBridge:
         StorageBridge: Storage bridge instance
     """
     global _storage_bridge
-    if _storage_bridge is None:
+    if (_storage_bridge is None or _storage_bridge.db is not get_db()
+            or _storage_bridge.config is not get_config()):
         _storage_bridge = StorageBridge()
     return _storage_bridge
 

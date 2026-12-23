@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Optional, List, Dict, Any
 from dataclasses import dataclass, asdict
 
+from ..safe_files import checked_database
 from .session_settings import account_database
 
 
@@ -44,7 +45,11 @@ def hash_password(password: str) -> str:
 
 def get_db_path() -> Path:
     """Get database file path"""
-    todo_dir = Path.home() / ".todo"
+    from ..access import device_state, required
+    from ..config import get_config
+
+    config = get_config()
+    todo_dir = device_state(config) if required(config) else Path.home() / ".todo"
     todo_dir.mkdir(exist_ok=True)
     return account_database(todo_dir, api=False)
 
@@ -107,6 +112,7 @@ class DatabaseManager:
         Args:
             db_path: Optional custom database path
         """
+        self.follows_profile = db_path is None
         self.db_path = db_path or get_db_path()
         self._initialize_db()
     
@@ -117,7 +123,7 @@ class DatabaseManager:
         Yields:
             sqlite3.Connection: Database connection
         """
-        conn = sqlite3.connect(self.db_path)
+        conn = sqlite3.connect(checked_database(self.db_path, create=True))
         conn.row_factory = sqlite3.Row
         try:
             yield conn
@@ -571,7 +577,7 @@ def get_db() -> DatabaseManager:
         DatabaseManager: Database manager instance
     """
     global _db_manager
-    if _db_manager is None:
+    if _db_manager is None or (_db_manager.follows_profile and _db_manager.db_path != get_db_path()):
         _db_manager = DatabaseManager()
     return _db_manager
 

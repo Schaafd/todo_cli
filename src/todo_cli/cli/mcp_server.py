@@ -14,6 +14,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
+from ..access import device_state
 from .. import __version__, access
 from ..application import planner, task_reports, task_schedules
 from ..application.task_focus import LocalFocus
@@ -201,7 +202,7 @@ def build_server(config: ConfigModel, *, read_only: bool = False) -> FastMCP:
     def saved_searches() -> Data:
         """List saved filters. Pass @name to list_tasks to run one."""
         check_workspace(config)
-        return {"searches": QueryEngine(config.data_dir).list_saved_queries()}
+        return {"searches": QueryEngine(str(device_state(config))).list_saved_queries()}
 
     @server.tool(annotations=READ)
     def recent_changes(limit: PageSize = 10) -> Data:
@@ -287,7 +288,7 @@ def build_server(config: ConfigModel, *, read_only: bool = False) -> FastMCP:
     def list_recurring() -> Data:
         """List CLI schedules for explicit generation. For repeat-on-completion use a task's recurrence field."""
         with workspace(config):
-            manager = RecurringTaskManager(config.data_dir)
+            manager = RecurringTaskManager(str(device_state(config)))
             return {"schedules": [task_schedules.describe(s) for s in manager.list_recurring_tasks()]}
 
     @server.tool(annotations=READ)
@@ -437,7 +438,7 @@ def build_server(config: ConfigModel, *, read_only: bool = False) -> FastMCP:
     def change_recurring(schedule_id: str, action: Literal["pause", "resume", "delete"], expected_text: str) -> Data:
         """Pause, resume or, after confirmation, remove a CLI schedule. Supply its exact title. Existing tasks stay."""
         with workspace(config):
-            return task_schedules.change(RecurringTaskManager(config.data_dir), schedule_id, action, expected_text)
+            return task_schedules.change(RecurringTaskManager(str(device_state(config))), schedule_id, action, expected_text)
 
     @server.tool(annotations=CHANGE)
     def generate_recurring(review: str, days: Horizon = 7) -> Data:
@@ -509,7 +510,7 @@ def build_server(config: ConfigModel, *, read_only: bool = False) -> FastMCP:
     def save_search(name: str, query: Query) -> Data:
         """Save or replace a named CLI search after checking its syntax."""
         with workspace(config) as data:
-            engine = QueryEngine(config.data_dir)
+            engine = QueryEngine(str(device_state(config)))
             engine.search(data.tasks, query)
             engine.save_query(name, query)
             return {"name": name, "query": engine.list_saved_queries()[name]}
@@ -518,7 +519,7 @@ def build_server(config: ConfigModel, *, read_only: bool = False) -> FastMCP:
     def delete_search(name: str) -> Data:
         """Delete only a named filter. Tasks are unchanged."""
         with workspace(config):
-            return {"removed": QueryEngine(config.data_dir).delete_query(name)}
+            return {"removed": QueryEngine(str(device_state(config))).delete_query(name)}
 
     @server.tool(annotations=ADD)
     def backup_project(project: str) -> Data:
