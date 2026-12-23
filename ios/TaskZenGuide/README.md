@@ -20,7 +20,7 @@ Type `Pay bills tomorrow at 4 pm` and check the preview before saving. [See date
 
 ## Share projects through iCloud Drive
 
-**Task Zen Plus** includes automatic folder sync. Each participating app needs active access. Verify the subscription on your Mac with [Use in Terminal](https://schaafd.github.io/todo_cli/plus.html#use-plus-in-a-mac-terminal). Apple Reminders, local editing and manual file transfers are free. Run `todo-zen --local tui` for an independent Mac workspace.
+**Task Zen Plus** includes automatic folder sync in the Apple apps. [Terminal commands are free](https://schaafd.github.io/todo_cli/plus.html#free-terminal-commands), including iCloud folder access. Apple Reminders, local editing and manual file transfers are free on every platform. Run `todo-zen --local tui` for an independent Mac workspace.
 
 [Set up one shared folder](https://schaafd.github.io/todo_cli/icloud.html). If the folder already contains projects, use `todo-zen info` on your Mac and choose that folder on the phone. Use `todo-zen --init` only to create a new workspace. Check the preview before applying changes.
 
