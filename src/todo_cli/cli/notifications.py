@@ -86,7 +86,7 @@ def status(test: bool) -> None:
 @click.option("--quiet/--no-quiet", default=None, help="Enable or disable quiet hours")
 @click.option("--email-address", help="Email address for notifications")
 @click.option("--smtp-server", help="SMTP server hostname")
-@click.option("--smtp-port", type=click.IntRange(1, 65535), help="SMTP server port")
+@click.option("--smtp-port", type=click.IntRange(1, 65535), help="SMTP port. Use 587 for STARTTLS or 465 for implicit TLS.")
 @click.option("--smtp-username", help="SMTP username")
 @click.option(
     "--smtp-password",

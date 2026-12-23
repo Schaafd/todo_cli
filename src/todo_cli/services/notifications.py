@@ -19,11 +19,11 @@ from html import escape
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from ..safe_files import PROJECT_BYTES, read_regular, require_regular
 from ..access import device_state
 from ..config import get_config
 from ..core.errors import StorageError
 from ..domain import Todo
+from ..safe_files import PROJECT_BYTES, read_regular, require_regular
 from ..storage import write_text_atomic
 
 
@@ -112,7 +112,7 @@ class NotificationPreferences:
             "smtp_port": self.smtp_port,
             "smtp_username": self.smtp_username,
             "smtp_keyring": self.smtp_keyring,
-            "smtp_use_tls": self.smtp_use_tls,
+            "smtp_use_tls": True,
             "due_soon_hours": self.due_soon_hours,
             "overdue_reminder_hours": self.overdue_reminder_hours,
             "notify_due_soon": self.notify_due_soon,
@@ -197,11 +197,24 @@ class NotificationDelivery(ABC):
         pass
 
 
+_DISPLAY_NOTIFICATION = """
+ObjC.import("Foundation")
+const data = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile
+const alert = JSON.parse(ObjC.unwrap($.NSString.alloc.initWithDataEncoding(data, $.NSUTF8StringEncoding)))
+const options = {withTitle: alert.title}
+if (alert.sound) options.soundName = "Glass"
+const app = Application.currentApplication()
+app.includeStandardAdditions = true
+app.displayNotification(alert.message, options)
+"""
+
+
 class DesktopNotificationDelivery(NotificationDelivery):
     """Desktop notification delivery using native OS notifications"""
 
-    def __init__(self):
+    def __init__(self, *, sound: bool = True):
         self.platform = sys.platform.lower()
+        self.sound = sound
 
     def is_available(self) -> bool:
         """Check if desktop notifications are available"""
@@ -228,46 +241,19 @@ class DesktopNotificationDelivery(NotificationDelivery):
                 return self._send_windows(notification)
             else:  # Linux
                 return self._send_linux(notification)
-        except Exception as e:
-            print(f"Desktop notification failed: {e}")
+        except (OSError, subprocess.SubprocessError, ValueError, TypeError, RuntimeError) as exc:
+            # A process exception may include the whole command or private task text.
+            print(f"Desktop notification failed ({type(exc).__name__}).", file=sys.stderr)
             return False
 
     def _send_macos(self, notification: Notification) -> bool:
-        """Send macOS notification using osascript"""
-        try:
-            # Use subprocess arguments directly to avoid shell escaping issues
-            title = notification.title or ""
-            message = notification.message or ""
-            cmd = [
-                "osascript",
-                "-e",
-                "on run argv",
-                "-e",
-                "display notification (item 2 of argv) with title (item 1 of argv) with sound name (item 3 of argv)",
-                "-e",
-                "end run",
-                str(title),
-                str(message),
-                "Glass",
-            ]
-
-            result = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
-
-            if result.returncode == 0:
-                return True
-            else:
-                # For debugging - will be removed later
-                print(f"osascript returned {result.returncode}")
-                if result.stderr:
-                    print(f"stderr: {result.stderr}")
-                return False
-
-        except subprocess.TimeoutExpired:
-            print("macOS notification timed out")
-            return False
-        except Exception as e:
-            print(f"macOS notification error: {e}")
-            return False
+        """Pass the alert on stdin, never as source text or process arguments."""
+        payload = {"title": notification.title or "", "message": notification.message or "", "sound": self.sound}
+        result = subprocess.run(
+            ["/usr/bin/osascript", "-l", "JavaScript", "-e", _DISPLAY_NOTIFICATION],
+            input=json.dumps(payload).encode("ascii"), capture_output=True, timeout=10, check=False,
+        )
+        return result.returncode == 0
 
     def _send_windows(self, notification: Notification) -> bool:
         """Send Windows notification using win10toast"""
@@ -298,13 +284,14 @@ class DesktopNotificationDelivery(NotificationDelivery):
                     urgency,
                     "--app-name",
                     "Todo CLI",
+                    "--",
                     notification.title,
                     notification.message,
                 ],
-                check=True,
+                check=True, capture_output=True, timeout=10,
             )
             return True
-        except subprocess.CalledProcessError:
+        except (OSError, subprocess.SubprocessError):
             return False
 
 
@@ -340,9 +327,15 @@ class EmailNotificationDelivery(NotificationDelivery):
             msg["Subject"] = f"[Todo CLI] {notification.title}"
             msg.set_content(notification.message)
             msg.add_alternative(self._create_email_body(notification), subtype="html")
-            with smtplib.SMTP(self.preferences.smtp_server, self.preferences.smtp_port, timeout=15) as server:
-                if self.preferences.smtp_use_tls:
-                    server.starttls(context=ssl.create_default_context())
+            # A legacy preferences file may say smtp_use_tls=false. Never send
+            # credentials on plaintext connections, even with that setting.
+            context = ssl.create_default_context()
+            host, port = self.preferences.smtp_server, self.preferences.smtp_port
+            client = (smtplib.SMTP_SSL(host, port, timeout=15, context=context) if port == 465
+                      else smtplib.SMTP(host, port, timeout=15))
+            with client as server:
+                if port != 465:
+                    server.starttls(context=context)
                 server.login(self.preferences.smtp_username, secret)
                 return not server.send_message(msg)
         except Exception as exc:
@@ -376,7 +369,7 @@ class NotificationScheduler:
 
     def __init__(self, preferences: NotificationPreferences):
         self.preferences = preferences
-        self.desktop_delivery = DesktopNotificationDelivery()
+        self.desktop_delivery = DesktopNotificationDelivery(sound=preferences.desktop_sound)
         self.email_delivery = EmailNotificationDelivery(preferences)
 
         # Get notifications storage path
