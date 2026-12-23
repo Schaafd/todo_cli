@@ -1,5 +1,9 @@
 Task Zen 1.5
 
+Start with these fixes
+• From a task list, open Task Zen Settings with ⌘, and close with Done. Try ⇧⌘N for Quick Add and ⌘N for the full editor. Type a draft and press ⌘, again. The draft should stay open.
+• Preview Add to Calendar on an undated task. The next suggestion should be on the hour or half hour in your time zone. Cancel without saving. Try a day-before alert across your next clock change. A 4 PM reminder should stay at 4 PM local time.
+
 What changed
 • Practice your first checkmark in the welcome tour without saving a task. The tour explains the free plan and Apple’s trial price.
 • iCloud Drive folder sync now requires Plus. A lapsed plan pauses the connection and preserves local tasks and folder contents. Apple Reminders and manual file transfers remain free.
