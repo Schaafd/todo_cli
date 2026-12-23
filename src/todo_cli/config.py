@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .domain import Priority
+from .safe_files import read_regular, require_directory, require_regular
 
 _yaml_spec = importlib.util.find_spec("yaml")
 yaml = importlib.import_module("yaml") if _yaml_spec is not None else None
@@ -120,10 +121,12 @@ class ConfigModel:
         self.data_dir = os.path.expanduser(self.data_dir)
         self.backup_dir = os.path.expanduser(self.backup_dir or os.path.join(self.data_dir, "backups"))
 
-        # Ensure directories exist
-        Path(self.data_dir).mkdir(parents=True, exist_ok=True)
-        Path(self.backup_dir).mkdir(parents=True, exist_ok=True)
-        Path(self.data_dir, "projects").mkdir(parents=True, exist_ok=True)
+        # Reject redirects before creating folders in another workspace.
+        folders = (Path(self.data_dir), Path(self.data_dir, "projects"), Path(self.backup_dir))
+        for folder in folders:
+            require_directory(folder)
+        for folder in folders:
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     def to_yaml(self) -> str:
         """Serialize config to YAML."""
@@ -258,8 +261,8 @@ class Config:
     def load(cls, config_path: Optional[Path] = None) -> ConfigModel:
         """An explicit config always wins. Never redirect a broken profile to the default."""
         path = (config_path or Path("~/.todo/config.yaml")).expanduser()
-        if path.exists():
-            config = ConfigModel.from_yaml(path.read_text(encoding="utf-8"))
+        if require_regular(path, missing=True) is not None:
+            config = ConfigModel.from_yaml(read_regular(path, 1024 * 1024)[0].decode("utf-8"))
         else:
             if config_path is not None:
                 raise FileNotFoundError(f"Config file not found: {path}")
@@ -272,7 +275,9 @@ class Config:
     @classmethod
     def save(cls, config: ConfigModel, config_path: Optional[Path] = None) -> None:
         path = config_path or (cls._path if cls._instance is config else None) or config.get_config_path()
-        path.parent.mkdir(parents=True, exist_ok=True)
+        require_directory(path.parent)
+        require_regular(path, missing=True)
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf-8", delete=False) as output:
             tmp = Path(output.name)
             try:

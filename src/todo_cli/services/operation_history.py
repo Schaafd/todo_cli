@@ -10,6 +10,7 @@ from uuid import uuid4
 from ..config import ConfigModel
 from ..core.errors import StorageError, TaskNotFoundError, TodoCliError, ValidationError
 from ..domain import Todo
+from ..safe_files import WORKSPACE_BYTES, read_regular
 from ..storage import Storage
 
 MAX_HISTORY_RECORDS = 100
@@ -105,7 +106,7 @@ class OperationHistory:
             return []
 
         try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
+            data = json.loads(read_regular(self.path, WORKSPACE_BYTES)[0])
             return [OperationRecord.from_dict(item) for item in data.get("records", [])]
         except Exception as e:
             raise StorageError(

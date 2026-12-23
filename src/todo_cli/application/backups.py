@@ -1,8 +1,6 @@
 """Consistent, profile-local backups for the CLI and local web interface."""
 
 import json
-import os
-import stat
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -10,6 +8,7 @@ from typing import Any
 from .. import __version__
 from ..core.errors import StorageError, TodoCliError, ValidationError
 from ..domain import Project, Todo
+from ..safe_files import WORKSPACE_BYTES, read_regular
 from ..services.operation_history import OperationHistory
 from ..storage import Storage, write_text_atomic
 from ..utils.datetime import now_utc
@@ -20,16 +19,13 @@ Snapshot = dict[str, tuple[Project, list[Todo]]]
 
 def read_payload(path: Path) -> dict:
     """Open regular backup files only, including when reading list metadata."""
-    if path.is_symlink() or not path.is_file():
-        raise ValueError("Choose a regular backup file.")
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-    with os.fdopen(os.open(path, flags), "r", encoding="utf-8") as handle:
-        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
-            raise ValueError("Choose a regular backup file.")
-        data = json.load(handle)
-        if not isinstance(data, dict):
-            raise ValueError("Expected a backup object.")
-        return data
+    try:
+        data = json.loads(read_regular(path, WORKSPACE_BYTES)[0])
+    except ValueError as error:
+        raise ValueError(f"Choose a regular backup file. {error}") from error
+    if not isinstance(data, dict):
+        raise ValueError("Expected a backup object.")
+    return data
 
 
 def build_backup_payload(storage: Storage, kind: str = "manual") -> dict[str, Any]:

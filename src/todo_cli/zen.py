@@ -8,6 +8,8 @@ from pathlib import Path
 
 import yaml
 
+from .safe_files import PROJECT_BYTES, WORKSPACE_BYTES, read_regular, require_directory, require_regular
+
 HELP = """todo-zen --init                 Create an empty Task Zen folder in iCloud Drive
 todo-zen --copy-from ~/.todo    Copy project Markdown once into a NEW folder
 todo-zen tui                    Open the shared dashboard
@@ -27,8 +29,14 @@ def _check_pages(folder: Path) -> list[Path]:
     if any(pages.glob("*.md.icloud")):
         raise ValueError("Choose Keep Downloaded for this workspace in Finder, then retry.")
     files = sorted(pages.glob("*.md"))
-    if any(page.is_symlink() or not page.is_file() for page in files):
-        raise ValueError("Project files must be ordinary Markdown files.")
+    size = 0
+    for page in files:
+        info = require_regular(page)
+        if info is None or info.st_size > PROJECT_BYTES:
+            raise ValueError("A project is too large. Split it into files of at most 16 MB each.")
+        size += info.st_size
+        if size > WORKSPACE_BYTES:
+            raise ValueError("This workspace is larger than 64 MB. Choose a smaller set of projects.")
     return files
 
 
@@ -40,15 +48,25 @@ def _new(root: Path, source: Path | None) -> None:
     files = _check_pages(source) if source else []
     if source and (not files or any(not entry.stat().st_size for entry in files)):
         raise ValueError("Choose a workspace with downloaded, nonempty project Markdown.")
-    root.mkdir()
-    pages = root / "projects"
-    pages.mkdir()
-    for entry in files:
-        original = entry.read_bytes()
-        with (pages / entry.name).open("xb") as dest:
-            dest.write(original)
-        if entry.read_bytes() != original or (pages / entry.name).read_bytes() != original:
-            raise ValueError(f"Copy incomplete. Inspect {root} before connecting.")
+    # Keep unfinished copies outside the visible projects directory. A phone
+    # should never see a partial set of Markdown files after a failed copy.
+    originals = {entry: read_regular(entry, PROJECT_BYTES)[0] for entry in files}
+    require_directory(root.parent)
+    root.mkdir(mode=0o700)
+    with tempfile.TemporaryDirectory(prefix=".import-", dir=root) as stage:
+        pages = Path(stage) / "projects"
+        pages.mkdir(mode=0o700)
+        for entry, original in originals.items():
+            with (pages / entry.name).open("xb") as dest:
+                dest.write(original)
+            if read_regular(pages / entry.name, PROJECT_BYTES)[0] != original:
+                raise ValueError("The staged copy could not be verified. Your originals are unchanged.")
+        if source and (_check_pages(source) != files or
+                       any(read_regular(entry, PROJECT_BYTES)[0] != data for entry, data in originals.items())):
+            raise ValueError("A project changed during the copy. Your originals are unchanged.")
+        if (root / "projects").exists() or (root / "projects").is_symlink():
+            raise ValueError("A different workspace appeared during the copy. Check the destination.")
+        pages.rename(root / "projects")
     if files:
         print(f"Copied {len(files)} project files. The originals are unchanged.")
     print(f"Choose this folder in Task Zen → Sync & backup\n{root}")
@@ -59,13 +77,15 @@ def profile(root: Path) -> Path:
     root = root.resolve(strict=True)
     key = hashlib.sha256(str(root).encode()).hexdigest()
     local = Path.home() / "Library/Application Support/Task Zen/CLI" / key
-    local.mkdir(parents=True, exist_ok=True)
+    for path in (local.parent.parent, local.parent, local):
+        require_directory(path)
+    local.mkdir(mode=0o700, parents=True, exist_ok=True)
     config = local / "config.yaml"
     if config.is_symlink():
         raise ValueError("Choose an ordinary local profile.")
     values = {"data_dir": str(root), "backup_dir": str(local / "backups")}
     if config.exists():
-        saved = yaml.safe_load(config.read_text(encoding="utf-8"))
+        saved = yaml.safe_load(read_regular(config, 1024 * 1024)[0].decode("utf-8"))
         if not isinstance(saved, dict) or saved.get("data_dir") != str(root):
             raise ValueError(f"This profile no longer points to the selected folder. Check {config}.")
         # The original standalone launcher generated just these two paths.

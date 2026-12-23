@@ -4,6 +4,7 @@ import json
 import os
 import re
 import tempfile
+from threading import local
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import List, Optional, Tuple
 from .config import ConfigModel
 from .core.errors import StorageError, ValidationError
 from .domain import Priority, Project, Todo, TodoStatus
+from .safe_files import PROJECT_BYTES, read_regular, require_directory, require_regular
 from .utils.datetime import ensure_aware, max_utc, min_utc, now_utc
 from .validation import validate_project_name, validate_removal, validate_todo_id
 
@@ -374,17 +376,19 @@ class Storage:
 
     def __init__(self, config: ConfigModel):
         self.config = config
-        self._originals: dict[Path, Optional[str]] | None = None
+        # One server instance can be used by independent request threads.
+        self._transaction = local()
         self._ensure_directories()
 
     @contextmanager
     def transaction(self):
-        """Serialize local read/modify/write cycles. Roll back prior replacements on failure."""
+        """Serialize edits and roll back only files we still own."""
         from filelock import FileLock, Timeout
 
-        if self._originals is not None:
+        if getattr(self._transaction, "originals", None) is not None:
             yield self
             return
+        self._check_paths()
         lock = FileLock(str(Path(self.config.data_dir) / ".write.lock"), timeout=10)
         try:
             lock.acquire()
@@ -392,25 +396,70 @@ class Storage:
             raise StorageError(
                 "Cannot acquire the task write lock.", suggestion="Check permissions or retry shortly."
             ) from exc
-        self._originals = {}
+        state = self._transaction
+        state.originals = {}
+        state.expected = {}
         try:
+            self._check_paths()
             yield self
-        except BaseException:
-            for path, original in reversed(self._originals.items()):
-                if original is None:
-                    path.unlink(missing_ok=True)
-                else:
-                    self._write_text_atomic(path, original)
+        except BaseException as error:
+            for path, original in reversed(state.originals.items()):
+                try:
+                    # Another device may have replaced one project since our write.
+                    if self._snapshot(path) != state.expected[path]:
+                        error.add_note(f"Kept a concurrent edit in {path.name}. Check this project before retrying.")
+                        continue
+                    if original is None:
+                        path.unlink(missing_ok=True)
+                    else:
+                        write_bytes_atomic(path, original)
+                except Exception as failure:
+                    error.add_note(f"Could not restore {path.name}: {failure}")
             raise
         finally:
-            self._originals = None
+            state.originals = None
+            state.expected = None
             lock.release()
 
+    def _check_paths(self) -> None:
+        root = Path(self.config.data_dir)
+        try:
+            for directory in (root, root / "projects", Path(self.config.backup_dir)):
+                require_directory(directory)
+            require_regular(root / ".write.lock", missing=True)
+        except (OSError, ValueError) as error:
+            raise StorageError(f"Unsafe workspace path. {error}") from error
+
     def _ensure_directories(self):
-        """Ensure necessary directories exist."""
-        Path(self.config.data_dir).mkdir(parents=True, exist_ok=True)
-        Path(self.config.data_dir, "projects").mkdir(parents=True, exist_ok=True)
-        Path(self.config.backup_dir).mkdir(parents=True, exist_ok=True)
+        self._check_paths()
+        for folder in (Path(self.config.data_dir), Path(self.config.data_dir, "projects"), Path(self.config.backup_dir)):
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+    def _snapshot(self, path: Path) -> bytes | None:
+        self._check_paths()
+        if any((path.parent / (prefix + path.name + ".icloud")).exists() for prefix in (".", "")):
+            raise StorageError("Download this project in Files or Finder before editing it.")
+        try:
+            if require_regular(path, missing=True) is None:
+                return None
+            data, _ = read_regular(path, PROJECT_BYTES)
+            if not data.strip():
+                raise ValueError("The project is empty. Check that it finished downloading.")
+            return data
+        except (OSError, ValueError) as error:
+            raise StorageError(f"Could not load project '{path.stem}': {error}") from error
+
+    def _check_current(self, path: Path) -> bytes | None:
+        original = self._snapshot(path)
+        expected = getattr(self._transaction, "expected", None)
+        if expected is not None and path in expected and expected[path] != original:
+            raise StorageError(f"{path.name} changed during this edit. Reload and try again.")
+        return original
+
+    def _remember(self, path: Path, before: bytes | None, after: bytes | None) -> None:
+        if getattr(self._transaction, "originals", None) is not None:
+            self._transaction.originals.setdefault(path, before)
+            self._transaction.expected[path] = after
 
     _write_text_atomic = staticmethod(write_text_atomic)
 
@@ -419,16 +468,15 @@ class Storage:
         project_name = validate_project_name(project_name)
         project_path = self.config.get_project_path(project_name)
 
-        if not project_path.exists():
-            # Create default project
-            project = Project(name=project_name)
-            return project, []
+        data = self._check_current(project_path)
+        if getattr(self._transaction, "expected", None) is not None:
+            self._transaction.expected[project_path] = data
+        if data is None:
+            return Project(name=project_name), []
 
         try:
-            with open(project_path, "r", encoding="utf-8") as f:
-                content = f.read()
-                stamp = datetime.fromtimestamp(os.fstat(f.fileno()).st_mtime, tz=timezone.utc)
-
+            content = data.decode("utf-8")
+            stamp = datetime.fromtimestamp(project_path.lstat().st_mtime, tz=timezone.utc)
             project, todos = ProjectMarkdownFormat.from_markdown(content, project_name, stamp)
             if project.name != project_name:
                 raise ValueError(f"File declares a different project ({project.name!r})")
@@ -462,13 +510,12 @@ class Storage:
             # Generate markdown content
             content = ProjectMarkdownFormat.to_markdown(project, todos)
 
-            remember = self._originals is not None and project_path not in self._originals
-            if remember:
-                original = project_path.read_text(encoding="utf-8") if project_path.exists() else None
+            encoded = content.encode("utf-8")
+            if len(encoded) > PROJECT_BYTES:
+                raise StorageError("This project exceeds 16 MB. Split it into smaller projects.")
+            original = self._check_current(project_path)
             self._write_text_atomic(project_path, content)
-            if remember and self._originals is not None:
-                self._originals[project_path] = original
-
+            self._remember(project_path, original, encoded)
             return True
 
         except Exception as e:
@@ -485,8 +532,18 @@ class Storage:
         if not projects_dir.exists():
             return []
 
-        project_files = projects_dir.glob("*.md")
-        return sorted(f.stem for f in project_files if f.is_file())
+        self._check_paths()
+        if any(projects_dir.glob("*.md.icloud")):
+            raise StorageError("Download all project files in Finder before editing this workspace.")
+        files = sorted(projects_dir.glob("*.md"))
+        try:
+            for path in files:
+                require_regular(path)
+                if path.suffix != ".md" or path.stem.strip() != path.stem:
+                    raise ValueError("Use project names without surrounding spaces and a lowercase .md extension.")
+        except (OSError, ValueError) as error:
+            raise StorageError(f"Cannot list projects. {error}") from error
+        return [path.stem for path in files]
 
     def delete_project(self, project_name: str) -> bool:
         """Delete a project file."""
@@ -494,14 +551,16 @@ class Storage:
         project_path = self.config.get_project_path(project_name)
 
         try:
-            if project_path.exists():
-                if not self.backup_project(project_name):
-                    raise StorageError(f"Could not back up project '{project_name}' before removal.")
-                if self._originals is not None and project_path not in self._originals:
-                    self._originals[project_path] = project_path.read_text(encoding="utf-8")
-                project_path.unlink()
-                return True
-            return False
+            original = self._check_current(project_path)
+            if original is None:
+                return False
+            if not self.backup_project(project_name):
+                raise StorageError(f"Could not back up project '{project_name}' before removal.")
+            if self._snapshot(project_path) != original:
+                raise StorageError("The project changed while backing it up. Refresh and try again.")
+            project_path.unlink()
+            self._remember(project_path, original, None)
+            return True
         except Exception as e:
             raise StorageError(
                 f"Could not delete project '{project_name}': {e}",
@@ -513,20 +572,19 @@ class Storage:
         project_name = validate_project_name(project_name)
         project_path = self.config.get_project_path(project_name)
 
-        if not project_path.exists():
+        data = self._check_current(project_path)
+        if data is None:
             return False
-
-        if backup_path is None:
-            timestamp = now_utc().strftime("%Y-%m-%d_%H-%M-%S-%f")
-            backup_dir = self.config.get_backup_path(timestamp)
-            backup_dir.mkdir(parents=True, exist_ok=True)
-            backup_path = backup_dir / f"{project_name}.md"
-
         try:
-            import shutil
-
-            backup_path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(project_path, backup_path)
+            if backup_path is None:
+                timestamp = now_utc().strftime("%Y-%m-%d_%H-%M-%S-%f")
+                backup_path = self.config.get_backup_path(timestamp) / f"{project_name}.md"
+            require_directory(backup_path.parent)
+            require_regular(backup_path, missing=True)
+            if backup_path.resolve() == project_path.resolve():
+                raise ValueError("Choose a different destination for the backup.")
+            backup_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            write_bytes_atomic(backup_path, data)
             return True
         except Exception as e:
             raise StorageError(
