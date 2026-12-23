@@ -93,6 +93,7 @@ Press **:** and search for an action. The dashboard uses your current project wh
 | Add several tasks | **Shift A**, type one task per line and press **Ctrl S** to review. Press **Ctrl S** again to add. Search for **subtasks** for a nested list with Plus. |
 | Repeat a task | Choose **Repeat selected task**. Pick daily, weekdays, weekly, monthly or yearly. Choose **Off** on the newest occurrence to stop. |
 | Style text | Choose **Format title or description**, then the text and style. Choose **Clear** to remove formatting. |
+| Add a photo, video or link | Choose **Media**. Enter opens the options for an existing item. Choose **Open** to launch it, or **Detach** to remove a local reference. |
 | Create a calendar block | Choose **Create a calendar event**, confirm the date and save a new `.ics`. Open it in Calendar to review or change the time. This creates an independent event. |
 | Read a file | Choose **Import**, paste a path, press Return and review additions. **Ctrl F** makes separate tasks. **Ctrl S** adds new copies. Existing matches are skipped. |
 | Write a file | Choose **Export** and enter a new path ending in `.json`, `.csv`, `.tsv`, `.md`, `.txt` or `.ics`. Review the count, then press **Ctrl S**. Choose JSON for the most detail. |
@@ -108,6 +109,14 @@ todo-zen --local reschedule --overdue --weekdays
 todo-zen --local batch "Pack a snack; Fill the water bottle"
 todo-zen --local calendar event 12 -o walk.ics --open-after
 ~~~
+
+## Share a link or keep a photo local
+
+Press **:** and type **media**. Choose **Add an HTTPS link** to append a web page, image or movie to the task description. Other devices can see the link after sync. To remove it, edit the description. Selecting a link shows its host. Choose **Open** only if you trust the site.
+
+**Attach a photo or video** takes the path to a JPEG up to 24 MB or an MP4, MOV or M4V up to 100 MB. Keep the original on the same Mac. Use **Open in Quick Look** to view it. If you move or replace it, detach it and pick it again. A task can have eight local attachments and display twelve links.
+
+In Terminal, `todo-zen --local media 12` lists the items on task 12. Add `--link https://example.org/` or `--attach ~/Pictures/trail.jpg`. Use `--open 1` and confirm to view the first item on a Mac. Use `--detach 1` for a local attachment. Detaching leaves the original untouched and removes the private reference on this Mac. Undoing the task edit can restore the ID only. Attach the file again to view it.
 
 ## What stays on this computer
 

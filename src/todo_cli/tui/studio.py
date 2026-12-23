@@ -36,6 +36,7 @@ ACTIONS = (
     ("batch", "Add multiple tasks", "Shift+A"),
     ("repeat", "Repeat selected task", ""),
     ("format", "Format title or description", ""),
+    ("media", "Media  ·  Photos, video and links", ""),
     ("event", "Create a calendar event", ""),
     ("import", "Import tasks from a file", ""),
     ("export", "Export tasks to a file", ""),

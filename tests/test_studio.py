@@ -214,3 +214,23 @@ async def test_first_minute_rehearses_capture_completion_and_undo_without_saving
         await pilot.press(":", *"getting", "enter", "enter", "escape")
         assert len(studio.screen_stack) == 1
         assert studio.storage.get_all_todos() == original
+
+
+@pytest.mark.parametrize("size", [(52, 16), (118, 36)])
+async def test_media_needs_a_separate_intent_to_open(studio, size, monkeypatch):
+    from todo_cli.application import media
+    opened = []
+    monkeypatch.setattr(media, "open_item", lambda _store, _item, row: opened.append(row))
+    async with studio.run_test(size=size) as pilot:
+        await pilot.press("ctrl+k", *"media", "enter", "enter")
+        field = studio.screen.query_one("#media-input", Input)
+        field.value = "https://localhost/denied"
+        await pilot.press("enter")
+        assert field.is_mounted
+        field.value = "https://example.org/clip.mp4"
+        await pilot.press("enter")
+        assert studio.listing.selected.description == field.value
+        await pilot.press("ctrl+k", *"media", "enter", *"video", "enter", "enter")
+        assert not opened
+        await pilot.press("ctrl+k", *"media", "enter", *"video", "enter", *"open", "enter")
+        assert [row.target for row in opened] == [field.value]

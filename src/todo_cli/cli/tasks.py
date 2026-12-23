@@ -141,6 +141,7 @@ COMMAND_CATEGORIES = [
             "export",
             "import",
             "style",
+            "media",
         ],
     ),
     ("Views and Planning", ["tui", "dashboard", "board", "week", "batch", "reschedule", "repeat", "recommend", "queries", "recurring"]),
@@ -177,6 +178,7 @@ LAZY_COMMANDS = {
     "sync": ("calendar", "sync_group", "Manage multi-device synchronization."),
     "export": ("export", "export", "Export tasks to a file."),
     "import": ("transfer", "import_tasks", "Preview tasks from a file, then add copies."),
+    "media": ("transfer", "task_media", "Review links or attach and preview local media."),
     "style": ("transfer", "style", "Format a task title or description."),
     "notify": ("notifications", "notify", "Manage task notifications."),
 }

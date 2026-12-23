@@ -47,3 +47,45 @@ def style(task_id: int, kind: str, project: str | None, description: bool, phras
     store = Storage(get_config())
     writing.style_task(store, task_id, project, kind, description=description, phrase=phrase)
     click.echo(f"Updated formatting for #{task_id}.")
+
+
+@click.command("media")
+@click.argument("task_id", type=click.IntRange(min=1))
+@click.option("-p", "--project")
+@click.option("--attach", type=click.Path(dir_okay=False, exists=True), help="Reference a local JPEG, MP4, MOV or M4V.")
+@click.option("--link", help="Append an HTTPS link to the description.")
+@click.option("--open", "view", type=click.IntRange(min=1), help="Confirm and open an item by number on this Mac.")
+@click.option("--detach", type=click.IntRange(min=1), help="Remove an attachment by number. Keeps the original file.")
+def task_media(task_id, project, attach, link, view, detach):
+    """Review a task’s links and attachments. Nothing opens automatically."""
+    from ..application import media
+    from ..application.task_set import TaskSet
+
+    if sum(option is not None for option in (attach, link, view, detach)) > 1:
+        raise click.UsageError("Choose only one media action at a time.")
+    store = Storage(get_config())
+    try:
+        with store.transaction():
+            task = TaskSet(store).require(task_id, project)
+        if attach is not None or link is not None:
+            media.attach(store, task, link if link is not None else attach, remote=link is not None)
+            click.echo("Link added." if link else "Attached. The original file stays on this computer.")
+            return
+        rows = media.items(task)
+        index = view or detach
+        if index:
+            if index > len(rows):
+                raise click.UsageError("List the media first and use a number shown there.")
+            entry = rows[index - 1]
+            if view:
+                click.confirm(f"Open {entry.kind.lower()} {index} · {entry.caption}?", abort=True)
+                media.open_item(store, task, entry)
+            else:
+                media.detach(store, task, entry)
+                click.echo("Detached. The original file is unchanged.")
+            return
+        for number, entry in enumerate(rows, start=1):
+            click.echo(f"{number}  {entry.kind}  {entry.caption}")
+        click.echo("Use --open NUMBER to review." if rows else "Use --attach FILE or --link URL.")
+    except (ValueError, OSError) as error:
+        raise click.ClickException(str(error)) from None

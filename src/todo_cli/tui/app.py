@@ -614,6 +614,16 @@ class TodoDashboardApp(App[None]):
                 launch(key[6:])
             except TodoCliError as error:
                 self.push_screen(Note("Open on an Apple device", str(error)))
+        elif key == "media":
+            from ..application.media import items
+            if not selected:
+                self.notify("Choose a task first.")
+                return
+            attachments = items(selected)
+            actions = [(str(index), f"{index+1}   {row.kind} · {row.caption}", "") for index, row in enumerate(attachments)]
+            actions.extend([("link", "Add an HTTPS link", ""), ("file", "Attach a photo or video", "Here")])
+            self.push_screen(Picker(f"Media   ·   Task {selected.id}", tuple(actions)),
+                             lambda result: self.media_choice(selected, attachments, result))
         elif key in {"event", "export", "import"}:
             from .exchange import Exchange
             if key == "event" and not selected:
@@ -700,6 +710,34 @@ class TodoDashboardApp(App[None]):
                         "side": self.action_side, "help": self.action_guide, "undo": self.action_undo}
             if key in commands:
                 commands[key]()
+
+    def media_choice(self, selected, rows, result):
+        if not result:
+            return
+        from .exchange import MediaEntry
+        from .studio import Picker
+        if result in ("link", "file"):
+            self.push_screen(MediaEntry(self.storage, selected, result == "link"), self.file_result)
+            return
+        item = rows[int(result)]
+        actions = [("cancel", "Go back", "Esc"),
+                   ("open", "Open in Quick Look" if item.local else f"Open {item.caption} in your browser", "")]
+        if item.local:
+            actions.append(("detach", "Detach and keep original file", ""))
+        self.push_screen(Picker(f"{item.kind}   ·   {item.caption}", tuple(actions)),
+                         lambda choice: self.media_action(selected, item, choice))
+
+    def media_action(self, selected, item, choice):
+        from ..application import media
+        try:
+            if choice == "open":
+                media.open_item(self.storage, selected, item)
+            elif choice == "detach":
+                media.detach(self.storage, selected, item)
+                self.action_reload(selected.id)
+                self.notify("Detached. The original file is unchanged.")
+        except (TodoCliError, OSError, ValueError) as error:
+            self.notify(str(error), severity="error")
 
     def file_result(self, message):
         if message:

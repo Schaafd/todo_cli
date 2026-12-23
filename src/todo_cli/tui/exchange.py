@@ -143,3 +143,39 @@ class Exchange(ModalScreen[str]):
         except ERRORS as error:
             self.reset(str(error))
             self.notify(str(error), severity="error")
+
+
+class MediaEntry(ModalScreen[str]):
+    """Attaching a file never opens it or uploads the original."""
+
+    BINDINGS = [("escape", "dismiss", "Back")]
+
+    def __init__(self, store, task, remote):
+        super().__init__()
+        self.store, self.subject, self.remote = store, task, remote
+
+    def compose(self):
+        label = "Add a link" if self.remote else "Attach a photo or video"
+        note = ("The link becomes part of the description. It opens only when you choose it."
+                if self.remote else "JPEG up to 24 MB or MP4, MOV or M4V up to 100 MB. "
+                "Keep the original here. Only a file ID syncs.")
+        with Vertical(classes="zen-card media-entry"):
+            yield Static(heading(label), classes="zen-title")
+            yield Input(placeholder="https://…" if self.remote else "~/Pictures/…", id="media-input")
+            yield Static(note, classes="media-help", markup=False)
+            yield Static("Enter  Add    Esc  Cancel", classes="zen-foot")
+
+    def on_mount(self):
+        self.query_one(Input).focus()
+
+    def on_input_submitted(self):
+        from ..application import media
+        value = self.query_one(Input).value.strip()
+        try:
+            if not value:
+                raise ValueError("Paste a link." if self.remote else "Enter a path to a photo or video.")
+            media.attach(self.store, self.subject, value, remote=self.remote)
+        except ERRORS as error:
+            self.query_one(".media-help", Static).update(str(error))
+            return
+        self.dismiss("Link added." if self.remote else "Reference added. Keep the original here.")
