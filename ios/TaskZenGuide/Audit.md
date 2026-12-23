@@ -58,9 +58,9 @@ This dated review covers the 1.5 beta app, widgets, shared file format, Mac comp
 | Area | Evidence from this review |
 | --- | --- |
 | Access and billing | Local StoreKit tests covered both plans, a shared introductory offer, expiration, restoration, single-pack ownership and withdrawal of access. Negative tests blocked reparenting and cloud writes after access ended. |
-| Terminal and desktop | The public package passed over 1,400 tests in isolated profiles. Install, update, completion, terminal resizing and removal preserved test data. Public and private shared files were compared by content. |
+| Terminal and desktop | The public package passed over 1,500 tests in isolated profiles. Install, update, completion, terminal resizing and removal preserved test data. Public and private shared files were compared by content. |
 | Swift and task files | The model suite and simulated merges exercised 6,500 merges and 500 repeated sync cycles. Device tests check the iPhone, Duo and iPad layouts. The Mac build also inspects app, widget and entitlement configuration. |
-| Dependencies and delivery | The locked audit reported no known advisories or adverse statuses among 136 packages. The release pipeline tests unsigned archives and purchase settings before any owner-approved upload. |
+| Dependencies and delivery | The locked audit reported no known advisories or adverse statuses among 131 packages. The release pipeline tests unsigned archives and purchase settings before any owner-approved upload. |
 | Browser and guide | The guide checks 98 examples, seven sample files, internal links and the offline edition. Browser checks covered keyboard practice at four widths. A scan of 28 pages in light and dark views found no remaining automated accessibility violations. |
 
 Automated checks cannot establish physical-device behavior, a live Apple purchase, receipt renewal across computers or an uninterrupted iCloud connection. Repeat the upgrade, restore and disconnection tests with a private practice workspace before a public launch.

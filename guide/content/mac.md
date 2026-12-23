@@ -9,7 +9,19 @@ All the commands you run in Terminal are free. Start with `todo-zen --local tui`
 | Try Task Zen on Mac | Install the Terminal commands below, run `todo-zen --local tui` and press **F2**. No purchase or iPhone is needed. |
 | Work on the same projects as your phone | [Connect one folder](icloud.md) with Plus in the Apple app. The Mac command opens that folder for free. To copy tasks once, use [Import & export](files.md) on the free plan. |
 | Add a task from another Mac app | If **Task Zen Search** is installed, open it in Spotlight. This optional companion handles quick actions. |
-| Use landscapes, the music picker or widgets | Open Task Zen on iPhone, Duo or iPad. The full Mac app is a separate development build. The Terminal installer installs the commands only. |
+| Use landscapes, soundscapes and widgets | Open Task Zen on iPhone, Duo or iPad. If you have the separate Mac beta, [start with the full app](#try-the-mac-app). The Terminal installer only installs commands. |
+
+## Try the Mac app
+
+If the Mac build appears in your TestFlight invitation, open **TestFlight** on the Mac, choose **Task Zen** and click **Install**. Use the Apple Account that received the invitation. You can use the app on its own. The Terminal commands and Task Zen Search are optional.
+
+1. **Take a practice run.** Check off the example task and click it again. **Return** advances, **⌘[** goes back and **Esc** skips the tour. Choose **Continue for free** to land in a local workspace.
+2. **Add one real task.** Press **⇧⌘N** for Quick Add. Type `Call the library tomorrow at 4 pm`. Check the date and alert, then save. Press **⌘F** and type `library` to find it. **⌘N** opens the full editor for notes, reminders and attachments.
+3. **Arrange the window.** Make the window wider. Try **⇧⌘L** to swap the list side. In **Workspace**, switch to Terminal to see the same tasks as a numbered list. Switch back to Calm whenever you like.
+4. **Start a quiet session.** Press **⇧⌘F** and click the timer to start or pause. Use **⇧⌘M** for sounds. Return to **Tasks → Projects** with **⇧⌘P**.
+5. **Choose whether to connect.** For automatic sync with [Plus](plus.md), open **Tasks → Sync & Backup**. Start with a separate practice folder. Pick that same folder on your other device and review changes before confirming. For a one-time copy use **File → Import Tasks** or **Export Tasks** for free.
+
+**Testing both interfaces?** The **Terminal view in Task Zen** shares the app’s tasks and Plus access. The free **Terminal commands** below read their own folder. If you try a private beta command, use `todo-zen-beta info` to check the path before adding test data. [Find all the keyboard shortcuts](keyboard.md#in-the-apple-app-menus).
 
 ## Install or update
 

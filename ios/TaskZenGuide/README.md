@@ -66,4 +66,6 @@ Use the music note to start or stop playback. A slash means playback is off. [Mi
 
 ## Try it on a Mac
 
-[Install the terminal](../../INSTALLATION.md#task-zen-for-iphone-and-icloud-drive) and open `todo-zen tui`. [Use local tools and an existing Mac companion](../../docs/TaskZenSearch.md). The native apps are distributed separately from the public terminal.
+**For the full Apple app**, [try the Mac beta](https://schaafd.github.io/todo_cli/mac.html#try-the-mac-app) if it appears in TestFlight. Use **⇧⌘N** for Quick Add and **⌘F** to find your task. You can start for free without installing anything else.
+
+**For the free Terminal dashboard**, [install the commands](../../INSTALLATION.md#task-zen-for-iphone-and-icloud-drive) and run `todo-zen --local tui`. Press **F2** for a short practice task. [Local tools and Mac companion](../../docs/TaskZenSearch.md)
