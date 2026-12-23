@@ -2,6 +2,15 @@
 
 The Mac dashboard lets you work from a keyboard. Use `todo-zen --local tui` for a free local workspace. Use `todo-zen tui` for a [shared iCloud folder with Plus](icloud.md). The Apple app’s Terminal view has its own [in-app commands](commands.md).
 
+## Pick a starting point
+
+| What you want | Where to start |
+| --- | --- |
+| Try Task Zen on Mac | Install the Terminal commands below, run `todo-zen --local tui` and press **F2**. No purchase or iPhone is needed. |
+| Work on the same projects as your phone | [Activate Plus in Terminal](plus.md#use-plus-in-a-mac-terminal), then [connect one shared folder](icloud.md). For a one-time copy, use [Import & export](files.md) for free. |
+| Add a task from another Mac app | If **Task Zen Search** is installed, open it in Spotlight. This optional companion handles quick actions. |
+| Use landscapes, the music picker or widgets | Open Task Zen on iPhone, Duo or iPad. The full Mac app is a separate development build. The Terminal installer installs the commands only. |
+
 ## Install or update
 
 Open the Mac **Terminal** app. [Read the installer](../../install.sh) if you’d like to inspect it first. This channel installs the Task Zen versions of both commands. Run the same line again for updates.
@@ -131,7 +140,9 @@ For a shared project, pair one list in the [Apple app](reminders.md). If the Mac
 
 ## Open a page in the Apple app
 
-On a Mac with the full Task Zen app installed, try `todo-zen open focus` or `todo-zen open packs`. Use `todo-zen open --help` to see the destinations, or `todo-zen open today --link` to copy a navigation address for a device running Task Zen. Links open a screen without passing a task title, starting the microphone or changing a purchase.
+Run `todo-zen open --help` to see all 41 destinations. To open one on a different device, run `todo-zen open today --link`, copy the result and open it on the device with Task Zen. Links contain no task details. They never start recording or make a purchase.
+
+If you have the full Mac app, `todo-zen open focus` and `todo-zen open packs` go straight to those screens. See the [keyboard menu](keyboard.md#in-the-apple-app-menus) for more options.
 
 The shell and the full app share task fields through a connected folder. Apple controls such as the Photos picker, widgets, personal music library, StoreKit purchases and animated landscapes live in the app. The separate **Task Zen Search** window is a shortcut for quick actions. It does not install the full desktop app.
 

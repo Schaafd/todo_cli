@@ -51,7 +51,7 @@ For UI changes inspect the splash, editor, keyboard guide, narrow panes, long te
 
 ```sh
 uv build
-uv run --locked python scripts/check_wheel.py dist/todo_cli-0.5.0-py3-none-any.whl
+uv run --locked python scripts/check_wheel.py dist/todo_cli-0.6.0-py3-none-any.whl
 uv run --locked python scripts/check_install.py
 ```
 
