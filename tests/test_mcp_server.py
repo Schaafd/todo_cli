@@ -66,7 +66,7 @@ async def test_stdio_protocol_and_two_profiles(tmp_path):
         async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
             assert (await session.initialize()).serverInfo.name == "Task Zen"
             tools = {t.name: t for t in (await session.list_tools()).tools}
-            assert len(tools) == (20 if args else 42)
+            assert len(tools) == (21 if args else 44)
             assert tools["get_week_ahead"].annotations.readOnlyHint
             assert all(t.annotations.openWorldHint is False for t in tools.values())
             assert "list_tasks" in tools and tools["list_tasks"].annotations.readOnlyHint
@@ -389,3 +389,18 @@ async def test_failed_second_file_restores_first(config, call, monkeypatch):
         await call("bulk_update", task_ids=[1, 2], changes={"priority": "high"})
     assert sorted((t.to_dict() for t in Storage(config).get_all_todos()), key=lambda t: t["id"]) == before
     assert len(OperationHistory(config).list_records()) == 1
+
+
+async def test_reschedule_requires_exact_review_before_writing(call, config):
+    past = date.today() - timedelta(days=2)
+    row = await call("add_task", text="Pay invoice", fields={"due_date": str(past)})
+    draft = await call("preview_reschedule", overdue=True)
+    assert draft["changes"] == 1
+    with pytest.raises(ToolError):
+        await call("apply_reschedule", overdue=True, revision="old")
+    assert Storage(config).get_all_todos()[0].due_date.date() == past
+    assert row["task"]["id"] == draft["moves"][0]["id"]
+    response = await call("apply_reschedule", overdue=True, revision=draft["revision"])
+    assert response == {"saved": 1}
+    with pytest.raises(ToolError):
+        await call("apply_reschedule", overdue=True, revision=draft["revision"])

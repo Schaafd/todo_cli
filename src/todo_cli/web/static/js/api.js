@@ -86,6 +86,7 @@ class TodoAPI {
         if (filters.project) params.append('project', filters.project);
         if (filters.status) params.append('status', filters.status);
         if (filters.search) params.append('search', filters.search);
+        if (filters.board) params.append('board', 'true');
 
         const queryString = params.toString();
         const endpoint = `/api/tasks${queryString ? `?${queryString}` : ''}`;

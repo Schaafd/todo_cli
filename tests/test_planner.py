@@ -1,0 +1,106 @@
+"""Schedule previews must agree with the mobile day planner and retain every field."""
+
+from datetime import UTC, date, datetime, timedelta
+
+import pytest
+from click.testing import CliRunner
+
+from todo_cli.application.planner import Capacity, apply, plan
+from todo_cli.cli.tasks import main
+from todo_cli.config import ConfigModel
+from todo_cli.core.errors import ValidationError
+from todo_cli.domain import Priority, Project, Todo, TodoStatus
+from todo_cli.domain.schedule import read_schedule, set_schedule
+from todo_cli.services.operation_history import OperationHistory
+from todo_cli.storage import Storage
+
+FRIDAY = datetime(2026, 12, 18, 15)
+TODAY = FRIDAY.date()
+
+
+def day(delta):
+    return datetime(2026, 12, 18, tzinfo=UTC) + timedelta(days=delta)
+
+
+def test_dependencies_capacity_and_other_projects():
+    rows = [
+        Todo(1, "Urgent", due_date=day(-2), depends_on=[2], priority=Priority.CRITICAL),
+        Todo(2, "Prerequisite", due_date=day(-1), time_estimate=5),
+        Todo(3, "Reserve", project="other", due_date=day(3), scheduled_date=day(0)),
+        Todo(4, "Done", completed=True, due_date=day(-2)),
+        Todo(5, "No due date"),
+    ]
+    report = plan(rows, overdue=True, project="inbox", capacity=Capacity(1, 60, True), now=FRIDAY)
+    assert [(m.task.id, m.target) for m in report.moves] == [(2, day(4).date()), (1, day(5).date())]
+    assert report.moves[1].warnings and rows[0].due_date == day(-2)
+    assert plan(rows, task_id=3, now=FRIDAY).moves[0].target == TODAY
+
+
+def test_due_today_expired_clock_reminder_start_and_separate_work():
+    late = Todo(1, "Call", due_date=day(0), scheduled_date=day(0))
+    set_schedule(late, "14:00", 1440)
+    rows = [late, Todo(2, "Today", due_date=day(0)), Todo(3, "Deferred", defer_until=day(6))]
+    changes = plan(rows, overdue=True, now=FRIDAY).moves
+    assert len(changes) == 1 and changes[0].target == day(2).date() and changes[0].move_work
+    assert plan(rows, task_id=3, now=FRIDAY).moves[0].target == day(6).date()
+    with pytest.raises(ValidationError):
+        plan(rows, task_id=1, fixed=True, now=FRIDAY)
+    planned = plan(rows, task_id=1, start=day(1).date(), fixed=True, now=FRIDAY)
+    assert any("reminder" in note.lower() for note in planned.moves[0].warnings)
+    late.scheduled_date = day(4)
+    move = plan(rows, task_id=1, now=FRIDAY).moves[0]
+    assert move.target == day(4).date() and not move.move_work
+
+
+def test_large_chain_cycles_and_duplicates():
+    rows = [Todo(n, str(n), depends_on=[n + 1] if n < 1100 else [], due_date=day(-1)) for n in range(1, 1101)]
+    result = plan(rows, overdue=True, now=FRIDAY)
+    assert len(result.moves) == 1100 and result.moves[0].task.id == 1100
+    rows[-1].depends_on = [1]
+    with pytest.raises(ValidationError):
+        plan(rows, overdue=True, now=FRIDAY)
+    with pytest.raises(ValidationError):
+        plan([rows[0], rows[0]], task_id=1, now=FRIDAY)
+
+
+def test_review_then_atomic_save_stale_plan_and_undo(tmp_path):
+    config = ConfigModel(data_dir=str(tmp_path))
+    storage = Storage(config)
+    late = Todo(1, "Call", due_date=day(-2), status=TodoStatus.BLOCKED, scheduled_date=day(-2))
+    set_schedule(late, "18:00", 30)
+    storage.save_project(Project("inbox"), [late])
+    storage.save_project(Project("work"), [Todo(2, "Work", project="work", due_date=day(-1))])
+    snapshot = plan(storage.get_all_todos(), overdue=True, now=FRIDAY)
+    updated = storage.load_project("work")[1][0]
+    updated.text = "Changed"
+    storage.save_project(Project("work"), [updated])
+    with pytest.raises(ValidationError):
+        apply(storage, snapshot, now=FRIDAY)
+    assert all(t.due_date.date() < TODAY for t in storage.get_all_todos())
+    fresh = plan(storage.get_all_todos(), overdue=True, now=FRIDAY)
+    with pytest.raises(ValidationError):
+        apply(storage, fresh, now=FRIDAY + timedelta(days=1))
+    assert apply(storage, fresh, now=FRIDAY) == 2
+    row = storage.load_project("inbox")[1][0]
+    assert read_schedule(row) == ("18:00", 30) and row.due_date == row.scheduled_date
+    assert row.status == TodoStatus.BLOCKED
+    OperationHistory(config).undo_last(storage)
+    assert all(t.due_date.date() < TODAY for t in storage.get_all_todos())
+
+
+def test_cli_preview_is_read_only_and_requires_explicit_scope(isolated_cli_config):
+    cfg, data, backup = isolated_cli_config
+    config = ConfigModel(data_dir=str(data), backup_dir=str(backup))
+    yesterday = date.today() - timedelta(days=1)
+    storage = Storage(config)
+    storage.save_project(Project("inbox"), [Todo(1, "Dinner", due_date=datetime.combine(yesterday, datetime.min.time(), UTC))])
+    runner = CliRunner()
+    args = ["--config", str(cfg), "reschedule"]
+    assert runner.invoke(main, args).exit_code
+    assert runner.invoke(main, [*args, "1", "--overdue"]).exit_code
+    preview = runner.invoke(main, [*args, "--overdue"])
+    assert preview.exit_code == 0 and "Dinner" in preview.output
+    assert storage.get_all_todos()[0].due_date.date() == yesterday
+    saved = runner.invoke(main, [*args, "1", "--apply", "--weekdays"])
+    assert saved.exit_code == 0, saved.output
+    assert storage.get_all_todos()[0].due_date.date() >= date.today()

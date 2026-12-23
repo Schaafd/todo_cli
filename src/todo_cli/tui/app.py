@@ -14,6 +14,8 @@ from textual.widgets import Input, Static
 
 from .. import __version__, access
 from ..application.task_commands import add_task_from_input
+from ..application.task_focus import LocalFocus
+from ..cli.companion import launch
 from ..config import ConfigModel, get_config
 from ..core.errors import TodoCliError
 from ..domain import Todo, TodoStatus
@@ -43,9 +45,12 @@ from .palette import configured_filter
 from .preferences import DisplayOptions, DisplaySettings
 from .sound import Audio, Soundscapes
 from .speech import SpeakTask
+from .studio import ACTIONS, NATIVE, PREMIUM, Batch, Board, FocusClock, Note, Picker, Reschedule, week_choices
 from .widgets import VIEWS, ConfirmDelete, DetailScreen, KeyGuide, TaskList, ViewLink
 
 __all__ = ["EditResult", "EditTodoScreen", "SubtaskDraft", "TaskEntry", "TodoDashboardApp"]
+
+ALL_VIEWS = {**VIEWS, "archived": "Archived", "cancelled": "Cancelled", "all": "All tasks"}
 
 SORTS = {
     "Agenda": agenda_key,
@@ -57,12 +62,16 @@ SORTS = {
 
 
 def build_views(tasks: list[Todo], keep_today: bool = False):
-    views: dict[str, list[Todo]] = {key: [] for key in VIEWS}
+    views: dict[str, list[Todo]] = {key: [] for key in ALL_VIEWS}
     today = date.today()
     end = today + timedelta(days=7)
     for task in tasks:
+        views["all"].append(task)
         if task.archived:
+            views["archived"].append(task)
             continue
+        if task.status == TodoStatus.CANCELLED:
+            views["cancelled"].append(task)
         if task.completed:
             views["done"].append(task)
             if keep_today and task.completed_date and task.completed_date.astimezone().date() == today:
@@ -107,6 +116,7 @@ def key_bar(width: int, mode: str | None) -> Text:
         entries = [("Enter", "Save" if mode == "add" else "Apply"), ("Esc", "Cancel")]
     else:
         entries = [
+            (":", "Actions"),
             ("↑↓", "Move"),
             ("a", "Add"),
             ("/", "Find"),
@@ -154,6 +164,14 @@ class TodoDashboardApp(App[None]):
     AUTO_FOCUS = ""
     BINDINGS = [
         ("q", "quit", "Quit"),
+        ("colon,ctrl+k", "actions", "All actions"),
+        ("v", "pick('projects')", "Projects"),
+        ("y", "pick('plan')", "Reschedule"),
+        ("Y", "pick('overdue')", "Plan overdue"),
+        ("b", "pick('board')", "Board"),
+        ("w", "pick('week')", "Week ahead"),
+        ("A", "pick('batch')", "Multiple"),
+        ("f", "pick('focus')", "Focus"),
         ("r", "reload", "Reload"),
         ("question_mark,f1", "guide", "Help"),
         ("down,j", "move(1)", "Next"),
@@ -197,6 +215,10 @@ class TodoDashboardApp(App[None]):
         self._day = date.today()
         self._sync_paused = False
         self.history = OperationHistory(self.config)
+        self.clock = LocalFocus(self.config)
+        self._timer_label = ""
+        self.project: str | None = None
+        self.filter_day: date | None = None
         self.task_index: dict[tuple[str, int], Todo] = {}
         self.views = build_views([])
         self.view = "open"
@@ -251,12 +273,15 @@ class TodoDashboardApp(App[None]):
         self.layout_workspace()
         self.action_reload()
         self.set_interval(30, self.check_day)
+        self.set_interval(1, self.update_clock)
         if self.config.dashboard_auto_refresh:
             self.set_interval(max(10, int(self.config.dashboard_refresh_interval)), self.auto_reload)
 
     def on_unmount(self):
         self._loaded = False
         self.audio.close()
+        if self.clock.handle:
+            self.clock.handle.cancel()
 
     def check_day(self):
         if self._day != date.today() and len(self.screen_stack) == 1 and not self.mode:
@@ -352,6 +377,8 @@ class TodoDashboardApp(App[None]):
                 " today\n",
                 progress(done, opened + done, 10),
             )
+        if self._timer_label:
+            title.append("  " + self._timer_label, f"bold {MINT}")
         self.query_one("#counters", Static).update(title)
         self.query_one("#calendar", Static).update(
             Text.assemble(
@@ -370,7 +397,9 @@ class TodoDashboardApp(App[None]):
         self.query_one("#summary", Static).update(fit(Text(stats, MUTED), width - 4))
         self.query_one("#keys", Static).update(key_bar(width - 2, self.mode))
         for link in self.query(ViewLink):
-            link.show_count(len(self.views[link.key]), link.key == self.view)
+            shown = self.views[link.key]
+            count = sum(t.project == self.project for t in shown) if self.project else len(shown)
+            link.show_count(count, link.key == self.view)
 
     def action_reload(self, preferred=None):
         try:
@@ -401,6 +430,10 @@ class TodoDashboardApp(App[None]):
         if preferred is None and old and not reset:
             preferred = old.project, old.id
         rows = self.views[self.view]
+        if self.project:
+            rows = [row for row in rows if row.project == self.project]
+        if self.filter_day:
+            rows = [row for row in rows if row.due_date and row.due_date.date() == self.filter_day]
         if self.filter_text:
             rows = [row for row in rows if matches(row, self.filter_text)]
         rows = sorted(rows, key=SORTS[self.sort_name])
@@ -411,7 +444,7 @@ class TodoDashboardApp(App[None]):
         self.listing.display = bool(rows)
         empty.display = not rows
         if not rows:
-            if self.filter_text:
+            if self.filter_text or self.filter_day or self.project:
                 empty.update("No matches. Esc clears your search.")
             elif self.view == "open":
                 empty.update(
@@ -419,7 +452,7 @@ class TodoDashboardApp(App[None]):
                         ("All clear\n\n", f"bold {MINT}"),
                         "Press a to add a task\n",
                         ("Try  Buy tea #home due today\n\n", MUTED),
-                        "?  Keyboard guide",
+                        ":  All actions      ?  Keyboard guide",
                     )
                 )
             else:
@@ -433,8 +466,12 @@ class TodoDashboardApp(App[None]):
         count = len(self.listing.rows)
         width = self.query_one("#content").content_size.width
         bar = Text.assemble(
-            (VIEWS[self.view], f"bold {MINT}"), (f"   {self.listing.cursor + 1 if count else 0}/{count}", MUTED)
+            (ALL_VIEWS[self.view], f"bold {MINT}"), (f"   {self.listing.cursor + 1 if count else 0}/{count}", MUTED)
         )
+        if self.project:
+            bar.append("   #" + self.project, SKY)
+        if self.filter_day:
+            bar.append("   " + str(self.filter_day), PEACH)
         if self.filter_text:
             bar.append("   / " + self.filter_text, IRIS)
         sort = f"s  {self.sort_name}"
@@ -511,13 +548,14 @@ class TodoDashboardApp(App[None]):
         self.action_move(direction * max(1, self.listing.size.height - 1))
 
     def action_cycle(self, direction):
-        keys = list(VIEWS)
+        keys = list(VIEWS if self.view in VIEWS else ALL_VIEWS)
         self.select_view(keys[(keys.index(self.view) + direction) % len(keys)])
 
     def select_view(self, key):
         if self.mode:
             return
         self.view = key
+        self.filter_day = None
         self.update_header()
         self.filter_rows(reset=True)
 
@@ -537,6 +575,163 @@ class TodoDashboardApp(App[None]):
     def action_details(self):
         if task := self.listing.selected:
             self.push_screen(DetailScreen(task), lambda edit: self.action_editor() if edit else None)
+
+    def update_clock(self):
+        info = self.clock.status()
+        seconds = info.get("remaining_seconds", 0)
+        prefix = "Paused" if info["state"] == "paused" else "Break" if "break" in info["state"] else "Focus"
+        label = f"{prefix} {seconds // 60:02d}:{seconds % 60:02d}" if self.clock.timer else ""
+        if self._timer_label and not label and len(self.screen_stack) == 1:
+            self.notify("Session ended. Press f to start another.", title="Focus")
+        if label != self._timer_label and len(self.screen_stack) == 1 and self._loaded:
+            self._timer_label = label
+            self.update_header()
+
+    def action_actions(self):
+        locked = access.required(self.config) and not access.plus()
+        choices = tuple((key, label, "Plus" if locked and key in PREMIUM else shortcut)
+                        for key, label, shortcut in ACTIONS)
+        self.push_screen(Picker("Actions", choices), self.action_pick)
+
+    def action_pick(self, key):
+        if not key:
+            return
+        try:
+            if key in PREMIUM:
+                access.require(self.config, PREMIUM[key])
+            if key in {"plan", "overdue", "focus", "board", "week", "projects", "batch", "steps"}:
+                access.require_cloud(Path(self.config.data_dir))
+        except TodoCliError as error:
+            self.push_screen(Note("Task Zen Plus", str(error) + "\n\n" + access.RETRY +
+                                  "\n\nExisting tasks stay available. Use the free list or export a copy.", plus=True))
+            return
+        selected = self.listing.selected
+        if key == "native":
+            self.push_screen(Picker("Task Zen for Apple devices", NATIVE), self.action_pick)
+        elif key.startswith("apple:"):
+            try:
+                launch(key[6:])
+            except TodoCliError as error:
+                self.push_screen(Note("Open on an Apple device", str(error)))
+        elif key in {"event", "export", "import"}:
+            from .exchange import Exchange
+            if key == "event" and not selected:
+                self.notify("Choose a task first.")
+                return
+            self.push_screen(Exchange(self.storage, key, selected, self.project), self.file_result)
+        elif key == "format":
+            from ..application.writing import STYLES
+            if not selected:
+                self.notify("Choose a task first.")
+                return
+            choices = tuple((field + ":" + kind, f"{field}  ·  {kind.capitalize()}", "")
+                            for field in ("Title", "Description") for kind in (*STYLES, "clear"))
+            self.push_screen(Picker("Format selected task", choices), lambda style: self.write_style(selected, style))
+        elif key == "projects":
+            try:
+                names = sorted(self.storage.list_projects())
+            except (TodoCliError, OSError) as exc:
+                self.notify(str(exc), severity="error")
+                return
+            options = [("project:", "All projects", "Esc")]
+            options.extend(("project:" + name, name, "") for name in names)
+            self.push_screen(Picker("Projects", tuple(options)), self.action_pick)
+        elif key == "lists":
+            self.push_screen(Picker("Lists", tuple(("list:" + k, v, str(i) if i < 10 else "") for i, (k, v)
+                                                    in enumerate(ALL_VIEWS.items(), 1))), self.action_pick)
+        elif key.startswith("project:"):
+            self.project = key[8:] or None
+            self.filter_text = ""
+            self.select_view("open")
+        elif key.startswith("list:"):
+            self.select_view(key[5:])
+        elif key == "week":
+            rows = [t for t in self.task_index.values() if not self.project or t.project == self.project]
+            self.push_screen(Picker("Week ahead   ·   choose a day", week_choices(rows),
+                                    guard=lambda: access.require(self.config, "Week ahead")), self.action_pick)
+        elif key.startswith("day:"):
+            self.view = "open"
+            self.filter_text = ""
+            self.filter_day = date.fromisoformat(key[4:])
+            self.filter_rows(reset=True)
+        elif key == "activity":
+            rows = [t for t in self.task_index.values() if not self.project or t.project == self.project]
+            opened, overdue, due, done = summary(rows)
+            blocked = sum(t.is_open() and t.status == TodoStatus.BLOCKED for t in rows)
+            mins = sum(max(0, (t.time_estimate or 0) - t.time_spent) for t in rows if t.is_open())
+            self.push_screen(Note("Activity", f"{opened} open     {done} completed\n\n{due} today     "
+                                  f"{overdue} overdue     {blocked} blocked\n\n{mins} estimated minutes left"))
+        elif key in {"plan", "overdue"}:
+            if key == "plan" and (not selected or not selected.is_open()):
+                self.notify("Select an open task first.")
+                return
+            self.push_screen(Reschedule(self.storage, selected if key == "plan" else None, self.project), self.plan_saved)
+        elif key in {"steps", "batch"}:
+            self.push_screen(Batch(self.storage, key == "steps", self.project), self.batch_saved)
+        elif key == "focus":
+            self.push_screen(FocusClock(self.clock, selected))
+        elif key == "board":
+            self.push_screen(Board(self.storage, self.project, selected), self.board_closed)
+        elif key == "plus":
+            from ..cli.membership import describe
+            try:
+                status = describe(access.status())
+            except (TodoCliError, OSError) as error:
+                status = str(error)
+            self.push_screen(Note("Task Zen Plus", status + "\n\n" + access.RETRY +
+                                  "\n\nPlans, trials and restores are managed by Apple.", plus=True))
+        elif key == "start":
+            self.push_screen(Note("Your first minute", "1   Press a, type Buy tea tomorrow at 4 pm #home, then Enter."
+                                  "\n\n2   Press v to choose home. Use ↑ and ↓ to pick a task."
+                                  "\n\n3   Space checks it off. u puts it back. Esc clears a filter."
+                                  "\n\nPress : for every action or ? for the keyboard guide."))
+        elif key in {"add", "search"}:
+            self.action_prompt(key)
+        elif key == "editor":
+            self.action_editor(True)
+        else:
+            commands = {"voice": self.action_speak, "music": self.action_music, "settings": self.action_preferences,
+                        "side": self.action_side, "help": self.action_guide, "undo": self.action_undo}
+            if key in commands:
+                commands[key]()
+
+    def file_result(self, message):
+        if message:
+            self.action_reload()
+            self.notify(message)
+
+    def write_style(self, task, style):
+        if not style:
+            return
+        from ..application.writing import style_task
+        field, kind = style.split(":")
+        try:
+            style_task(self.storage, task.id, task.project, kind, description=field == "Description", expected=task)
+        except (TodoCliError, ValueError, OSError) as error:
+            self.notify(str(error), severity="error")
+            return
+        self.action_reload(task.id)
+        self.notify(f"{field} updated. Press u to undo.")
+
+    def plan_saved(self, count):
+        if count:
+            self.action_reload()
+            self.notify(f"Rescheduled {count}. Press u to undo.")
+
+    def batch_saved(self, item):
+        if item:
+            self.view, self.filter_text, self.filter_day = "open", "", None
+            self.action_reload(item)
+            self.notify("Saved. Press u to undo the batch.")
+
+    def board_closed(self, item):
+        if item:
+            self.filter_text, self.filter_day = "", None
+        self.action_reload(item)
+        if item and (task := self.task_index.get(item)):
+            self.view = "done" if task.completed else "open"
+            self.filter_rows(preferred=item)
+            self.action_editor()
 
     def action_guide(self):
         self.push_screen(KeyGuide())
@@ -610,9 +805,12 @@ class TodoDashboardApp(App[None]):
         if self.mode == "add":
             try:
                 with self.storage.transaction():
-                    task = add_task_from_input(storage=self.storage, config=self.config, input_text=event.value).todo
+                    task = add_task_from_input(storage=self.storage, config=self.config, input_text=event.value, project=self.project).todo
                     self.history.append(OperationRecord.create("add", todo_id=task.id, after=task))
                 preferred = task.project, task.id
+                if self.project and self.project != task.project:
+                    self.project = task.project
+                self.filter_day = None
                 self.view = "open"
                 self.filter_text = ""
             except (TodoCliError, ValueError, OSError) as exc:
@@ -631,6 +829,11 @@ class TodoDashboardApp(App[None]):
         self.update_selection()
 
     def action_back(self):
+        if not self.mode and not self.filter_text:
+            if self.filter_day:
+                self.filter_day = None
+            else:
+                self.project = None
         if self.mode == "search" or self.mode is None:
             self.filter_text = ""
             self.filter_rows()
@@ -683,7 +886,7 @@ class TodoDashboardApp(App[None]):
 
     def action_editor(self, new=False):
         task = (
-            Todo(0, "", project=self.config.default_project, priority=self.config.default_priority)
+            Todo(0, "", project=self.project or self.config.default_project, priority=self.config.default_priority)
             if new
             else self.listing.selected
         )

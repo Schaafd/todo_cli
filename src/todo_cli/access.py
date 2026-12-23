@@ -7,6 +7,7 @@ grant access, and only through its signed expiration date.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -188,9 +189,31 @@ def require_cloud(path: Path) -> None:
 
 def required(config: ConfigModel) -> bool:
     store.check_scope(Path(config.data_dir))
-    return config.task_zen or in_icloud(Path(config.data_dir))
+    path = Path(config.data_dir)
+    if config.task_zen or in_icloud(path):
+        return True
+    local = Path.home() / "Library/Application Support/Task Zen/Local"
+    try:
+        return path.expanduser().resolve().is_relative_to(local.resolve())
+    except (OSError, RuntimeError):
+        raise ValidationError("Can’t verify the workspace path. Choose a folder without file links.") from None
 
 
 def require(config: ConfigModel, feature: str) -> None:
     if required(config) and not plus():
         raise ValidationError(f"{feature} requires Task Zen Plus. Local tasks are safe.", suggestion=RETRY)
+
+
+def profile_home(root: Path) -> Path:
+    """Keep per-device settings, identity and undo outside folders shared with other people."""
+    key = hashlib.sha256(str(root.expanduser().resolve()).encode()).hexdigest()
+    profile = Path.home() / "Library/Application Support/Task Zen/CLI" / key
+    for folder in (profile.parent.parent, profile.parent, profile):
+        require_directory(folder)
+    profile.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return profile
+
+
+def device_state(config: ConfigModel) -> Path:
+    root = Path(config.data_dir)
+    return profile_home(root) if required(config) else root

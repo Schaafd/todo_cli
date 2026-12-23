@@ -59,6 +59,7 @@ from ..validation import (
     validate_task_text,
     validate_todo_id,
 )
+from .companion import open_app
 from .completion import create_completion_group
 from .error_handling import exit_with_error
 from .recurring import (
@@ -136,13 +137,15 @@ COMMAND_CATEGORIES = [
             "projects",
             "search",
             "export",
+            "import",
+            "style",
         ],
     ),
-    ("Views and Planning", ["tui", "dashboard", "board", "week", "recommend", "queries", "recurring"]),
+    ("Views and Planning", ["tui", "dashboard", "board", "week", "batch", "reschedule", "recommend", "queries", "recurring"]),
     ("Organization", ["tag", "ctx", "dep"]),
     ("Focus and Notifications", ["focus", "notify"]),
     ("Integrations", ["mcp", "spotlight", "app-sync", "sync", "calendar", "ai", "voice", "web", "collab"]),
-    ("Maintenance", ["info", "plus", "backup", "doctor", "theme", "completion"]),
+    ("Maintenance", ["info", "plus", "open", "backup", "doctor", "theme", "completion"]),
     ("Advanced", ["analytics", "dashboard-mgr", "demo"]),
 ]
 
@@ -171,6 +174,8 @@ LAZY_COMMANDS = {
     "calendar": ("calendar", "calendar_group", "Manage calendars."),
     "sync": ("calendar", "sync_group", "Manage multi-device synchronization."),
     "export": ("export", "export", "Export tasks to a file."),
+    "import": ("transfer", "import_tasks", "Preview tasks from a file, then add copies."),
+    "style": ("transfer", "style", "Format a task title or description."),
     "notify": ("notifications", "notify", "Manage task notifications."),
 }
 ALIASES = {
@@ -1465,7 +1470,7 @@ def main(ctx, config, verbose, debug, no_banner, plain, no_color):
     ctx.obj["debug"] = debug
     ctx.obj["no_banner"] = no_banner
 
-    if ctx.invoked_subcommand in {"completion", "plus"}:
+    if ctx.invoked_subcommand in {"completion", "plus", "open"}:
         return
 
     from pathlib import Path
@@ -1526,6 +1531,76 @@ def tui():
 
 
 # Add all commands to the main group
+@main.command("batch")
+@click.argument("text", required=False)
+@click.option("--steps", is_flag=True, help="Create a parent with steps instead of unrelated tasks.")
+@click.option("--lines", is_flag=True, help="Keep one line per task without splitting sentences.")
+@click.option("--project", "-p", shell_complete=_complete_projects)
+@click.option("--apply", "save", is_flag=True, help="Save the whole batch. Default is a preview.")
+@click.option("--json", "as_json", is_flag=True)
+def batch(text, steps, lines, project, save, as_json):
+    """Preview a paragraph or read lines from a pipe. Add --apply to save."""
+    from ..application import capture
+    from ..application.task_tools import workspace
+
+    if text is None:
+        if sys.stdin.isatty():
+            raise click.UsageError("Enter a passage or pipe one task per line.")
+        text = sys.stdin.read(64001)
+    if len(text) > 64000:
+        raise ValidationError("Use at most 64,000 characters.")
+    items = [line.strip() for line in text.splitlines() if line.strip()] if lines else capture.split(text, steps=steps)
+    with workspace(get_config()) as data:
+        rows = capture.prepare(data, items, steps=steps, project=project)
+        summary = capture.preview(rows)
+        if save:
+            data.save()
+    if as_json:
+        _json({"rows": summary, "saved": len(rows) if save else 0})
+        return
+    for row in rows:
+        indent = "    " if row.parent_id else ""
+        due = row.due_date.date().isoformat() if row.due_date else ""
+        click.echo(f"{indent}{row.text}  #{row.project}  {due} {schedule_label(row)}".rstrip())
+    click.echo(f"Saved {len(rows)} tasks. Use undo to reverse." if save else "Preview only. Add --apply to save.")
+
+
+@main.command("reschedule")
+@click.argument("task_id", type=click.IntRange(min=1), required=False)
+@click.option("--overdue", is_flag=True, help="Plan every overdue task including elapsed times today.")
+@click.option("--project", "-p", shell_complete=_complete_projects)
+@click.option("--start", type=click.DateTime(formats=["%Y-%m-%d"]), help="Earliest day, in YYYY-MM-DD.")
+@click.option("--fixed", is_flag=True, help="Use the chosen day even if it is crowded.")
+@click.option("--weekdays", is_flag=True, help="Keep automatic suggestions to Monday–Friday.")
+@click.option("--tasks", default=5, type=click.IntRange(1, 50), show_default=True)
+@click.option("--minutes", default=240, type=click.IntRange(15, 1440), show_default=True)
+@click.option("--apply", "save", is_flag=True, help="Save all changes in one undoable operation.")
+@click.option("--json", "as_json", is_flag=True)
+def reschedule(task_id, overdue, project, start, fixed, weekdays, tasks, minutes, save, as_json):
+    """Preview a lighter day for ID or --overdue. Add --apply to save."""
+    from ..application.planner import Capacity, apply, plan
+
+    storage = get_storage()
+    report = plan(storage.get_all_todos(), task_id=task_id, overdue=overdue, project=project,
+                  start=start.date() if start else None, fixed=fixed, capacity=Capacity(tasks, minutes, weekdays))
+    saved = apply(storage, report) if save and report.moves else 0
+    if as_json:
+        _json({**report.preview(), "saved": saved})
+        return
+    if not report.moves:
+        click.echo("No overdue tasks in this selection.")
+        return
+    for move in report.moves:
+        book = report.loads[move.target]
+        description = str(move.task.due_date.date()) if move.task.due_date else "Undated"
+        clock = read_schedule(move.task)[0] or ""
+        click.echo(f"#{move.task.id}  {move.task.text}  {description} → {move.target} {clock}"
+                   f"  ·  {book.count} tasks, {book.minutes} min")
+        for note in move.warnings:
+            click.echo(f"    {note}")
+    click.echo(f"Saved {saved} changes. Use undo to reverse." if save else "Preview only. Add --apply to save.")
+
+
 @main.command("week")
 @click.option("--project", "-p", shell_complete=_complete_projects, help="Filter by project")
 @click.option("--json", "as_json", is_flag=True)
@@ -1564,6 +1639,7 @@ def info(ctx, version):
 
 main.add_command(add)
 main.add_command(quick)
+main.add_command(open_app)
 main.add_command(board)
 main.add_command(dashboard)
 main.add_command(list_todos)

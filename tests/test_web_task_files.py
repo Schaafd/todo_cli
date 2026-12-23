@@ -207,3 +207,27 @@ def test_cli_and_local_web_use_only_the_selected_profile_for_backups(shared_prof
     assert {row["filename"] for row in client.get("/api/backups").json()} == {safety, filename}
     run("backup", "restore", safety, "--force")
     assert "Charge battery" in run("list")
+
+
+def test_companion_board_and_auto_sync_expire_while_running(shared_profile, monkeypatch):
+    run, client, storage = shared_profile
+    run("quick", "Private work")
+    enabled = True
+    monkeypatch.setattr("todo_cli.access.plus", lambda: enabled)
+    storage.config.task_zen = True
+    assert client.get("/api/tasks?board=true").status_code == 200
+    enabled = False
+    locked = client.get("/api/tasks?board=true")
+    assert locked.status_code == 403 and "Private work" not in locked.text
+    assert client.get("/api/tasks").status_code == 200
+    monkeypatch.setattr("todo_cli.access.in_icloud", lambda _: True)
+    for request in [client.get("/api/tasks"), client.post("/api/tasks", json={"title": "Changed"})]:
+        assert request.status_code == 403 and "Private work" not in request.text
+    assert [item.text for item in storage.get_all_todos()] == ["Private work"]
+
+
+def test_local_web_cli_refuses_accidental_public_binding(shared_profile, monkeypatch):
+    import todo_cli.web.server as server
+    monkeypatch.setattr(server, "start_server", lambda **kw: pytest.fail("Allowed network exposure"))
+    result = CliRunner().invoke(main, ["web", "start", "--host", "0.0.0.0"])
+    assert result.exit_code != 0 and "--allow-lan" in result.output

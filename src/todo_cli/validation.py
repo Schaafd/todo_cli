@@ -7,7 +7,27 @@ from .core.errors import ValidationError
 
 MAX_TASK_TEXT_LENGTH = 500
 TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
-CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e]")
+UNSAFE_DISPLAY = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e]")
+
+
+def validate_display(value: object, *, depth: int = 0, _seen: set[int] | None = None) -> None:
+    """Keep multi-line notes and localized text. Reject terminal commands and bidi overrides."""
+    if depth > 32:
+        raise ValidationError("The data has too many nested levels.")
+    if isinstance(value, str):
+        if UNSAFE_DISPLAY.search(value):
+            raise ValidationError("Remove control characters from the file before opening it.")
+    elif isinstance(value, (list, tuple, dict)):
+        if _seen is None:
+            _seen = set()
+        if id(value) in _seen:
+            raise ValidationError("Use plain fields without recursive or shared references.")
+        _seen.add(id(value))
+        for item in value:
+            validate_display(item, depth=depth + 1, _seen=_seen)
+            if isinstance(value, dict):
+                validate_display(value[item], depth=depth + 1, _seen=_seen)
 
 
 def validate_task_text(text: str, *, field_name: str = "task text") -> str:
@@ -49,7 +69,7 @@ def validate_project_name(project_name: Optional[str], *, field_name: str = "pro
         )
     if name in {".", ".."} or "/" in name or "\\" in name or CONTROL_CHARS.search(name):
         raise ValidationError(
-            f"Invalid {field_name} name '{project_name}'.",
+            f"Invalid {field_name} name {project_name!r}.",
             suggestion="Use a single project name, not a path.",
         )
     return name
@@ -65,7 +85,7 @@ def validate_name_token(token: str, *, field_name: str) -> str:
         )
     if not TOKEN_PATTERN.fullmatch(value):
         raise ValidationError(
-            f"Invalid {field_name} '{token}'.",
+            f"Invalid {field_name} {token!r}.",
             suggestion="Use only letters, numbers, underscores, and hyphens.",
         )
     return value

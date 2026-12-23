@@ -24,10 +24,19 @@ def web():
     "--port", default=8000, type=click.IntRange(1, 65535), help="Port to bind the server to", show_default=True
 )
 @click.option("--debug", is_flag=True, help="Enable debug mode with auto-reload")
-def start(host: str, port: int, debug: bool):
+@click.option("--allow-lan", is_flag=True, help="Expose an unauthenticated standalone profile to your trusted network.")
+def start(host: str, port: int, debug: bool, allow_lan: bool):
     """Start the Todo CLI web server."""
 
+    from todo_cli import access
+    from todo_cli.config import get_config
     from todo_cli.web.server import start_server
+
+    if host not in {"127.0.0.1", "::1", "localhost"}:
+        if not allow_lan:
+            raise click.UsageError("Use localhost or explicitly pass --allow-lan. Anyone who connects can change tasks.")
+        if access.required(get_config()):
+            raise click.UsageError("Task Zen workspaces can only be served on localhost.")
 
     # Display startup message
     title = Text("Todo CLI Web Server", style="bold cyan")

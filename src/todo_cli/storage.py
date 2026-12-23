@@ -16,7 +16,7 @@ from .core.errors import StorageError, ValidationError
 from .domain import Priority, Project, Todo, TodoStatus
 from .safe_files import PROJECT_BYTES, read_regular, require_directory, require_regular
 from .utils.datetime import ensure_aware, max_utc, min_utc, now_utc
-from .validation import validate_project_name, validate_removal, validate_todo_id
+from .validation import validate_display, validate_project_name, validate_removal, validate_todo_id
 
 # ID comment handling utilities
 ID_COMMENT_RE = re.compile(r"<!--\s*id\s*:\s*(\d+)\s*-->")
@@ -68,9 +68,11 @@ class TodoMarkdownFormat:
         if "\n" in title or "\r" in title:
             raise ValueError("Task titles must fit on a single line.")
         parts = [_CHECKBOX[todo.status], title, f"<!-- id:{todo.id} -->"]
+        fields = todo.to_dict()
+        validate_display(fields)
         extra = {
             k: v
-            for k, v in todo.to_dict().items()
+            for k, v in fields.items()
             if k not in _INLINE_FIELDS and (v or (k == "time_estimate" and v is not None))
         }
         if todo.energy_level == "medium":
@@ -171,6 +173,7 @@ class TodoMarkdownFormat:
 
         remainder = " ".join(_TOKEN.sub(extract, tokens).split())
         data["text"] = " ".join(filter(None, (text, remainder)))
+        validate_display(data)
         return Todo.from_dict(data)
 
     @staticmethod
@@ -199,6 +202,7 @@ class ProjectMarkdownFormat:
         """Convert project and todos to markdown file with YAML frontmatter."""
         # Create frontmatter
         frontmatter_data = project.to_dict()
+        validate_display(frontmatter_data)
         notes = frontmatter_data.pop("markdown_notes", "")
 
         # Create markdown content
@@ -278,6 +282,8 @@ class ProjectMarkdownFormat:
 
         post = frontmatter.loads(content)
         project_data = dict(post.metadata)
+        validate_display(project_data)
+        validate_display(post.content)
         if (
             not project_data.get("name")
             and filename_project

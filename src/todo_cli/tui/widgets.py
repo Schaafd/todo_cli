@@ -18,6 +18,7 @@ from textual.widgets import Button, Static
 if TYPE_CHECKING:
     from .app import TodoDashboardApp
 
+from ..application.writing import BODY, TITLE, formatted
 from ..domain import Todo
 from ..presentation import MINT, MUTED, ROSE, SKY, task_line
 from .effects import RowResponse
@@ -233,6 +234,12 @@ class KeyGuide(ModalScreen):
                     ("Esc", "Clear filter or go back"),
                     ("s", "Cycle agenda, priority, ID, title and manual order"),
                     ("Shift+↑ / Shift+↓", "Move a task in manual order"),
+                    (": / Ctrl+K", "All actions and getting started"),
+                    ("v", "Choose a project. Esc clears the scope"),
+                    ("Shift+A", "Add several tasks and review before saving"),
+                    ("b / w", "Board / Week ahead"),
+                    ("f", "Focus or break. Space starts or pauses"),
+                    ("y / Shift+Y", "Schedule this task / reschedule overdue"),
                     ("a", "Quick add with natural language"),
                     ("Shift+V", "Speak a task and review the draft"),
                     ("Shift+M", "Play or stop a local soundscape"),
@@ -280,9 +287,9 @@ class DetailScreen(ModalScreen[bool]):
         with Vertical(id="reader"):
             yield Static(Text(f"Task {task.id}   #{task.project}", f"bold {MINT}"))
             with VerticalScroll(id="task-details"):
-                yield Static(Text(task.text, "bold"))
+                yield Static(formatted(task.text, task.custom_fields.get(TITLE)))
                 if task.description:
-                    yield Static(Text("\n" + task.description))
+                    yield Static(Text.assemble("\n", formatted(task.description, task.custom_fields.get(BODY))))
                 for key, label in (
                     ("status", "Status"),
                     ("priority", "Priority"),

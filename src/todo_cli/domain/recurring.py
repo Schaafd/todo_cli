@@ -16,8 +16,9 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import yaml
 
-from ..core.errors import StorageError
-from ..validation import validate_parsed_task
+from ..core.errors import StorageError, ValidationError
+from ..safe_files import PROJECT_BYTES, read_regular, require_regular
+from ..validation import validate_display, validate_parsed_task
 from .todo import Priority, Todo
 
 
@@ -389,10 +390,12 @@ class RecurringTaskManager:
 
     def _load_recurring_tasks(self):
         path = Path(self.recurring_file)
-        if not path.exists():
-            return
         try:
-            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            if require_regular(path, missing=True) is None:
+                return
+            raw, _ = read_regular(path, PROJECT_BYTES)
+            data = yaml.safe_load(raw.decode("utf-8"))
+            validate_display(data)
             if not isinstance(data, dict) or not isinstance(data.get("recurring_tasks"), list):
                 raise ValueError("Expected a list of recurring tasks.")
             for record in data["recurring_tasks"]:
@@ -400,7 +403,7 @@ class RecurringTaskManager:
                 if task.id in self.recurring_tasks:
                     raise ValueError("Duplicate recurring task ID.")
                 self.recurring_tasks[task.id] = task
-        except (yaml.YAMLError, KeyError, ValueError, TypeError, AttributeError) as exc:
+        except (yaml.YAMLError, OSError, ValidationError, RecursionError, KeyError, ValueError, TypeError, AttributeError) as exc:
             raise StorageError(f"Cannot load {path}: {exc}") from exc
 
     def save(self):

@@ -13,7 +13,9 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from ..access import device_state
 from ..config import get_config
+from ..safe_files import PROJECT_BYTES, read_regular, require_regular
 from ..core.errors import StorageError
 from ..domain import Todo
 from ..storage import Storage, write_text_atomic
@@ -455,7 +457,7 @@ class CalendarSync:
     def __init__(self):
         self.config = get_config()
         self.calendars: Dict[str, CalendarAdapter] = {}
-        self.sync_history_file = Path(self.config.data_dir) / "calendar_sync_history.json"
+        self.sync_history_file = device_state(self.config) / "calendar_sync_history.json"
         self.sync_history = self._load_sync_history()
 
         try:
@@ -477,7 +479,7 @@ class CalendarSync:
         path = self.sync_history_file
         if path.exists():
             try:
-                history = json.loads(path.read_text(encoding="utf-8"))
+                history = json.loads(read_regular(path, PROJECT_BYTES)[0])
                 if not isinstance(history["last_sync"], dict) or not isinstance(history["event_mappings"], dict):
                     raise ValueError("Invalid calendar history.")
                 return history
@@ -504,6 +506,7 @@ class CalendarSync:
             path = Path(config.file_path).expanduser().absolute()
             if path.suffix.lower() != ".ics" or path.is_symlink() or path.is_dir():
                 raise ValueError("Choose a regular .ics file.")
+            require_regular(path, missing=True)
             config.file_path = str(path)
         if not adapter.is_available():
             return False

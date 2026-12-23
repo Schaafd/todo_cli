@@ -3,7 +3,6 @@
 import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any, Optional
 from uuid import uuid4
 
@@ -84,7 +83,9 @@ class OperationHistory:
     """Persist and replay reversible operations."""
 
     def __init__(self, config: ConfigModel):
-        self.path = Path(config.data_dir) / "operation_history.json"
+        from ..access import device_state
+
+        self.path = device_state(config) / "operation_history.json"
 
     def append(self, record: OperationRecord) -> None:
         records = self.list_records()

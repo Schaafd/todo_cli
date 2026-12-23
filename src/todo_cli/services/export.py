@@ -9,7 +9,7 @@ import csv
 import json
 import os
 from abc import ABC, abstractmethod
-from datetime import datetime
+from datetime import datetime, time, timedelta
 from enum import Enum
 from html import escape
 from io import StringIO
@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from ..domain import Priority, Todo, TodoStatus
+from ..domain.schedule import read_schedule
 from ..utils.datetime import ensure_aware, now_utc
 
 
@@ -99,113 +100,61 @@ class JSONExporter(BaseExporter):
         return "json"
 
 
+def spreadsheet_field(value: Any) -> Any:
+    """Match the Apple CSV dialect. Quoting alone cannot neutralize formulas."""
+    if isinstance(value, str) and (value.startswith(("\t", "\r", "\n"))
+                                 or value.lstrip().startswith(tuple("=+-@＝＋－＠"))):
+        return "\t" + value
+    return value
+
+
 class CSVExporter(BaseExporter):
-    """Export to CSV format"""
+    """Portable, reversible Task Zen CSV and TSV files."""
+
+    BASIC = ("id", "text", "completed", "project", "priority", "status", "tags", "context",
+             "assignees", "due_date", "created")
+    EXTRA = ("description", "effort", "energy_level", "time_estimate", "time_spent", "progress", "pinned",
+             "waiting_for", "url", "due_time", "reminder_minutes", "completed_date", "modified", "archived",
+             "notes", "parent_id", "depends_on", "start_date", "scheduled_date", "defer_until", "location",
+             "stakeholders", "recurrence")
+
+    @staticmethod
+    def _cell(name: str, value: Any) -> Any:
+        if isinstance(value, list):
+            words = [str(word) for word in value]
+            if (name == "notes" and len(words) != 1) or any(
+                    "," in word or ";" in word or word.startswith("[") or word != word.strip() for word in words):
+                return json.dumps(words, ensure_ascii=False)
+            value = ";".join(words)
+        if isinstance(value, bool):
+            return str(value).lower()
+        return spreadsheet_field(value)
 
     def export_todos(self, todos: List[Todo], **kwargs) -> str:
-        """Export todos to CSV"""
-        include_completed = kwargs.get("include_completed", True)
-        include_metadata = kwargs.get("include_metadata", False)
-        delimiter = kwargs.get("delimiter", ",")
-
-        output = StringIO()
-
-        # Define fields
-        basic_fields = [
-            "id",
-            "text",
-            "completed",
-            "project",
-            "priority",
-            "status",
-            "tags",
-            "context",
-            "assignees",
-            "due_date",
-            "created",
-        ]
-
-        metadata_fields = [
-            "description",
-            "effort",
-            "energy_level",
-            "time_estimate",
-            "time_spent",
-            "progress",
-            "pinned",
-            "waiting_for",
-            "url",
-        ]
-
-        fields = basic_fields + (metadata_fields if include_metadata else [])
-
-        writer = csv.DictWriter(output, fieldnames=fields, delimiter=delimiter)
-        writer.writeheader()
-
+        fields = self.BASIC + (self.EXTRA if kwargs.get("include_metadata", False) else ()) + ("taskzen_csv",)
+        output = StringIO(newline="")
+        writer = csv.writer(output, delimiter=kwargs.get("delimiter", ","), quoting=csv.QUOTE_NONNUMERIC)
+        writer.writerow(fields)
         for todo in todos:
-            if not include_completed and todo.completed:
+            if todo.completed and not kwargs.get("include_completed", True):
                 continue
-
-            row = {
-                "id": todo.id,
-                "text": todo.text,
-                "completed": todo.completed,
-                "project": todo.project,
-                "priority": todo.priority.value if todo.priority else "",
-                "status": todo.status.value if todo.status else "",
-                "tags": ";".join(todo.tags),
-                "context": ";".join(todo.context),
-                "assignees": ";".join(todo.assignees),
-                "due_date": todo.due_date.isoformat() if todo.due_date else "",
-                "created": todo.created.isoformat() if todo.created else "",
-            }
-
-            if include_metadata:
-                row.update(
-                    {
-                        "description": todo.description,
-                        "effort": todo.effort,
-                        "energy_level": todo.energy_level,
-                        "time_estimate": todo.time_estimate or "",
-                        "time_spent": todo.time_spent,
-                        "progress": todo.progress,
-                        "pinned": todo.pinned,
-                        "waiting_for": ";".join(todo.waiting_for) if todo.waiting_for else "",
-                        "url": todo.url or "",
-                    }
-                )
-
-            writer.writerow(row)
-
+            row = todo.to_dict()
+            row["due_date"] = todo.due_date.date().isoformat() if todo.due_date else ""
+            row["due_time"], row["reminder_minutes"] = read_schedule(todo)
+            row["taskzen_csv"] = 1
+            writer.writerow([self._cell(name, row.get(name)) for name in fields])
         return output.getvalue()
 
     def export_projects(self, projects: List[Dict[str, Any]], **kwargs) -> str:
-        """Export projects to CSV"""
-        output = StringIO()
-        delimiter = kwargs.get("delimiter", ",")
-
         if not projects:
             return ""
-
-        # Get all possible fields from projects
-        all_fields: set[str] = set()
+        keys = sorted({key for project in projects for key in project})
+        output = StringIO(newline="")
+        writer = csv.writer(output, delimiter=kwargs.get("delimiter", ","), quoting=csv.QUOTE_NONNUMERIC)
+        writer.writerow([spreadsheet_field(key) for key in keys])
         for project in projects:
-            all_fields.update(project.keys())
-
-        fields = sorted(all_fields)
-        writer = csv.DictWriter(output, fieldnames=fields, delimiter=delimiter)
-        writer.writeheader()
-
-        for project in projects:
-            # Flatten nested dictionaries
-            row = {}
-            for key, value in project.items():
-                if isinstance(value, (list, dict)):
-                    row[key] = json.dumps(value)
-                else:
-                    row[key] = value
-            writer.writerow(row)
-
+            writer.writerow([json.dumps(project[key], ensure_ascii=False) if isinstance(project.get(key), (dict, list))
+                             else spreadsheet_field(project.get(key)) for key in keys])
         return output.getvalue()
 
     def get_file_extension(self) -> str:
@@ -337,7 +286,7 @@ class ICalExporter(BaseExporter):
 
     def export_todos(self, todos: List[Todo], **kwargs) -> str:
         """Export date-based tasks with proper escaping, folding and UTC stamps."""
-        from icalendar import Calendar
+        from icalendar import Alarm, Calendar, vText
         from icalendar import Todo as CalendarTodo
 
         calendar = Calendar()
@@ -348,7 +297,7 @@ class ICalExporter(BaseExporter):
         statuses = {TodoStatus.IN_PROGRESS: "IN-PROCESS", TodoStatus.CANCELLED: "CANCELLED"}
         stamp = now_utc()
         for task in todos:
-            if not task.due_date or (task.completed and not kwargs.get("include_completed", False)):
+            if (not task.due_date and not kwargs.get("portable")) or (task.completed and not kwargs.get("include_completed", False)):
                 continue
             entry = CalendarTodo()
             entry.add("uid", f"todo-{task.id}@todoapp")
@@ -356,7 +305,23 @@ class ICalExporter(BaseExporter):
             entry.add("created", ensure_aware(task.created) or stamp)
             entry.add("last-modified", ensure_aware(task.modified) or stamp)
             entry.add("summary", task.text)
-            entry.add("due", task.due_date.date())
+            entry.add("x-task-zen-project", vText(task.project), encode=False)
+            if task.status == TodoStatus.BLOCKED:
+                entry.add("x-task-zen-blocked", "TRUE")
+            if task.archived:
+                entry.add("x-task-zen-archived", "TRUE")
+            if task.pinned:
+                entry.add("x-task-zen-pinned", "TRUE")
+            if task.due_date:
+                clock, lead = read_schedule(task)
+                day = task.due_date.date()
+                entry.add("due", datetime.combine(day, time.fromisoformat(clock)) if clock else day)
+                if clock and lead is not None:
+                    alert = Alarm()
+                    alert.add("action", "DISPLAY")
+                    alert.add("description", task.text)
+                    alert.add("trigger", timedelta(minutes=-lead), parameters={"RELATED": "END"})
+                    entry.add_component(alert)
             entry.add("priority", priorities[task.priority])
             entry.add("status", "COMPLETED" if task.completed else statuses.get(task.status, "NEEDS-ACTION"))
             if task.completed and task.completed_date:
@@ -365,8 +330,10 @@ class ICalExporter(BaseExporter):
                 entry.add("percent-complete", 100 if task.completed else round(task.progress * 100))
             if task.tags:
                 entry.add("categories", task.tags)
-            if task.description or task.notes:
-                entry.add("description", "\n".join(filter(None, [task.description, *task.notes])))
+            if task.description:
+                entry.add("description", task.description)
+            for note in task.notes:
+                entry.add("x-task-zen-note", vText(note), encode=False)
             calendar.add_component(entry)
         return calendar.to_ical().decode("utf-8")
 

@@ -15,7 +15,7 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from .. import __version__, access
-from ..application import task_reports, task_schedules
+from ..application import planner, task_reports, task_schedules
 from ..application.task_focus import LocalFocus
 from ..application.task_tools import (
     Data,
@@ -296,8 +296,38 @@ def build_server(config: ConfigModel, *, read_only: bool = False) -> FastMCP:
         with workspace(config) as data:
             return task_schedules.occurrences(data, days)
 
+    def preview_plan(data, task_id, overdue, project, start, fixed, weekdays, tasks, minutes):
+        report = planner.plan(
+            data.tasks, task_id=task_id, overdue=overdue, project=project, start=start, fixed=fixed,
+            capacity=planner.Capacity(tasks, minutes, weekdays),
+        )
+        if len(report.moves) > 200:
+            raise ValidationError("Review up to 200 tasks here. Choose a project or use the dashboard for larger plans.")
+        return report
+
+    @server.tool(annotations=READ)
+    def preview_reschedule(
+        task_id: TaskID | None = None, overdue: bool = False, project: str | None = None,
+        start: date | None = None, fixed: bool = False, weekdays: bool = False, tasks: int = 5, minutes: int = 240,
+    ) -> Data:
+        """Review one open task or all overdue tasks. Show every move and warning before applying this revision."""
+        with workspace(config) as data:
+            return preview_plan(data, task_id, overdue, project, start, fixed, weekdays, tasks, minutes).preview()
+
     if read_only:
         return server
+
+    @server.tool(annotations=CHANGE)
+    def apply_reschedule(
+        revision: str, task_id: TaskID | None = None, overdue: bool = False, project: str | None = None,
+        start: date | None = None, fixed: bool = False, weekdays: bool = False, tasks: int = 5, minutes: int = 240,
+    ) -> Data:
+        """Apply the user's reviewed preview with the same inputs. A changed plan requires a new preview."""
+        with workspace(config) as data:
+            report = preview_plan(data, task_id, overdue, project, start, fixed, weekdays, tasks, minutes)
+            if not report.moves or report.revision != revision:
+                raise ValidationError("Preview your schedule again before applying it.")
+            return {"saved": planner.apply(data.storage, report)}
 
     @server.tool(annotations=ADD)
     def create_project(name: str) -> Data:

@@ -6,6 +6,7 @@ for seamless multi-device todo management.
 
 import json
 import os
+import re
 import subprocess
 import uuid
 from dataclasses import dataclass
@@ -14,7 +15,9 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from .. import access
 from ..config import get_config
+from ..safe_files import WORKSPACE_BYTES, read_regular, require_directory, require_regular
 from ..core.errors import StorageError
 from ..domain import Todo
 from ..storage import Storage, write_text_atomic
@@ -199,14 +202,24 @@ class LocalFileAdapter(SyncAdapter):
         if not self.config.sync_path:
             return False
 
-        sync_dir = Path(self.config.sync_path)
+        sync_dir = self.directory
         return sync_dir.is_dir() or (not sync_dir.exists() and sync_dir.parent.is_dir())
 
     @property
     def directory(self) -> Path:
         if not self.config.sync_path:
             raise ValueError("No sync folder configured.")
-        return Path(self.config.sync_path)
+        folder = Path(self.config.sync_path)
+        access.require_cloud(folder)
+        require_directory(folder)
+        return folder
+
+    def _file(self, filename: str) -> Path:
+        if not re.fullmatch(r"[A-Za-z0-9_-]+\.json", filename):
+            raise StorageError("Expected a task snapshot filename.")
+        path = self.directory / filename
+        require_regular(path, missing=True)
+        return path
 
     def upload_data(self, data: str, filename: str) -> bool:
         """Save data to local file"""
@@ -214,7 +227,9 @@ class LocalFileAdapter(SyncAdapter):
             sync_path = self.directory
             sync_path.mkdir(parents=True, exist_ok=True)
 
-            file_path = sync_path / filename
+            file_path = self._file(filename)
+            if len(data.encode()) > WORKSPACE_BYTES:
+                raise StorageError("The snapshot is too large to sync safely.")
             write_text_atomic(file_path, data)
 
             return True
@@ -225,12 +240,9 @@ class LocalFileAdapter(SyncAdapter):
     def download_data(self, filename: str) -> Optional[str]:
         """Read data from local file"""
         try:
-            file_path = self.directory / filename
-            if file_path.is_symlink():
-                raise StorageError("Refusing to follow a device file symlink.")
+            file_path = self._file(filename)
             if file_path.exists():
-                with open(file_path, "r", encoding="utf-8") as f:
-                    return f.read()
+                return read_regular(file_path, WORKSPACE_BYTES)[0].decode("utf-8")
             return None
         except Exception as e:
             print(f"Error downloading from local file: {e}")
@@ -249,7 +261,7 @@ class LocalFileAdapter(SyncAdapter):
     def delete_file(self, filename: str) -> bool:
         """Delete file from sync directory"""
         try:
-            file_path = self.directory / filename
+            file_path = self._file(filename)
             if file_path.exists():
                 file_path.unlink()
             return True
@@ -263,7 +275,8 @@ class GitAdapter(LocalFileAdapter):
 
     def _git(self, *args):
         result = subprocess.run(
-            ["git", "-C", str(self.directory), *args],
+            ["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
+             "-C", str(self.directory), *args],
             capture_output=True,
             text=True,
             timeout=30,
@@ -288,8 +301,6 @@ class GitAdapter(LocalFileAdapter):
         return self._git("ls-files", "--", "todos_*.json").splitlines()
 
     def _publish(self, filename: str, data: str | None) -> bool:
-        import re
-
         if not re.fullmatch(r"todos_[A-Za-z0-9_-]+\.json", filename):
             raise StorageError("Expected a task snapshot filename.")
         branch = self._git("symbolic-ref", "--short", "HEAD")
@@ -327,7 +338,9 @@ class SyncManager:
         self.adapter: Optional[SyncAdapter] = None
 
         # Sync state files
-        self.sync_dir = Path(self.config_obj.data_dir) / "sync"
+        access.require_cloud(Path(self.config_obj.data_dir))
+        self.sync_dir = access.device_state(self.config_obj) / "sync"
+        require_directory(self.sync_dir)
         self.sync_dir.mkdir(parents=True, exist_ok=True)
 
         self.sync_history_file = self.sync_dir / "sync_history.json"
@@ -345,8 +358,8 @@ class SyncManager:
 
     def _load_or_create_device_id(self) -> str:
         """Fail closed if the file is damaged instead of creating a second identity."""
-        if self.device_id_file.exists():
-            device_id = self.device_id_file.read_text(encoding="utf-8").strip()
+        if require_regular(self.device_id_file, missing=True):
+            device_id = read_regular(self.device_id_file, 4096)[0].decode("utf-8").strip()
             if not device_id or not all(c.isalnum() or c in "-_" for c in device_id):
                 raise StorageError(f"Invalid device ID in {self.device_id_file}.")
             return device_id
@@ -358,8 +371,7 @@ class SyncManager:
         """Load sync history from file"""
         if self.sync_history_file.exists():
             try:
-                with open(self.sync_history_file, "r") as f:
-                    data = json.load(f)
+                data = json.loads(read_regular(self.sync_history_file, WORKSPACE_BYTES)[0])
                 return [SyncEvent.from_dict(event) for event in data]
             except (ValueError, KeyError, TypeError) as exc:
                 raise StorageError(f"Cannot read {self.sync_history_file}: {exc}") from exc
@@ -373,8 +385,7 @@ class SyncManager:
         """Load pending conflicts from file"""
         if self.conflicts_file.exists():
             try:
-                with open(self.conflicts_file, "r") as f:
-                    data = json.load(f)
+                data = json.loads(read_regular(self.conflicts_file, WORKSPACE_BYTES)[0])
                 conflicts = []
                 for conflict_data in data:
                     local_todo = None
@@ -404,6 +415,8 @@ class SyncManager:
 
     def configure_sync(self, sync_config: SyncConfig) -> bool:
         """Configure synchronization settings"""
+        if sync_config.sync_path:
+            access.require_cloud(Path(sync_config.sync_path))
         self.sync_config = sync_config
 
         # Create appropriate adapter
@@ -579,6 +592,9 @@ class SyncManager:
             print("Sync not configured")
             return False
 
+        access.require_cloud(Path(self.config_obj.data_dir))
+        if self.sync_config.sync_path:
+            access.require_cloud(Path(self.sync_config.sync_path))
         if not self.sync_config.enabled:
             print("Sync is disabled")
             return False

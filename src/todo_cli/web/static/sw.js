@@ -2,7 +2,7 @@
  * Cache interface assets only. A port can serve different profiles in turn.
  * Never answer a task request from another workspace or replay a write.
  */
-const CACHE_VERSION = '1.3.0';
+const CACHE_VERSION = '1.4.0';
 const CACHE_NAME = 'todo-cli-static-v' + CACHE_VERSION;
 const STATIC_RESOURCES = [
     '/static/css/main.css',

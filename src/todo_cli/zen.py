@@ -1,6 +1,5 @@
 """The todo-zen entry point runs the same CLI in an isolated iCloud Drive profile."""
 
-import hashlib
 import os
 import sys
 import tempfile
@@ -13,6 +12,7 @@ from .core.errors import TodoCliError
 from .safe_files import PROJECT_BYTES, WORKSPACE_BYTES, read_regular, require_directory, require_regular
 
 HELP = """todo-zen --local tui           Start a local Task Zen workspace for free
+todo-zen open today             Go to Today in the installed Mac app
 todo-zen plus                   Check your desktop plan
 todo-zen plus import FILE       Verify a purchase file from the app
 todo-zen --init                 Create an empty Task Zen folder in iCloud Drive
@@ -82,11 +82,7 @@ def _new(root: Path, source: Path | None) -> None:
 def profile(root: Path) -> Path:
     _check_pages(root)
     root = root.resolve(strict=True)
-    key = hashlib.sha256(str(root).encode()).hexdigest()
-    local = Path.home() / "Library/Application Support/Task Zen/CLI" / key
-    for path in (local.parent.parent, local.parent, local):
-        require_directory(path)
-    local.mkdir(mode=0o700, parents=True, exist_ok=True)
+    local = access.profile_home(root)
     config = local / "config.yaml"
     if config.is_symlink():
         raise ValueError("Choose an ordinary local profile.")
@@ -120,6 +116,11 @@ def main() -> None:
         from . import __version__
 
         print(f"todo-zen, version {__version__}")
+        return
+    if args[:1] == ["open"]:
+        from .cli.companion import open_app
+
+        open_app.main(args=args[1:], prog_name="todo-zen open")
         return
     if args[:1] == ["plus"]:
         from .cli.membership import plus_group

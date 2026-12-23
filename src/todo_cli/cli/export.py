@@ -28,7 +28,7 @@ def get_storage() -> Storage:
 
 @click.command()
 @click.argument(
-    "format_type", type=click.Choice(["json", "csv", "markdown", "md", "html", "pdf", "ical", "yaml", "tsv"])
+    "format_type", type=click.Choice(["json", "csv", "markdown", "md", "txt", "html", "pdf", "ical", "ics", "yaml", "tsv"])
 )
 @click.option("--output", "-o", help="Output file path (auto-generated if not specified)")
 @click.option("--project", "-p", help="Export specific project only")
@@ -61,6 +61,8 @@ def export(
             "tsv": ExportFormat.TSV,
             "markdown": ExportFormat.MARKDOWN,
             "md": ExportFormat.MARKDOWN,
+            "txt": ExportFormat.MARKDOWN,
+            "ics": ExportFormat.ICAL,
             "html": ExportFormat.HTML,
             "pdf": ExportFormat.PDF,
             "ical": ExportFormat.ICAL,
@@ -79,7 +81,7 @@ def export(
         selected = [
             t
             for t in rows
-            if (include_completed or not t.completed) and (export_format != ExportFormat.ICAL or t.due_date)
+            if (include_completed or not t.completed) and (format_type != "ical" or t.due_date)
         ]
         if not selected:
             click.echo(
@@ -90,7 +92,7 @@ def export(
         if not output:
             project_name = project or "all_projects"
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            extension = export_manager.get_file_extension(export_format)
+            extension = format_type if format_type in {"txt", "ics"} else export_manager.get_file_extension(export_format)
             output = f"todo_export_{project_name}_{timestamp}.{extension}"
 
         destination = Path(output).expanduser().absolute()
@@ -100,15 +102,33 @@ def export(
             raise TodoCliError(f"{destination} already exists.", suggestion="Use another filename or --force.")
         if destination.resolve().is_relative_to((Path(config.data_dir) / "projects").resolve()):
             raise TodoCliError("Export outside the live projects directory.")
-        export_manager.export_todos(
-            selected,
-            export_format,
-            output_path=str(destination),
-            include_completed=include_completed,
-            include_metadata=include_metadata,
-            project_name=title,
-            group_by_project=group_by_project,
-        )
+        from .. import access
+        from ..application.transfer import checklist, portable
+        from ..storage import write_text_atomic
+
+        # A launcher can run the extension's default handler. Keep automatic
+        # opening limited to a matching file type and an explicit request.
+        if open_after:
+            allowed = {format_type, export_manager.get_file_extension(export_format)}
+            if format_type == "txt":
+                allowed = {"txt"}
+            if destination.suffix.lower().removeprefix(".") not in allowed:
+                raise TodoCliError("Choose a matching file extension to open this report automatically.")
+        if access.required(config):
+            selected = [portable(t) for t in selected]
+        if format_type == "txt" or (format_type in {"md", "markdown"} and access.required(config) and include_metadata):
+            write_text_atomic(destination, checklist(selected, plain=format_type == "txt"))
+        else:
+            export_manager.export_todos(
+                selected,
+                export_format,
+                output_path=str(destination),
+                include_completed=include_completed,
+                include_metadata=include_metadata,
+                project_name=title,
+                group_by_project=group_by_project,
+                portable=format_type == "ics",
+            )
         completed = sum(t.completed for t in selected)
         late = sum(t.is_overdue() for t in selected)
         click.echo(f"Exported {format_type.upper()} to {destination} ({destination.stat().st_size:,} bytes)")

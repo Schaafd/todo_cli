@@ -8,6 +8,7 @@ from uuid import NAMESPACE_URL, uuid5
 from icalendar import Calendar, Event
 
 from ..domain import Todo
+from ..safe_files import PROJECT_BYTES, read_regular, require_regular
 from ..storage import Storage, write_text_atomic
 from ..utils.datetime import ensure_aware, now_utc
 from ..validation import validate_task_text
@@ -17,8 +18,9 @@ from .calendar_integration import ConflictResolution, SyncDirection
 def _calendar(path: Path, importing: bool) -> Calendar:
     if path.is_symlink() or path.suffix.lower() != ".ics":
         raise ValueError("Use a regular .ics calendar file.")
-    if path.exists() and path.stat().st_size:
-        data = Calendar.from_ical(path.read_bytes())
+    info = require_regular(path, missing=True)
+    if info is not None and info.st_size:
+        data = Calendar.from_ical(read_regular(path, PROJECT_BYTES)[0])
         if data.name != "VCALENDAR" or data.errors:
             raise ValueError(f"Invalid calendar in {path}.")
         return data
@@ -86,10 +88,20 @@ def _event_hash(event) -> str:
 def sync_file(storage: Storage, config, mappings: dict, eligible) -> tuple[int, int]:
     """Reconcile by UID. Do not trust external numeric task IDs or delete unrelated events."""
     path = Path(config.file_path)
+    def revision():
+        info = require_regular(path, missing=True)
+        return (info.st_ino, info.st_mtime_ns, info.st_size) if info else None
+
+    original = revision()
     data = _calendar(path, config.sync_direction == SyncDirection.IMPORT_ONLY)
 
     def save(_events):
-        write_text_atomic(path, data.to_ical().decode("utf-8"))
+        content = data.to_ical()
+        if len(content) > PROJECT_BYTES:
+            raise ValueError("The combined calendar exceeds 16 MB.")
+        if revision() != original:
+            raise ValueError("The calendar changed during sync. Review it and retry.")
+        write_text_atomic(path, content.decode("utf-8"))
 
     return reconcile_events(storage, config, mappings, eligible, data, save)
 

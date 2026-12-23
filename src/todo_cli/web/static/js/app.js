@@ -23,6 +23,11 @@ class TodoApp {
     async init() {
         this.setupEventListeners();
         ui.setupKeyboardShortcuts();
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && document.getElementById('board-view')?.classList.contains('active')) {
+                this.loadBoardData();
+            }
+        });
         
         // Load initial data
         await this.loadInitialData();
@@ -529,7 +534,7 @@ class TodoApp {
             // Filter out any null/invalid tasks
             this.tasks = this.tasks.filter(task => task && task.id);
             this.renderTasks();
-            if (document.getElementById('board-view')?.classList.contains('active')) this.renderBoard(this.tasks);
+            if (document.getElementById('board-view')?.classList.contains('active')) await this.loadBoardData();
             
         } catch (error) {
             console.error('Failed to load tasks:', error);
@@ -599,9 +604,14 @@ class TodoApp {
 
     async loadBoardData() {
         try {
-            const tasks = await api.getTasks(this.currentFilters);
+            const tasks = await api.getTasks({...this.currentFilters, board: true});
             this.renderBoard(tasks);
         } catch (error) {
+            if (error.status === 403) {
+                this.renderBoard([]);
+                ui.showError(error.message);
+                return;
+            }
             console.error('Failed to load board data:', error);
             
             if (typeof notifications !== 'undefined') {

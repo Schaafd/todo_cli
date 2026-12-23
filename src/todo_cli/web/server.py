@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, StrictInt
 import uvicorn
 
 # Import Todo CLI components
+from todo_cli import access
 from todo_cli.config import Config, get_config, load_config
 from todo_cli.application.task_schedule import schedule_response, update_schedule
 from todo_cli.storage import Storage
@@ -128,11 +129,20 @@ class ErrorResponse(BaseModel):
     instance: str
 
 
+def _workspace_access() -> None:
+    """Long-running servers must recheck cloud eligibility on each request."""
+    try:
+        access.require_cloud(Path(get_config().data_dir))
+    except ValidationError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
 # Initialize FastAPI app
 app = FastAPI(
     title="Todo CLI Web API",
     description="REST API for Todo CLI PWA",
-    version="1.0.0"
+    version="1.0.0",
+    dependencies=[Depends(_workspace_access)],
 )
 
 app.add_middleware(LocalBrowserPolicy)
@@ -292,10 +302,16 @@ async def get_tasks(
     project: Optional[str] = None,
     status: Optional[str] = None,
     search: Optional[str] = None,
+    board: bool = False,
     storage=Depends(get_todo_storage),
     query_engine=Depends(get_query_engine)
 ):
     """Get all tasks with optional filtering."""
+    if board:
+        try:
+            access.require(storage.config, "Boards")
+        except ValidationError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
     if status and status not in {state.value for state in TodoStatus}:
         raise HTTPException(status_code=422, detail="Unknown status")
     try:
@@ -1109,8 +1125,15 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
         while True:
             data = await websocket.receive_text()
             try:
+                _workspace_access()
+            except HTTPException:
+                await websocket.close(code=1008)
+                break
+            try:
                 msg = json.loads(data)
             except json.JSONDecodeError:
+                continue
+            if not isinstance(msg, dict):
                 continue
             action = msg.get("action")
             if action == "subscribe":
@@ -1132,8 +1155,8 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
             elif action == "ping":
                 await websocket.send_text(json.dumps({"type": "pong"}))
     except WebSocketDisconnect:
-        await realtime_manager.disconnect(connection_id)
-    except Exception:
+        pass
+    finally:
         await realtime_manager.disconnect(connection_id)
 
 

@@ -17,9 +17,11 @@ from typing import Any, Dict, List, Optional
 
 import yaml
 
-from ..core.errors import StorageError
+from ..core.errors import StorageError, ValidationError
+from ..safe_files import PROJECT_BYTES, read_regular, require_regular
 from ..domain import Todo, TodoStatus
 from ..storage import write_text_atomic
+from ..validation import validate_display
 
 FIELD_NAMES = {
     "tag": "tags",
@@ -603,10 +605,12 @@ class QueryEngine:
     def _load_saved_queries(self):
         """Load saved queries from file"""
         path = Path(self.queries_file)
-        if not path.exists():
-            return
         try:
-            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            if require_regular(path, missing=True) is None:
+                return
+            raw, _ = read_regular(path, PROJECT_BYTES)
+            data = yaml.safe_load(raw.decode("utf-8"))
+            validate_display(data)
             if data is None:
                 return
             if not isinstance(data, dict) or not all(
@@ -614,7 +618,7 @@ class QueryEngine:
             ):
                 raise ValueError("Expected a mapping of names to query strings.")
             self.saved_queries = data
-        except (yaml.YAMLError, ValueError) as exc:
+        except (yaml.YAMLError, OSError, ValidationError, RecursionError, ValueError) as exc:
             raise StorageError(f"Cannot load {path}: {exc}") from exc
 
     def _save_queries_to_file(self):

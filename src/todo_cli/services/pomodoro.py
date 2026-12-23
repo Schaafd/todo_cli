@@ -12,8 +12,10 @@ from typing import Any, Dict, List, Optional
 
 from filelock import FileLock, Timeout
 
-from ..core.errors import StorageError
+from ..core.errors import StorageError, ValidationError
+from ..safe_files import PROJECT_BYTES, read_regular, require_regular
 from ..storage import write_text_atomic
+from ..validation import validate_display
 
 
 class TimerState(Enum):
@@ -231,12 +233,13 @@ class PomodoroTimer:
     def _load_history(self, *, strict=False):
         """Load session history from file."""
         self.history = []
-        if self.history_file.exists():
+        if self.history_file.exists() or self.history_file.is_symlink():
             try:
-                with self.history_file.open(encoding="utf-8") as f:
-                    data = json.load(f)
-                    if not isinstance(data, list):
-                        raise ValueError("Expected an array of sessions.")
+                raw, _ = read_regular(self.history_file, PROJECT_BYTES)
+                data = json.loads(raw.decode("utf-8"))
+                validate_display(data)
+                if not isinstance(data, list):
+                    raise ValueError("Expected an array of sessions.")
                 for item in data:
                     session = PomodoroSession(
                         task_id=item.get("task_id"),
@@ -253,7 +256,7 @@ class PomodoroTimer:
                     if item.get("ended_at"):
                         session.ended_at = datetime.fromisoformat(item["ended_at"])
                     self.history.append(session)
-            except (ValueError, TypeError, OSError, AttributeError) as exc:
+            except (ValueError, TypeError, OSError, AttributeError, ValidationError, RecursionError) as exc:
                 self.history = []
                 if strict:
                     raise StorageError(f"Could not load timer history at {self.history_file}: {exc}") from exc
@@ -262,9 +265,16 @@ class PomodoroTimer:
         """Only lock while recording. Other timers can run concurrently."""
         self.data_dir.mkdir(parents=True, exist_ok=True)
         try:
-            with FileLock(str(self.history_file) + ".lock", timeout=5):
+            lock = Path(str(self.history_file) + ".lock")
+            require_regular(lock, missing=True)
+            with FileLock(str(lock), timeout=5):
                 self._load_history(strict=True)
                 self.history.append(session)
-                write_text_atomic(self.history_file, json.dumps([s.to_dict() for s in self.history], indent=2))
+                serialized = json.dumps([s.to_dict() for s in self.history], indent=2)
+                if len(serialized.encode()) > PROJECT_BYTES:
+                    raise StorageError("Archive timer history before starting another session.")
+                write_text_atomic(self.history_file, serialized)
+        except (ValueError, OSError) as exc:
+            raise StorageError("Cannot safely record timer history.") from exc
         except Timeout as exc:
             raise StorageError("Timer history is busy.") from exc

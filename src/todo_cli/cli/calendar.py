@@ -9,6 +9,7 @@ from pathlib import Path
 import click
 
 from ..config import get_config
+from ..safe_files import read_regular
 from ..storage import Storage, write_text_atomic
 from ..sync import ConflictStrategy, SyncConfig, SyncManager, SyncProvider, SyncStatus
 from ..sync.calendar_integration import CalendarConfig, CalendarSync, CalendarType, ConflictResolution, SyncDirection
@@ -24,6 +25,31 @@ def register_cli_commands(cli):
 def calendar_group():
     """Calendar integration command group"""
     pass
+
+
+@calendar_group.command("event")
+@click.argument("task_id", type=click.IntRange(min=1))
+@click.option("-p", "--project")
+@click.option("-o", "--output", type=click.Path(dir_okay=False, path_type=Path))
+@click.option("--open-after", is_flag=True, help="Open the new .ics with your calendar app to review it.")
+def event(task_id, project, output, open_after):
+    """Create a calendar block with the task title. It stays independent of the task."""
+    from ..application.handoff import create_copy, event as calendar_event
+    from ..application.task_set import TaskSet
+
+    path = (output or Path(f"task-{task_id}.ics")).expanduser().absolute()
+    if path.suffix.lower() != ".ics":
+        raise click.UsageError("Use an .ics file for a calendar event.")
+    task = TaskSet(Storage(get_config())).require(task_id, project)
+    try:
+        create_copy(path, calendar_event(task))
+    except FileExistsError as exc:
+        raise click.ClickException("That file exists. Pick a new path with --output.") from exc
+    except (OSError, ValueError) as exc:
+        raise click.ClickException("Could not create the calendar event. Check the destination.") from exc
+    click.echo(f"Open {path} in Calendar to review and save the event.")
+    if open_after and click.launch(str(path)) != 0:
+        raise click.ClickException("The event was saved. Open it in Calendar manually.")
 
 
 @calendar_group.command(name="list", help="List configured calendars")
@@ -168,7 +194,7 @@ def _sync_manager():
     path = manager.sync_dir / "device_sync.json"
     if path.is_file():
         try:
-            manager.configure_sync(SyncConfig.from_dict(json.loads(path.read_text(encoding="utf-8"))))
+            manager.configure_sync(SyncConfig.from_dict(json.loads(read_regular(path, 1024 * 1024)[0])))
         except (KeyError, TypeError, ValueError) as exc:
             raise click.ClickException(f"Invalid device sync settings in {path}: {exc}") from exc
     return manager
@@ -193,7 +219,7 @@ def sync_group():
 )
 def sync_setup(provider, path, auto, conflicts):
     """Set up synchronization"""
-    sync_manager = _sync_manager()
+    sync_manager = SyncManager(Storage(get_config()))
 
     # Create sync config
     sync_config = SyncConfig(

@@ -70,3 +70,49 @@ DisplaySettings, SpeakTask, Soundscapes { align: center middle; background: #050
 #speech-dialog { height: auto; }
 #sound-dialog { height: 22; }
 #speech-hint { height: auto; margin: 1 0; }
+
+/* Keyboard workspace overlays. Narrow terminals keep every action reachable. */
+Picker, Board, FocusClock, Reschedule, Batch, Note, Exchange {
+    align: center middle;
+    background: #050b15 72%;
+}
+.zen-card {
+    width: 82;
+    max-width: 100%;
+    height: 30;
+    max-height: 100%;
+    border: round #427f88;
+    padding: 0 1;
+    background: #132237;
+}
+.zen-title { height: 2; padding: 0 1; content-align: left middle; }
+.zen-card .zen-foot { height: auto; color: #bbd1e5; background: #1b3248; padding: 0 1; }
+.zen-card .zen-meta, #passage-tip { height: 1; color: #b3c6e0; }
+.zen-card OptionList { height: 1fr; background: #101c2e; border: none; }
+.zen-card OptionList > .option-list--option { padding: 0 1; }
+.zen-card OptionList > .option-list--option-highlighted {
+    color: #f7ffff; background: #245861; text-style: bold;
+}
+.zen-card Input { background: #0e192a; border: tall #34516a; }
+.zen-card Input:focus { border: tall #63e6cb; }
+.zen-card TextArea { height: 1fr; background: #101c2e; border: tall #4a90a7; }
+.zen-inputs { height: 3; }
+#earliest { width: 16; }
+#capacity, #minutes { width: 12; }
+.zen-card #plan-rows > .option-list--option { padding: 0 1 1 1; }
+.zen-card.note { height: 20; width: 68; }
+.zen-card.note VerticalScroll { padding: 0 1; }
+.zen-card.timer-card { width: 54; height: 15; align: center middle; }
+.timer-card Static { text-align: center; width: 100%; }
+#timer-arc { height: 2; }
+#timer-toggle { width: 28; height: 3; margin-bottom: 1; background: #216c69; color: #edffff; }
+#timer-tips { height: 2; }
+.zen-card.board-card { width: 98%; height: 95%; }
+#board-columns { height: 1fr; }
+#board-columns .board-col { width: 1fr; border: round #304969; height: 1fr; }
+#board-columns .board-col:focus { border: round #63e6cb; }
+#board-columns OptionList > .option-list--option { padding: 0 1 1 1; }
+
+#timer-center { height: 4; align: center top; }
+#board-columns OptionList:blur > .option-list--option-highlighted { background: #101c2e; text-style: none; }
+#board-columns OptionList:focus > .option-list--option-highlighted { background: #245861; }

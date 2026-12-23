@@ -410,7 +410,7 @@ def summary(rows: list[Todo]) -> Data:
 
 def check_workspace(config: ConfigModel) -> None:
     """A running client cannot switch roots or follow project-file symlinks."""
-    from ..access import require_cloud
+    from ..access import device_state, require_cloud
 
     require_cloud(Path(config.data_dir))
     root = Path(config.data_dir)
@@ -420,7 +420,7 @@ def check_workspace(config: ConfigModel) -> None:
         pages,
         Path(config.backup_dir),
         root / "saved_queries.yaml",
-        root / "operation_history.json",
+        device_state(config) / "operation_history.json",
         root / "recurring_tasks.yaml",
         root / "pomodoro_history.json",
         root / "pomodoro_history.json.lock",
