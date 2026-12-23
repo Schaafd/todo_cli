@@ -160,6 +160,14 @@ List, search and show support plain text and JSON. Use `--plain` to avoid trunca
 
 Exports support JSON, YAML, CSV, TSV, Markdown (`md`), HTML, PDF and iCalendar. Use `-p` for one project. An existing report needs `--force` to replace it. Keep exports outside the live projects folder. Use JSON or YAML with default metadata to retain all task fields. For spreadsheet imports treat title and notes columns as text. PDF uses a limited built-in character set. HTML keeps Unicode. The iCal export writes dated VTODO records. [Calendar sync](CALENDAR_SYNC.md) works with VEVENT records instead.
 
+## Pair Apple Reminders on a Mac
+
+Use one bridge per list. If you already paired a project in the Apple app, keep that connection and skip these commands. Running both bridges against one list can create duplicates.
+
+To use only the Mac connector, start with a spare list and a backed-up local project. Run `todo-zen --local app-sync setup apple_reminders --interactive --no-auto-sync --conflict-strategy manual`. Allow access in macOS if prompted. Pair a single project with that list. Each list must have a unique name. Check the selections before running `todo-zen --local app-sync sync apple_reminders`, which can change both sides. Review unresolved items with `todo-zen --local app-sync conflicts`.
+
+When you pair projects the connector syncs only those pairs. With no pairs, it uses the selected default list, Inbox and the local project named after that list. Keep other projects separate. Completed items can be included during setup. A failed read stops the transfer. Existing unselected links stay untouched. To pause this connector, run `todo-zen --local app-sync disable apple_reminders`.
+
 ## Back up and restore
 
 ```sh

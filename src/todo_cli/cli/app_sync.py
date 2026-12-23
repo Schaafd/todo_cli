@@ -610,7 +610,10 @@ async def _setup_apple_reminders(
         if lists:
             console.print("[cyan]Default List for New Todos:[/cyan]")
             list_choices = list(lists.keys())
-            default_list = Prompt.ask("Select default list for new todos", choices=list_choices, default="Reminders")
+            default_list = Prompt.ask(
+                "Select the list for Inbox when no projects are paired", choices=list_choices,
+                default="Reminders" if "Reminders" in list_choices else list_choices[0],
+            )
             config.set_setting("default_list_name", default_list)
 
         console.print("")
@@ -625,7 +628,7 @@ async def _setup_apple_reminders(
         if not skip_mapping and lists:
             console.print("[bold yellow]📍 Project Mapping Setup[/bold yellow]")
             console.print("Map your local todo projects to Apple Reminders lists.")
-            console.print("This ensures todos are organized correctly in both places.")
+            console.print("Only paired projects and lists will sync. Use one list for each project.")
             console.print("")
 
             # Get local projects
@@ -647,6 +650,8 @@ async def _setup_apple_reminders(
     # Save configuration
     await _save_sync_config(config)
 
+    if not config.project_mappings:
+        console.print("Only Inbox and the project named for the selected default list will sync with that list.")
     console.print("[green]✅ Apple Reminders setup completed successfully![/green]")
     return True
 
@@ -667,7 +672,7 @@ async def _setup_apple_reminders_mapping(config: AppSyncConfig, local_projects: 
         console.print(f"[bold]Local Project: [cyan]{local_project}[/cyan][/bold]")
 
         if Confirm.ask(f"Map '{local_project}' to a Reminders list?", default=True):
-            list_choices = list(apple_lists.keys())
+            list_choices = [name for name in apple_lists if name not in config.project_mappings.values()]
             list_choices.append("skip")
 
             selected_list = Prompt.ask(

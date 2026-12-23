@@ -361,7 +361,9 @@ class SyncAdapter(ABC):
             operation: Type of operation (create, update, delete, etc.)
             details: Additional details about the operation
         """
-        self.logger.info(f"{self.provider_name} sync - {operation}: {details}")
+        # External IDs, response bodies and task text stay out of logs.
+        action = operation if operation in {"create", "update", "delete", "pull", "push"} else "operation"
+        self.logger.info("%s sync - %s", self.provider_name, action)
 
 
 class RateLimiter:

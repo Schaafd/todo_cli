@@ -4,6 +4,7 @@ This module tests the Apple Reminders sync adapter including AppleScript
 integration, data mapping, and bidirectional sync capabilities.
 """
 
+import json
 import pytest
 import subprocess
 from unittest.mock import Mock, AsyncMock, patch
@@ -111,7 +112,7 @@ class TestAppleScriptInterface:
     def test_get_reminders_lists(self, mock_subprocess):
         """Test getting reminders lists."""
         mock_subprocess.return_value.returncode = 0
-        mock_subprocess.return_value.stdout = "Reminders, Work|||list1, list2"
+        mock_subprocess.return_value.stdout = json.dumps([["Reminders", "list1"], ["Work", "list2"]])
         mock_subprocess.return_value.stderr = ""
         
         interface = AppleScriptInterface()
@@ -127,7 +128,7 @@ class TestAppleScriptInterface:
     def test_get_reminders_in_list(self, mock_subprocess):
         """Test getting reminders from a specific list."""
         mock_subprocess.return_value.returncode = 0
-        mock_subprocess.return_value.stdout = "Test Task|||false|||rem123|||||||Test note|||5"
+        mock_subprocess.return_value.stdout = json.dumps([["Test Task", False, "rem123", [], "Test note", 5, [], [], [], []]])
         mock_subprocess.return_value.stderr = ""
         
         interface = AppleScriptInterface()
@@ -482,18 +483,15 @@ class TestAppleRemindersErrorHandling:
         apple_reminders_adapter.ensure_authenticated = AsyncMock()
         apple_reminders_adapter._lists_cache = {"List1": "id1", "List2": "id2"}
         
-        # Make one list fail but others succeed
-        def side_effect(list_name):
-            if list_name == "List1":
-                raise Exception("Access denied")
-            return []
-        
-        mock_apple_script.get_reminders_in_list.side_effect = side_effect
-        
-        # Should not raise exception, but continue with other lists
-        items = await apple_reminders_adapter.fetch_items()
-        assert items == []  # Empty because no reminders returned
-    
+        from src.todo_cli.sync.app_sync_adapter import NetworkError
+
+        apple_reminders_adapter.config.project_mappings = {"Trial": "List1", "Other": "List2"}
+        mock_apple_script.get_reminders_in_list.side_effect = [[], Exception("Access denied")]
+        with pytest.raises(NetworkError, match="No changes were sent"):
+            await apple_reminders_adapter.fetch_items()
+        assert not await apple_reminders_adapter.update_item("id", Todo(1, "Keep", project="Trial"))
+        mock_apple_script.update_reminder.assert_not_called()
+
     def test_date_parsing_fallback(self):
         """Test date parsing fallback behavior."""
         interface = AppleScriptInterface()
@@ -543,3 +541,111 @@ class TestAppleRemindersErrorHandling:
         assert result.year == 2025
         assert result.month == 1
         assert result.day == 15
+
+def test_lists_and_multiline_notes_stay_separate_and_reminder_data_never_appears_in_process_arguments(caplog):
+    import logging
+    caplog.set_level(logging.INFO)
+    bridge = AppleScriptInterface()
+    title = 'Here is a test task'
+    note = 'Private, day 1 |||, ☕\n"lines"|end'
+    group = 'Walk, recipes ||| family'
+    with patch("subprocess.run") as runner:
+        runner.return_value.returncode = 0
+        runner.return_value.stdout = json.dumps([[group, "id-one"]])
+        assert bridge.get_reminders_lists() == [{"id": "id-one", "name": group}]
+        runner.return_value.stdout = json.dumps([
+            [title, True, "one", [2027, 5, 16, 16, 0, 0], note, 5, [2027, 5, 16, 15, 30, 0],
+             [2027, 5, 15, 17, 3, 12], [2027, 5, 1, 2, 0, 0], [2027, 5, 15, 17, 3, 12]],
+            ["two", False, "two", [2027, 6, 2], "", 0, [], [], [], []],
+        ])
+        first, second = bridge.get_reminders_in_list(group)
+        assert first["name"] == title and first["body"] == note and first["completed"]
+        assert first["clock"] == "16:00" and first["lead"] == 30
+        assert second["clock"] is None and second["due_date"].date().isoformat() == "2027-06-02"
+        assert first["completed_at"].astimezone().minute == 3
+        runner.return_value.stdout = "id"
+        bridge.create_reminder(group, title, note, completed=True)
+        args, kwargs = runner.call_args
+        assert args[0] == ["/usr/bin/osascript", "-"]
+        assert "Private" in kwargs["input"] and "completed:true" in kwargs["input"]
+    assert all(word not in caplog.text for word in (title, group, note, "Private"))
+
+
+def test_unreadable_is_not_deleted_and_script_errors_do_not_echo_user_data():
+    bridge = AppleScriptInterface()
+    with patch("subprocess.run") as runner:
+        runner.return_value.returncode = 1
+        runner.return_value.stderr = "Private reminder text"
+        with pytest.raises(AppleScriptError) as issue:
+            bridge.reminder_exists("item")
+        assert "Private" not in str(issue.value)
+        runner.return_value.returncode = 0
+        runner.return_value.stdout = "false"
+        assert bridge.reminder_exists("item") is False
+        runner.return_value.stdout = json.dumps([["same", "a"], ["Same", "b"]])
+        with pytest.raises(AppleScriptError, match="same name"):
+            bridge.get_reminders_lists()
+        runner.return_value.stdout = "incomplete result"
+        with pytest.raises(AppleScriptError):
+            bridge.get_reminders_in_list("Inbox")
+
+
+@pytest.mark.asyncio
+async def test_redacted_success_log_and_timed_completed_create(apple_reminders_adapter, mock_apple_script, caplog):
+    import logging
+    caplog.set_level(logging.INFO)
+    adapter = apple_reminders_adapter
+    adapter.apple_script = mock_apple_script
+    adapter.ensure_authenticated = AsyncMock()
+    task = Todo(31, "Never log this task", completed=True, due_date=datetime(2027, 5, 16, tzinfo=timezone.utc),
+                custom_fields={"zenDueTime": "16:00", "zenAlertMinutes": 30})
+    await adapter.create_item(task)
+    assert task.text not in caplog.text and "reminder123" not in caplog.text
+    sent = mock_apple_script.create_reminder.call_args.kwargs
+    assert sent["completed"] and sent["clock"] == "16:00" and sent["lead"] == 30
+    await adapter.update_item("external123", task)
+    assert task.text not in caplog.text and "external123" not in caplog.text
+    assert mock_apple_script.update_reminder.call_args.kwargs["lead"] == 30
+
+
+def test_completed_hash_does_not_drift_and_apple_schedule_survives(apple_reminders_adapter):
+    record = {"id": "fixed", "name": "Library", "completed": True,
+              "due_date": datetime(2028, 6, 1, tzinfo=timezone.utc), "clock": "10:30", "lead": 60}
+    first = apple_reminders_adapter.map_external_to_todo(record.copy())
+    next_time = apple_reminders_adapter.map_external_to_todo(record.copy())
+    assert first.compute_hash() == next_time.compute_hash()
+    changed = apple_reminders_adapter.map_external_to_todo({**record, "clock": "16:30"})
+    assert changed.compute_hash() != first.compute_hash()
+    restored = ExternalTodoItem.from_dict(first.to_dict())
+    assert restored.to_todo(1).custom_fields == first.to_todo(1).custom_fields
+    assert first.to_todo(1).custom_fields == {"zenDueTime": "10:30", "zenAlertMinutes": 60}
+
+
+@pytest.mark.asyncio
+async def test_mapping_limits_both_directions_to_the_selected_list(apple_reminders_adapter, mock_apple_script):
+    bridge = apple_reminders_adapter
+    bridge.apple_script = mock_apple_script
+    bridge.ensure_authenticated = AsyncMock()
+    bridge.config.project_mappings = {"Trial": "Work"}
+    bridge._lists_cache = {"Work": "two", "Private": "three"}
+    mock_apple_script.get_reminders_in_list.return_value = [
+        {"id": "one", "name": "Plan a walk", "list_name": "Work", "completed": False}
+    ]
+    item, = await bridge.fetch_items()
+    mock_apple_script.get_reminders_in_list.assert_called_once_with("Work")
+    assert item.project == "Trial" and item.to_todo(1).project == "Trial"
+    assert bridge.should_sync_todo(Todo(1, "Approved", project="Trial"))
+    assert not bridge.should_sync_todo(Todo(2, "Personal", project="Private"))
+    assert not await bridge.update_item("different", Todo(4, "Unrelated", project="Trial"))
+    mock_apple_script.update_reminder.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_unpaired_connector_limits_the_first_sync_to_one_list(apple_reminders_adapter, mock_apple_script):
+    bridge = apple_reminders_adapter
+    bridge.apple_script = mock_apple_script
+    bridge.ensure_authenticated = AsyncMock()
+    bridge._lists_cache = {"Work": "one", "Reminders": "two", "Private": "three"}
+    await bridge.fetch_items()
+    mock_apple_script.get_reminders_in_list.assert_called_once_with("Reminders")
+    assert not bridge.should_sync_todo(Todo(2, "Personal", project="Private"))

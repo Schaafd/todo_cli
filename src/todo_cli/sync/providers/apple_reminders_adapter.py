@@ -22,6 +22,7 @@ from ..app_sync_models import (
     SyncDirection
 )
 from ...domain import Todo, Priority, TodoStatus
+from ...domain.schedule import PRESETS, read_schedule, set_schedule
 from ...utils.datetime import ensure_aware, now_utc
 
 
@@ -43,7 +44,7 @@ class AppleRemindersExternalTodoItem(ExternalTodoItem):
             # Fallback to generic mapping if priority_enum_value not available
             priority_enum = self._map_priority_from_external()
         
-        return Todo(
+        task = Todo(
             id=todo_id or 0,
             text=self.title,
             project=self.project or "default",
@@ -56,6 +57,8 @@ class AppleRemindersExternalTodoItem(ExternalTodoItem):
             modified=self.updated_at or now_utc(),
             description=self.description or ""
         )
+        set_schedule(task, self.raw_data.get("clock"), self.raw_data.get("lead"))
+        return task
 
 
 logger = logging.getLogger(__name__)
@@ -71,428 +74,223 @@ def _script_text(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "\\r").replace("\n", "\\n")
 
 
+_JSON_ROWS = """
+use framework "Foundation"
+use scripting additions
+on encodeRows(rowsIn)
+    set blob to current application's NSJSONSerialization's dataWithJSONObject:rowsIn options:0 |error|:(missing value)
+    if blob is missing value then error "Unexpected Reminders response."
+    return (current application's NSString's alloc()'s initWithData:blob encoding:(current application's NSUTF8StringEncoding)) as text
+end encodeRows
+on dateParts(stamp, includeClock)
+    if stamp is missing value then return {}
+    set partsList to {year of stamp, (month of stamp as integer), day of stamp}
+    if includeClock then set partsList to partsList & {hours of stamp, minutes of stamp, seconds of stamp}
+    return partsList
+end dateParts
+"""
+
+
+def _rows(value: str, columns: int) -> list[list[Any]]:
+    try:
+        records = json.loads(value)
+        if not isinstance(records, list) or not all(isinstance(r, list) and len(r) == columns for r in records):
+            raise ValueError
+        return records
+    except (ValueError, RecursionError):
+        raise AppleScriptError("Incomplete Reminders response. Try again before syncing.") from None
+
+
+def _date(parts: Any, *, calendar_day: bool = False) -> Optional[datetime]:
+    if parts == []:
+        return None
+    if (not isinstance(parts, list) or len(parts) not in ((3, 6) if calendar_day else (6,))
+            or not all(type(n) is int for n in parts)):
+        raise ValueError
+    stamp = datetime(*parts)
+    if calendar_day:
+        return stamp.replace(hour=0, minute=0, second=0, tzinfo=timezone.utc)
+    return stamp.astimezone(timezone.utc)
+
+
+def _clock_commands(due: Optional[datetime], clock: Optional[str], lead: Optional[int],
+                    *, clear: bool = False) -> tuple[list[str], list[str]]:
+    """Build dates from integer components without relying on the Mac's language."""
+    if due is None:
+        return [], ["due date:missing value", "remind me date:missing value"] if clear else []
+    timed = clock is not None or due.time() != datetime.min.time()
+    moment = due.replace(tzinfo=None, microsecond=0)
+    if clock is not None:
+        moment = datetime.combine(due.date(), datetime.strptime(clock, "%H:%M").time())
+    if not timed:
+        moment = moment.replace(hour=12)
+    if datetime.fromtimestamp(moment.timestamp()) != moment:
+        raise AppleScriptError("Choose a valid local time for this date.")
+    if lead is not None and (not timed or type(lead) is not int or lead not in PRESETS.values()):
+        raise AppleScriptError("Choose a valid reminder offset.")
+    commands = [
+        "set zenDue to current date", "set day of zenDue to 1", "set time of zenDue to 43200",
+        f"set year of zenDue to {moment.year}", f"set month of zenDue to {moment.month}",
+        f"set day of zenDue to {moment.day}",
+        f"set time of zenDue to {moment.hour * 3600 + moment.minute * 60 + moment.second}",
+    ]
+    fields = ["due date:zenDue" if timed else "allday due date:zenDue"]
+    if lead is not None:
+        commands.append(f"set zenAlarm to zenDue - {lead * 60}")
+        fields.append("remind me date:zenAlarm")
+    elif clear:
+        fields.append("remind me date:missing value")
+    return commands, fields
+
+
+def _select_list(name: str) -> str:
+    if not name.strip():
+        raise AppleScriptError("Choose a list.")
+    return f'''set zenMatches to (every list whose name is "{_script_text(name)}")
+    if (count of zenMatches) is not 1 then error "Choose one unique Reminders list."
+    set zenList to item 1 of zenMatches'''
+
+
 class AppleScriptInterface:
-    """Interface to Apple Reminders app via AppleScript."""
-    
+    """Use the system interpreter and a structured wire format for local Reminders."""
+
     def __init__(self):
-        """Initialize AppleScript interface."""
         self.logger = logging.getLogger(__name__)
-    
+
     def run_script(self, script: str) -> str:
-        """Execute AppleScript and return result.
-        
-        Args:
-            script: AppleScript code to execute
-            
-        Returns:
-            Script output as string
-            
-        Raises:
-            AppleScriptError: If script execution fails
-        """
+        # Titles, notes and list names never go in process arguments or diagnostics.
         try:
             result = subprocess.run(
-                ["osascript", "-e", script],
-                capture_output=True,
-                text=True,
-                timeout=60  # Increased timeout for large lists
+                ["/usr/bin/osascript", "-"], input=script, capture_output=True, text=True, timeout=60
             )
-            
-            if result.returncode != 0:
-                error_msg = result.stderr.strip() if result.stderr else "Unknown AppleScript error"
-                raise AppleScriptError(f"AppleScript failed: {error_msg}")
-            
-            return result.stdout.strip()
-            
         except subprocess.TimeoutExpired:
-            raise AppleScriptError("AppleScript timed out")
-        except Exception as e:
-            raise AppleScriptError(f"Failed to execute AppleScript: {e}")
-    
+            raise AppleScriptError("AppleScript timed out.") from None
+        except (OSError, ValueError):
+            raise AppleScriptError("Cannot run the system Reminders bridge.") from None
+        if result.returncode:
+            raise AppleScriptError("Reminders did not finish. Check access and the selected list.")
+        return result.stdout.strip()
+
     def get_reminders_lists(self) -> List[Dict[str, Any]]:
-        """Get all reminders lists."""
-        script = '''
+        message = self.run_script(_JSON_ROWS + '''
         tell application "Reminders"
-            set listNames to {}
-            set listIds to {}
+            set zenRows to {}
             repeat with lst in lists
-                set end of listNames to name of lst
-                set end of listIds to id of lst
+                set end of zenRows to {name of lst, id of lst}
             end repeat
-            return listNames & "|||" & listIds
         end tell
-        '''
-        
-        try:
-            result = self.run_script(script)
-            if not result or result == "|||":
-                return []
-            
-            parts = result.split("|||")
-            if len(parts) != 2:
-                return []
-            
-            names = parts[0].split(", ") if parts[0] else []
-            ids = parts[1].split(", ") if parts[1] else []
-            
-            lists = []
-            for i, name in enumerate(names):
-                # Skip empty or whitespace-only names
-                if not name or not name.strip():
-                    continue
-                    
-                list_id = ids[i] if i < len(ids) else str(i + 1)
-                lists.append({
-                    "id": list_id.strip(),
-                    "name": name.strip()
-                })
-            
-            return lists
-            
-        except Exception as e:
-            raise AppleScriptError(f"Failed to get reminders lists: {e}") from e
-    
+        return my encodeRows(zenRows)
+        ''')
+        lists = []
+        seen: set[str] = set()
+        for name, key in _rows(message, 2):
+            if not isinstance(name, str) or not isinstance(key, str) or not name.strip() or not key:
+                raise AppleScriptError("Incomplete Reminders list information.")
+            if name.casefold() in seen:
+                raise AppleScriptError("Two Reminders lists have the same name. Use distinct names before syncing.")
+            seen.add(name.casefold())
+            lists.append({"id": key, "name": name})
+        return lists
+
     def get_reminders_in_list(self, list_name: str) -> List[Dict[str, Any]]:
-        """Get all reminders in a specific list.
-        
-        Args:
-            list_name: Name of the reminders list
-            
-        Returns:
-            List of reminder dictionaries
-        """
-        # Validate list name
-        if not list_name or list_name.strip() == "":
-            self.logger.warning(f"Empty list name provided, skipping")
-            return []
-        
-        # Escape the list name for AppleScript
-        escaped_list_name = _script_text(list_name)
-        
-        script = f'''
+        script = _JSON_ROWS + f'''
         tell application "Reminders"
-            set remindersList to list "{escaped_list_name}"
-            set reminderData to {{}}
-            
-            repeat with rem in reminders of remindersList
-                set reminderInfo to (name of rem) & "|||" & ¬
-                    (completed of rem) & "|||" & ¬
-                    (id of rem) & "|||"
-                
-                -- Get due date if it exists
-                try
-                    set dueDate to due date of rem
-                    if dueDate is not missing value then
-                        set reminderInfo to reminderInfo & dueDate
-                    else
-                        set reminderInfo to reminderInfo & ""
-                    end if
-                on error
-                    set reminderInfo to reminderInfo & ""
-                end try
-                
-                set reminderInfo to reminderInfo & "|||"
-                
-                -- Get body/notes if they exist
-                try
-                    set reminderBody to body of rem
-                    if reminderBody is not missing value then
-                        set reminderInfo to reminderInfo & reminderBody
-                    else
-                        set reminderInfo to reminderInfo & ""
-                    end if
-                on error
-                    set reminderInfo to reminderInfo & ""
-                end try
-                
-                set reminderInfo to reminderInfo & "|||"
-                
-                -- Get priority (1-9, where 1 is high, 5 is medium, 9 is low)
-                try
-                    set reminderPriority to priority of rem
-                    if reminderPriority is not missing value then
-                        set reminderInfo to reminderInfo & reminderPriority
-                    else
-                        set reminderInfo to reminderInfo & "5"
-                    end if
-                on error
-                    set reminderInfo to reminderInfo & "5"
-                end try
-                
-                set end of reminderData to reminderInfo
+            {_select_list(list_name)}
+            set zenRows to {{}}
+            repeat with remItem in reminders of zenList
+                set zenBody to body of remItem
+                if zenBody is missing value then set zenBody to ""
+                set zenDue to due date of remItem
+                if zenDue is missing value then
+                    set zenParts to my dateParts(allday due date of remItem, false)
+                else
+                    set zenParts to my dateParts(zenDue, true)
+                end if
+                set zenAlarm to my dateParts(remind me date of remItem, true)
+                set zenCompleted to my dateParts(completion date of remItem, true)
+                set zenCreated to my dateParts(creation date of remItem, true)
+                set zenUpdated to my dateParts(modification date of remItem, true)
+                set end of zenRows to {{name of remItem, completed of remItem, id of remItem, zenParts, zenBody, priority of remItem, zenAlarm, zenCompleted, zenCreated, zenUpdated}}
             end repeat
-            
-            return reminderData
         end tell
+        return my encodeRows(zenRows)
         '''
-        
-        # Retry mechanism for timeouts
-        max_retries = 2
-        for attempt in range(max_retries + 1):
-            try:
-                result = self.run_script(script)
-                if not result or result.strip() == "":
-                    return []
-                
-                reminders = []
-                # Parse the AppleScript result which is a comma-separated list of reminder entries
-                # Each entry has the format: name|||completed|||id|||due_date|||body|||priority
-                # Problem: due_date contains commas, so we need to reconstruct the entries
-                lines = self._parse_applescript_reminder_list(result)
-                
-                def _clean_part(value: str) -> str:
-                    return value.strip().lstrip("|") if value else ""
-
-                for line in lines:
-                    if not line.strip():
-                        continue
-                    
-                    parts = line.split("|||")
-                    if len(parts) < 4:
-                        continue
-                    
-                    # Parse due date
-                    due_date = None
-                    due_part = _clean_part(parts[3] if len(parts) > 3 else "")
-                    if due_part:
-                        try:
-                            due_date = self._parse_apple_date(due_part)
-                        except Exception as e:
-                            self.logger.warning(f"Failed to parse due date '{due_part}': {e}")
-                    
-                    priority_raw = _clean_part(parts[5]) if len(parts) > 5 else "5"
-                    priority_int = int(priority_raw) if priority_raw.isdigit() else 5
-                    
-                    reminder = {
-                        "name": _clean_part(parts[0]),
-                        "completed": _clean_part(parts[1]).lower() == "true",
-                        "id": _clean_part(parts[2]),
-                        "due_date": due_date,
-                        "body": _clean_part(parts[4]) if len(parts) > 4 else "",
-                        "priority": priority_int,
-                        "list_name": list_name
-                    }
-                    
-                    # Debug logging for Apple Reminders data extraction
-                    if reminder["name"] == "Here is a test task":
-                        self.logger.info(f"DEBUG: Extracted reminder data - name: {reminder['name']}, "
-                                        f"due_date: {reminder['due_date']}, priority: {priority_int} (raw: {priority_raw}), "
-                                        f"body: {reminder['body']}, parts: {parts}")
-                    
-                    reminders.append(reminder)
-                
-                return reminders
-                
-            except AppleScriptError as e:
-                if "timed out" in str(e).lower() and attempt < max_retries:
-                    self.logger.warning(f"AppleScript timed out for list '{list_name}', retrying (attempt {attempt + 1}/{max_retries})")
-                    continue
-                else:
-                    self.logger.error(f"Failed to get reminders in list '{list_name}': {e}")
-                    return []
-            except Exception as e:
-                self.logger.error(f"Failed to get reminders in list '{list_name}': {e}")
-                return []
-    
-        return []
-
-    def create_reminder(self, list_name: str, name: str, body: str = "", 
-                       due_date: Optional[datetime] = None, priority: int = 5) -> str:
-        """Create a new reminder.
-        
-        Args:
-            list_name: Name of the list to add reminder to
-            name: Reminder title
-            body: Reminder notes/body
-            due_date: Due date for reminder
-            priority: Priority (1-9, where 1 is high, 5 is medium, 9 is low)
-            
-        Returns:
-            ID of created reminder
-        """
-        escaped_list_name = _script_text(list_name)
-        escaped_name = _script_text(name)
-        escaped_body = _script_text(body) if body else ""
-        
-        # Build the script
-        script_parts = [f'tell application "Reminders"',
-                       f'set targetList to list "{escaped_list_name}"',
-                       f'set newReminder to make new reminder at end of reminders of targetList']
-        
-        # Set basic properties
-        script_parts.append(f'set name of newReminder to "{escaped_name}"')
-        if escaped_body:
-            script_parts.append(f'set body of newReminder to "{escaped_body}"')
-        script_parts.append(f'set priority of newReminder to {int(priority)}')
-        
-        # Set due date if provided
-        if due_date:
-            # Format date for AppleScript
-            formatted_date = due_date.strftime('date "%A, %B %d, %Y at %I:%M:%S %p"')
-            script_parts.append(f'set due date of newReminder to {formatted_date}')
-        
-        # Return the ID
-        script_parts.extend(['set reminderId to id of newReminder',
-                           'return reminderId',
-                           'end tell'])
-        
-        script = '\n'.join(script_parts)
-        
+        records = _rows(self.run_script(script), 10)
+        result = []
+        seen: set[str] = set()
         try:
-            result = self.run_script(script)
-            return result.strip()
-        except Exception as e:
-            self.logger.error(f"Failed to create reminder: {e}")
-            raise AppleScriptError(f"Failed to create reminder: {e}")
-    
+            for title, done, key, stamp, body, priority, alarm, completed, created, changed in records:
+                if (not isinstance(key, str) or not key or key in seen or not isinstance(title, str)
+                        or not isinstance(body, str) or type(done) is not bool
+                        or type(priority) is not int or not 0 <= priority <= 9):
+                    raise ValueError
+                seen.add(key)
+                day = _date(stamp, calendar_day=True)
+                clock, lead = None, None
+                if len(stamp) == 6:
+                    clock = f"{stamp[3]:02d}:{stamp[4]:02d}"
+                    actual = _date(stamp)
+                    remind = _date(alarm)
+                    if actual and remind:
+                        seconds = int((actual - remind).total_seconds())
+                        if seconds % 60 == 0 and seconds // 60 in PRESETS.values():
+                            lead = seconds // 60
+                result.append({"id": key, "name": title, "body": body, "list_name": list_name,
+                               "completed": done, "priority": priority, "due_date": day, "clock": clock,
+                               "lead": lead, "completed_at": _date(completed), "created_at": _date(created),
+                               "updated_at": _date(changed)})
+        except (ValueError, TypeError, OverflowError, OSError):
+            raise AppleScriptError("Check the reminder dates and fields before syncing.") from None
+        return result
+
+    def create_reminder(self, list_name: str, name: str, body: str = "",
+                        due_date: Optional[datetime] = None, priority: int = 5, completed: bool = False,
+                        clock: Optional[str] = None, lead: Optional[int] = None) -> str:
+        setup, fields = _clock_commands(due_date, clock, lead)
+        fields += [f'name:"{_script_text(name)}"', f'body:"{_script_text(body)}"', f"priority:{int(priority)}",
+                   f"completed:{'true' if completed else 'false'}"]
+        script = "\n".join([*setup, 'tell application "Reminders"', _select_list(list_name),
+                            'set zenItem to make new reminder at end of reminders of zenList with properties {'
+                            + ", ".join(fields) + "}", "return id of zenItem", "end tell"])
+        key = self.run_script(script)
+        if not key:
+            raise AppleScriptError("Reminders returned no ID. Check the list before retrying.")
+        return key
+
     def update_reminder(self, reminder_id: str, name: Optional[str] = None,
-                       body: Optional[str] = None, due_date: Optional[datetime] = None,
-                       priority: Optional[int] = None, completed: Optional[bool] = None) -> bool:
-        """Update an existing reminder.
-        
-        Args:
-            reminder_id: ID of reminder to update
-            name: New name (optional)
-            body: New body/notes (optional)
-            due_date: New due date (optional)
-            priority: New priority (optional)
-            completed: New completion status (optional)
-            
-        Returns:
-            True if update succeeded
-        """
-        script_parts = [f'tell application "Reminders"',
-                       f'set targetReminder to reminder id "{_script_text(reminder_id)}"']
-        
-        # Update properties if provided
+                        body: Optional[str] = None, due_date: Optional[datetime] = None,
+                        priority: Optional[int] = None, completed: Optional[bool] = None,
+                        clock: Optional[str] = None, lead: Optional[int] = None,
+                        replace_schedule: bool = False) -> bool:
+        setup, fields = _clock_commands(due_date, clock, lead, clear=replace_schedule)
         if name is not None:
-            escaped_name = _script_text(name)
-            script_parts.append(f'set name of targetReminder to "{escaped_name}"')
-        
+            fields.append(f'name:"{_script_text(name)}"')
         if body is not None:
-            escaped_body = _script_text(body)
-            script_parts.append(f'set body of targetReminder to "{escaped_body}"')
-        
+            fields.append(f'body:"{_script_text(body)}"')
         if priority is not None:
-            script_parts.append(f'set priority of targetReminder to {int(priority)}')
-        
+            fields.append(f"priority:{int(priority)}")
         if completed is not None:
-            script_parts.append(f'set completed of targetReminder to {str(completed).lower()}')
-        
-        if due_date is not None:
-            if due_date:
-                formatted_date = due_date.strftime('date "%A, %B %d, %Y at %I:%M:%S %p"')
-                script_parts.append(f'set due date of targetReminder to {formatted_date}')
-            else:
-                script_parts.append('set due date of targetReminder to missing value')
-        
-        script_parts.append('end tell')
-        script = '\n'.join(script_parts)
-        
-        try:
-            self.run_script(script)
+            fields.append(f"completed:{'true' if completed else 'false'}")
+        if not fields:
             return True
-        except Exception as e:
-            self.logger.error(f"Failed to update reminder {reminder_id}: {e}")
-            return False
-    
+        script = "\n".join([*setup, 'tell application "Reminders"',
+                            f'set zenItem to reminder id "{_script_text(reminder_id)}"',
+                            "set properties of zenItem to {" + ", ".join(fields) + "}", "end tell"])
+        self.run_script(script)
+        return True
+
     def delete_reminder(self, reminder_id: str) -> bool:
-        """Delete a reminder.
-        
-        Args:
-            reminder_id: ID of reminder to delete
-            
-        Returns:
-            True if deletion succeeded
-        """
-        script = f'''
-        tell application "Reminders"
-            set targetReminder to reminder id "{_script_text(reminder_id)}"
-            delete targetReminder
-        end tell
-        '''
-        
-        try:
-            self.run_script(script)
-            return True
-        except Exception as e:
-            self.logger.error(f"Failed to delete reminder {reminder_id}: {e}")
-            return False
-    
+        self.run_script(f'tell application "Reminders" to delete reminder id "{_script_text(reminder_id)}"')
+        return True
+
     def reminder_exists(self, reminder_id: str) -> bool:
-        """Check if a reminder exists.
-        
-        Args:
-            reminder_id: ID of reminder to check
-            
-        Returns:
-            True if reminder exists
-        """
-        script = f'''
-        tell application "Reminders"
-            try
-                set targetReminder to reminder id "{_script_text(reminder_id)}"
-                return true
-            on error
-                return false
-            end try
-        end tell
-        '''
-        
-        try:
-            result = self.run_script(script)
-            return result.strip().lower() == "true"
-        except Exception:
-            return False
-    
-    def _parse_applescript_reminder_list(self, result: str) -> List[str]:
-        """Parse AppleScript result that contains multiple reminder entries.
-        
-        The AppleScript returns a comma-separated list of reminders, but each reminder
-        entry also contains dates with commas. We need to carefully reconstruct the
-        individual reminder entries.
-        
-        Each reminder has the format: name|||completed|||id|||due_date|||body|||priority
-        Where due_date can be: "Wednesday, October 22, 2025 at 6:00:00 PM" or empty
-        
-        Args:
-            result: Raw AppleScript result string with multiple reminders
-            
-        Returns:
-            List of individual reminder strings
-        """
-        lines = []
-        current_entry = ""
-        
-        # Split by comma and reassemble entries
-        parts = result.split(", ")
-        
-        for part in parts:
-            if current_entry:
-                current_entry += ", " + part
-            else:
-                current_entry = part
-            
-            # Check if we have a complete entry by counting ||| delimiters
-            # Each complete reminder should have exactly 5 ||| delimiters
-            delimiter_count = current_entry.count("|||")
-            
-            if delimiter_count >= 5:
-                # We have a complete entry
-                lines.append(current_entry)
-                current_entry = ""
-            elif delimiter_count > 5:
-                # This shouldn't happen, but if it does, we might have multiple entries
-                # concatenated. For now, just add it and reset.
-                lines.append(current_entry)
-                current_entry = ""
-        
-        # Add any remaining content (shouldn't happen with well-formed data)
-        if current_entry.strip():
-            lines.append(current_entry)
-        
-        return lines
-    
+        answer = self.run_script(
+            f'tell application "Reminders" to return (exists reminder id "{_script_text(reminder_id)}")'
+        )
+        if answer not in ("true", "false"):
+            raise AppleScriptError("Reminders did not confirm whether this item exists.")
+        return answer == "true"
+
     def _parse_apple_date(self, date_str: str) -> Optional[datetime]:
         """Parse Apple date string to datetime.
 
@@ -553,8 +351,8 @@ class AppleScriptInterface:
             # Convert to UTC
             return parsed_date.astimezone(timezone.utc)
 
-        except Exception as e:
-            self.logger.warning(f"Failed to parse Apple date '{date_str}': {e}")
+        except Exception:
+            self.logger.warning("Unrecognized Reminders date.")
             return None
 
 
@@ -573,6 +371,7 @@ class AppleRemindersAdapter(SyncAdapter):
         
         # Apple Reminders specific settings
         self.default_list_name = config.get_setting("default_list_name", "Reminders")
+        self._seen_lists: dict[str, str] | None = None
         self.sync_completed_reminders = config.sync_completed_tasks
     
     def get_required_credentials(self) -> List[str]:
@@ -594,9 +393,9 @@ class AppleRemindersAdapter(SyncAdapter):
             lists = self.apple_script.get_reminders_lists()
             self.logger.info(f"Apple Reminders access confirmed - found {len(lists)} lists")
             return True
-        except Exception as e:
-            self.logger.error(f"Apple Reminders access failed: {e}")
-            raise AuthenticationError(f"Cannot access Apple Reminders: {e}")
+        except Exception:
+            self.logger.error("Apple Reminders access failed.")
+            raise AuthenticationError("Cannot access Apple Reminders. Check Automation permission and list names.") from None
     
     async def test_connection(self) -> bool:
         """Test connection to Apple Reminders."""
@@ -605,55 +404,58 @@ class AppleRemindersAdapter(SyncAdapter):
         except Exception:
             return False
     
+    def should_sync_todo(self, todo: Todo) -> bool:
+        if not super().should_sync_todo(todo):
+            return False
+        if self.config.project_mappings:
+            return todo.project in self.config.project_mappings
+        return todo.project.casefold() in {"inbox", self.default_list_name.casefold()}
+
+    def _allowed(self, external_id: str, project: Optional[str] = None) -> bool:
+        if self._seen_lists is None:
+            return not self.config.project_mappings
+        origin = self._seen_lists.get(external_id)
+        return bool(origin and (project is None or self._get_list_name(project).casefold() == origin.casefold()))
+
     async def fetch_items(self, since: Optional[datetime] = None) -> List[ExternalTodoItem]:
-        """Fetch reminders from Apple Reminders."""
+        """List only selected pairs. An interrupted read cannot authorize a push."""
         await self.ensure_authenticated()
-        
+        self._seen_lists = {}
+        if not self._lists_cache:
+            await self._refresh_lists_cache()
+        folders = self.config.project_mappings
+        targets = list(folders.values()) or [self.default_list_name]
+        known = {k.casefold(): k for k in self._lists_cache if k.strip()}
+        if len(set(k.casefold() for k in targets)) != len(targets):
+            raise ValidationError("Choose a different Reminders list for each project.")
+        if any(k.casefold() not in known for k in targets):
+            raise ValidationError("The paired Reminders list is missing. Check project mapping before syncing.")
+        external_items: list[ExternalTodoItem] = []
+        checked: dict[str, str] = {}
         try:
-            # Refresh lists cache when we don't have data yet
-            if not self._lists_cache:
-                await self._refresh_lists_cache()
-            
-            external_items = []
-            
-            # Get reminders from all lists
-            for list_name in self._lists_cache.keys():
-                # Skip empty or invalid list names
-                if not list_name or not list_name.strip():
-                    self.logger.warning(f"Skipping invalid list name: '{list_name}'")
-                    continue
-                    
-                try:
-                    reminders = self.apple_script.get_reminders_in_list(list_name)
-                    
-                    for reminder in reminders:
-                        if not self._should_include_reminder(reminder):
-                            continue
-                        
-                        try:
-                            external_item = self.map_external_to_todo(reminder)
-                            external_items.append(external_item)
-                        except Exception as e:
-                            self.logger.warning(f"Failed to map reminder {reminder.get('id')}: {e}")
-                            continue
-                
-                except Exception as e:
-                    self.logger.warning(f"Failed to get reminders from list '{list_name}': {e}")
-                    continue
-            
-            self.logger.info(f"Fetched {len(external_items)} reminders from Apple Reminders")
-            
-            return external_items
-            
-        except Exception as e:
-            self.logger.error(f"Failed to fetch Apple Reminders items: {e}")
-            raise NetworkError(f"Failed to fetch from Apple Reminders: {e}")
-    
+            for target in targets:
+                list_name = known[target.casefold()]
+                for reminder in self.apple_script.get_reminders_in_list(list_name):
+                    if not self._should_include_reminder(reminder):
+                        continue
+                    external = self.map_external_to_todo({**reminder, "list_name": list_name})
+                    if external.external_id in checked:
+                        raise AppleScriptError("Duplicate Reminders ID.")
+                    checked[external.external_id] = list_name
+                    external_items.append(external)
+        except Exception:
+            raise NetworkError("Reminders could not read a selected list. No changes were sent.") from None
+        self._seen_lists = checked
+        self.logger.info("Fetched %d reminders from selected lists.", len(external_items))
+        return external_items
+
     async def create_item(self, todo: Todo) -> str:
         """Create a new reminder in Apple Reminders."""
         await self.ensure_authenticated()
         
         try:
+            if self.config.project_mappings and todo.project not in self.config.project_mappings:
+                raise ValidationError("Pair this project before creating reminders.")
             # Determine target list
             list_name = self._get_list_name(todo.project)
             
@@ -666,24 +468,31 @@ class AppleRemindersAdapter(SyncAdapter):
                 name=todo.text,
                 body=todo.description or "",
                 due_date=todo.due_date,
-                priority=apple_priority
+                priority=apple_priority,
+                completed=todo.completed,
+                clock=read_schedule(todo)[0],
+                lead=read_schedule(todo)[1],
             )
             
-            self.log_sync_operation("create", f"Created reminder {reminder_id}: {todo.text}")
+            if self._seen_lists is not None:
+                self._seen_lists[reminder_id] = list_name
+            self.log_sync_operation("create")
             return reminder_id
             
-        except Exception as e:
-            self.logger.error(f"Failed to create Apple reminder: {e}")
-            raise NetworkError(f"Failed to create in Apple Reminders: {e}")
+        except Exception:
+            self.logger.error("Failed to create Apple reminder.")
+            raise NetworkError("Failed to create in Apple Reminders.") from None
     
     async def update_item(self, external_id: str, todo: Todo) -> bool:
         """Update an existing reminder in Apple Reminders."""
         await self.ensure_authenticated()
         
         try:
+            if not self._allowed(external_id, todo.project):
+                return False
             # Check if reminder still exists
             if not self.apple_script.reminder_exists(external_id):
-                self.logger.warning(f"Reminder {external_id} no longer exists in Apple Reminders")
+                self.logger.warning("The reminder is no longer available.")
                 return False
             
             # Map priority
@@ -696,16 +505,19 @@ class AppleRemindersAdapter(SyncAdapter):
                 body=todo.description or "",
                 due_date=todo.due_date,
                 priority=apple_priority,
-                completed=todo.completed
+                completed=todo.completed,
+                clock=read_schedule(todo)[0],
+                lead=read_schedule(todo)[1],
+                replace_schedule=True,
             )
             
             if success:
-                self.log_sync_operation("update", f"Updated reminder {external_id}: {todo.text}")
+                self.log_sync_operation("update")
             
             return success
             
-        except Exception as e:
-            self.logger.error(f"Failed to update Apple reminder {external_id}: {e}")
+        except Exception:
+            self.logger.error("Failed to update Apple reminder.")
             return False
     
     async def delete_item(self, external_id: str) -> bool:
@@ -713,13 +525,15 @@ class AppleRemindersAdapter(SyncAdapter):
         await self.ensure_authenticated()
         
         try:
+            if not self._allowed(external_id):
+                return False
             success = self.apple_script.delete_reminder(external_id)
             if success:
-                self.log_sync_operation("delete", f"Deleted reminder {external_id}")
+                self.log_sync_operation("delete")
             return success
             
-        except Exception as e:
-            self.logger.error(f"Failed to delete Apple reminder {external_id}: {e}")
+        except Exception:
+            self.logger.error("Failed to delete Apple reminder.")
             return False
     
     async def verify_item_exists(self, external_id: str) -> bool:
@@ -733,11 +547,12 @@ class AppleRemindersAdapter(SyncAdapter):
         """
         await self.ensure_authenticated()
         
+        if not self._allowed(external_id):
+            raise NetworkError("This reminder is outside the selected lists. Check the pairing.")
         try:
             return self.apple_script.reminder_exists(external_id)
-        except Exception as e:
-            self.logger.warning(f"Error checking reminder {external_id}: {e}")
-            return True  # Assume exists to be safe
+        except Exception:
+            raise NetworkError("Reminders did not confirm this item. The previous link was retained.") from None
     
     async def fetch_projects(self) -> Dict[str, str]:
         """Fetch available lists from Apple Reminders."""
@@ -746,8 +561,8 @@ class AppleRemindersAdapter(SyncAdapter):
         try:
             lists = self.apple_script.get_reminders_lists()
             return {lst["name"]: lst["id"] for lst in lists}
-        except Exception as e:
-            self.logger.error(f"Failed to fetch Apple Reminders lists: {e}")
+        except Exception:
+            self.logger.error("Failed to fetch Apple Reminders lists.")
             return {}
     
     def map_todo_to_external(self, todo: Todo) -> Dict[str, Any]:
@@ -756,6 +571,8 @@ class AppleRemindersAdapter(SyncAdapter):
             "name": todo.text,
             "body": todo.description or "",
             "due_date": todo.due_date,
+            "clock": read_schedule(todo)[0],
+            "lead": read_schedule(todo)[1],
             "priority": self._map_priority_to_apple(todo.priority),
             "completed": todo.completed,
             "list_name": self._get_list_name(todo.project)
@@ -776,7 +593,7 @@ class AppleRemindersAdapter(SyncAdapter):
                 due_date = self.apple_script._parse_apple_date(due_date)
             else:
                 # Unknown format, log and set to None
-                self.logger.warning(f"Unknown due_date format for reminder {reminder.get('id')}: {type(due_date)} {due_date}")
+                self.logger.warning("Unrecognized Reminders date format.")
                 due_date = None
         
         # Map priority from Apple's 1-9 scale to Priority enum
@@ -787,14 +604,12 @@ class AppleRemindersAdapter(SyncAdapter):
         # Get list name
         list_name = reminder.get("list_name", self.default_list_name)
         
-        # Set timestamps
-        created_at = now_utc()  # Apple Reminders doesn't expose creation time
-        updated_at = created_at  # Apple Reminders doesn't expose modification time
-        
-        # Completion info
+        # Never synthesize a changing completion date on every fetch.
+        created_at = reminder.get("created_at")
+        updated_at = reminder.get("updated_at") or created_at
         completed = reminder.get("completed", False)
-        completed_at = now_utc() if completed else None
-        
+        completed_at = (reminder.get("completed_at") or updated_at) if completed else None
+
         # Create a custom ExternalTodoItem that directly stores the Priority enum
         external_item = AppleRemindersExternalTodoItem(
             external_id=str(reminder["id"]),
@@ -804,13 +619,14 @@ class AppleRemindersAdapter(SyncAdapter):
             due_date=ensure_aware(due_date) if due_date else None,
             priority=apple_priority,  # Store original Apple priority for later use
             tags=[],  # Apple Reminders doesn't have tags
-            project=list_name,
+            project=next((project for project, mapped in self.config.project_mappings.items()
+                          if mapped.casefold() == list_name.casefold()), list_name),
             project_id=self._lists_cache.get(list_name),
             completed=completed,
             completed_at=ensure_aware(completed_at) if completed_at else None,
-            created_at=ensure_aware(created_at),
-            updated_at=ensure_aware(updated_at),
-            raw_data=reminder
+            created_at=ensure_aware(created_at) if created_at else None,
+            updated_at=ensure_aware(updated_at) if updated_at else None,
+            raw_data=reminder.copy()
         )
         
         # Store the mapped Priority enum value in raw_data for to_todo() method
@@ -829,8 +645,8 @@ class AppleRemindersAdapter(SyncAdapter):
                 if lst.get("name") and lst["name"].strip()
             }
             self.logger.debug(f"Refreshed lists cache: {len(self._lists_cache)} lists")
-        except Exception as e:
-            self.logger.warning(f"Failed to refresh lists cache: {e}")
+        except Exception:
+            raise NetworkError("Cannot verify the Reminders lists. Check access and list names.") from None
     
     def _get_list_name(self, project_name: Optional[str]) -> str:
         """Get Apple Reminders list name from project name."""
@@ -916,19 +732,19 @@ class AppleRemindersAdapter(SyncAdapter):
                     exists = await self.verify_item_exists(mapping.external_id)
                     if not exists:
                         # Reminder doesn't exist, remove the mapping
-                        self.logger.info(f"Cleaning up stale mapping for reminder {mapping.external_id}")
+                        self.logger.info("Cleaning up stale mapping for reminder.")
                         delete_result = mapping_store.delete_mapping(mapping.todo_id, self.provider)
                         if isawaitable(delete_result):
                             await delete_result
                         cleaned_count += 1
-                except Exception as e:
-                    self.logger.warning(f"Error checking reminder {mapping.external_id}: {e}")
+                except Exception:
+                    self.logger.warning("Error checking reminder.")
             
             if cleaned_count > 0:
                 self.logger.info(f"Cleaned up {cleaned_count} stale Apple Reminders mappings")
             
             return cleaned_count
             
-        except Exception as e:
-            self.logger.error(f"Failed to cleanup stale mappings: {e}")
+        except Exception:
+            self.logger.error("Failed to cleanup stale mappings.")
             return 0

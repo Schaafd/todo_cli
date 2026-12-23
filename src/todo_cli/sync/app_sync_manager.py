@@ -428,11 +428,18 @@ class AppSyncManager:
         
         # Detect local deletions: mappings that exist but weren't seen in local todos
 
-    def _apply_incoming(self, local: Todo, incoming: Todo) -> Todo:
+    def _apply_incoming(self, local: Todo, incoming: Todo, provider: Optional[AppSyncProvider] = None) -> Todo:
         """Change only portable fields, leaving the original identity and local metadata intact."""
         updated = deepcopy(local)
         for field_name in ("text", "description", "tags", "priority", "due_date", "project"):
             setattr(updated, field_name, getattr(incoming, field_name))
+        if provider == AppSyncProvider.APPLE_REMINDERS:
+            from ..domain.schedule import read_schedule, set_schedule
+
+            # This bridge cannot represent local tags. A remote title edit
+            # must never erase them or leave a stale due clock behind.
+            updated.tags = local.tags.copy()
+            set_schedule(updated, *read_schedule(incoming))
         if incoming.completed != updated.completed:
             if incoming.completed:
                 updated.complete()
@@ -488,7 +495,7 @@ class AppSyncManager:
                     if mapping.local_hash and mapping.local_hash != local_hash:
                         await self._handle_sync_conflict(mapping, local, item, result)
                         continue
-                    updated = self._apply_incoming(local, incoming)
+                    updated = self._apply_incoming(local, incoming, item.provider)
                     local_hash = self._compute_todo_hash(updated)
                     result.items_updated += 1
                 mapping.update_sync(local_hash, remote_hash)
@@ -548,7 +555,7 @@ class AppSyncManager:
             incoming = item.to_todo(conflict.todo_id)
             if not item.project:
                 incoming.project = current.project
-            updated = self._apply_incoming(current, incoming)
+            updated = self._apply_incoming(current, incoming, item.provider)
             mapping.update_sync(self._compute_todo_hash(updated), item.compute_hash())
         await self.mapping_store.save_mapping(mapping)
         conflict.resolve("local_wins" if prefer_local else "remote_wins")
@@ -790,6 +797,11 @@ class AppSyncManager:
             completed=todo.completed,
             completed_at=todo.completed_date if todo.completed else None
         )
+        from ..domain.schedule import read_schedule
+
+        clock, lead = read_schedule(todo)
+        if clock:
+            external_item.raw_data.update(clock=clock, lead=lead)
         return external_item.compute_hash()
     
     def _trim_sync_history(self):

@@ -107,6 +107,10 @@ todo-zen --local batch "Pack a snack; Fill the water bottle"
 todo-zen --local calendar event 12 -o walk.ics --open-after
 ~~~
 
+## Use Apple Reminders
+
+For a shared project, pair one list in the [Apple app](reminders.md). If the Mac is the only bridge, the [optional Mac connector](../../docs/commands.md#pair-apple-reminders-on-a-mac) works from a free local workspace. Use a different list for testing. Connecting the same list twice can create duplicate tasks.
+
 ## Open a page in the Apple app
 
 On a Mac with the full Task Zen app installed, try `todo-zen open focus` or `todo-zen open packs`. Use `todo-zen open --help` to see the destinations, or `todo-zen open today --link` to copy a navigation address for a device running Task Zen. Links open a screen without passing a task title, starting the microphone or changing a purchase.

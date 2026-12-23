@@ -734,6 +734,21 @@ class Storage:
             if not found:
                 return False
             project, todos, existing = found
+            if todo.completed and not existing.completed and todo.recurrence:
+                from .application.repetition import save_changes
+                from .services.operation_history import OperationRecord
+
+                affected = {project.name: (project, todos)}
+                if project.name == project_name:
+                    todos[todos.index(existing)] = todo
+                else:
+                    target, destination = self.load_project(project_name)
+                    affected[project_name] = (target, [*destination, todo])
+                    todos.remove(existing)
+                save_changes(self, affected, [OperationRecord.create(
+                    "edit", todo_id=todo.id, before=existing, after=todo
+                )])
+                return True
             if project.name == project_name:
                 todos[todos.index(existing)] = todo
             else:

@@ -122,8 +122,12 @@ class ExternalTodoItem:
             if data.get(field_name) and isinstance(data[field_name], str):
                 data[field_name] = ensure_aware(datetime.fromisoformat(data[field_name]))
         
+        if cls is ExternalTodoItem and data.get("provider") == AppSyncProvider.APPLE_REMINDERS:
+            from .providers.apple_reminders_adapter import AppleRemindersExternalTodoItem
+
+            return AppleRemindersExternalTodoItem(**data)
         return cls(**data)
-    
+
     def to_todo(self, todo_id: Optional[int] = None) -> Todo:
         """Convert external item to Todo object."""
         return Todo(
@@ -174,6 +178,10 @@ class ExternalTodoItem:
             'completed': self.completed,
             'completed_at': self.completed_at.isoformat() if self.completed_at else None
         }
+        # Preserve existing hashes for undated and all-day records.
+        if self.raw_data.get("clock"):
+            hash_data["clock"] = self.raw_data["clock"]
+            hash_data["lead"] = self.raw_data.get("lead")
         hash_string = json.dumps(hash_data, sort_keys=True)
         return hashlib.sha256(hash_string.encode()).hexdigest()
 

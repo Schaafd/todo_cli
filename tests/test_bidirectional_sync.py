@@ -250,3 +250,27 @@ class TestSyncMethods:
         mock_adapter.should_sync_todo.assert_called_with(task)
         mock_adapter.delete_item.assert_not_awaited()
         sync_manager._mapping_store.delete_mapping.assert_not_awaited()
+
+
+def test_reminder_import_preserves_local_fields_and_advances_a_timed_repeat(tmp_path, monkeypatch):
+    from todo_cli.config import ConfigModel
+    from todo_cli.domain import Project
+    from todo_cli.domain.schedule import read_schedule, set_schedule
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    storage = Storage(ConfigModel(data_dir=str(tmp_path / "test"), backup_dir=str(tmp_path / "safe")))
+    manager = AppSyncManager(storage)
+    day = datetime(2027, 1, 1, tzinfo=timezone.utc)
+    local = Todo(1, "Work", tags=["retain"], due_date=day, recurrence="daily",
+                 custom_fields={"zenManagedRepeat": True})
+    storage.save_project(Project("inbox"), [local])
+    incoming = Todo(1, "Renamed", completed=True, due_date=day)
+    set_schedule(incoming, "15:30", 30)
+    first = manager._compute_todo_hash(incoming)
+    set_schedule(incoming, "15:30", 60)
+    assert manager._compute_todo_hash(incoming) != first
+    manager._apply_incoming(storage.get_todo(1), incoming, AppSyncProvider.APPLE_REMINDERS)
+    old, new = sorted(storage.get_all_todos(), key=lambda task: task.id)
+    assert old.completed and not new.completed and old.tags == new.tags == ["retain"]
+    assert read_schedule(old) == read_schedule(new) == ("15:30", 60)
+    assert new.due_date.date().isoformat() == "2027-01-02"
