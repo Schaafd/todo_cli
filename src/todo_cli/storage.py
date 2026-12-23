@@ -496,6 +496,20 @@ class Storage:
                 suggestion="Check the project markdown file or restore from backup.",
             ) from e
 
+    @contextmanager
+    def _continuing_links(self, links: set[tuple[str, int, int]]):
+        """One write can continue an existing relationship during repeat or undo.
+
+        The permitted tuples are computed by the operation, never read from
+        incoming Markdown or carried over to a different writer.
+        """
+        previous: frozenset[tuple[str, int, int]] = getattr(self._transaction, "links", frozenset())
+        self._transaction.links = frozenset(links)
+        try:
+            yield
+        finally:
+            self._transaction.links = previous
+
     def save_project(self, project: Project, todos: List[Todo]) -> bool:
         """Save a project and its todos to markdown file."""
         project.name = validate_project_name(project.name)
@@ -528,7 +542,11 @@ class Storage:
                 # entries remain readable, editable and completable indefinitely.
                 previous = ProjectMarkdownFormat.from_markdown(original.decode("utf-8"), project.name)[1] if original else []
                 parents = {task.id: task.parent_id for task in previous}
-                if any(task.parent_id is not None and parents.get(task.id) != task.parent_id for task in todos):
+                continuing: frozenset[tuple[str, int, int]] = getattr(self._transaction, "links", frozenset())
+                if any(
+                    task.parent_id is not None and parents.get(task.id) != task.parent_id
+                    and (project.name, task.id, task.parent_id) not in continuing for task in todos
+                ):
                     raise ValidationError("Adding subtasks requires Task Zen Plus.", suggestion=access.RETRY)
             self._write_text_atomic(project_path, content)
             self._remember(project_path, original, encoded)

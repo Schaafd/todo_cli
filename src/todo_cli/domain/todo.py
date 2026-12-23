@@ -1,5 +1,6 @@
 """Enhanced Todo data model for the Todo CLI application."""
 
+from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from enum import Enum
@@ -275,8 +276,8 @@ class Todo:
             "completed_date": to_iso_string(self.completed_date),
             "completed_by": self.completed_by,
             "project": self.project,
-            "tags": self.tags,
-            "context": self.context,
+            "tags": self.tags.copy(),
+            "context": self.context.copy(),
             "start_date": to_iso_string(self.start_date),
             "due_date": to_iso_string(self.due_date),
             "scheduled_date": to_iso_string(self.scheduled_date),
@@ -284,11 +285,11 @@ class Todo:
             "priority": self.priority.value,
             "effort": self.effort,
             "energy_level": self.energy_level,
-            "assignees": self.assignees,
-            "stakeholders": self.stakeholders,
+            "assignees": self.assignees.copy(),
+            "stakeholders": self.stakeholders.copy(),
             "created_by": self.created_by,
             "delegated_to": self.delegated_to,
-            "waiting_for": self.waiting_for,
+            "waiting_for": self.waiting_for.copy(),
             "created": to_iso_string(self.created),
             "modified": to_iso_string(self.modified),
             "pinned": self.pinned,
@@ -298,18 +299,18 @@ class Todo:
             "recurring_template": self.recurring_template,
             "next_due": to_iso_string(self.next_due),
             "recurrence_count": self.recurrence_count,
-            "depends_on": self.depends_on,
-            "blocks": self.blocks,
+            "depends_on": self.depends_on.copy(),
+            "blocks": self.blocks.copy(),
             "parent_id": self.parent_id,
-            "children": self.children,
+            "children": self.children.copy(),
             "progress": self.progress,
             "time_spent": self.time_spent,
             "time_estimate": self.time_estimate,
             "location": self.location,
             "url": self.url,
-            "files": self.files,
-            "custom_fields": self.custom_fields,
-            "notes": self.notes,
+            "files": self.files.copy(),
+            "custom_fields": deepcopy(self.custom_fields),
+            "notes": self.notes.copy(),
         }
 
     @classmethod

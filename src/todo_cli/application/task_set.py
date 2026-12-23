@@ -6,6 +6,7 @@ from ..core.errors import TaskNotFoundError, ValidationError
 from ..domain import Todo
 from ..services.operation_history import OperationHistory, OperationRecord
 from ..storage import Storage
+from .repetition import save_changes
 from ..utils.datetime import now_utc
 
 
@@ -52,10 +53,7 @@ class TaskSet:
             task.modified = now_utc()
             affected.add(task.project)
             changes.append(OperationRecord.create("edit", todo_id=task_id, before=before, after=task))
-        for name in sorted(affected):
-            project, rows = self.projects[name]
-            self.storage.save_project(project, rows)
-        OperationHistory(self.storage.config).append_batch(changes)
+        save_changes(self.storage, {name: self.projects[name] for name in affected}, changes)
 
 
 def edit_label(storage, task_id, project, field, value, add):

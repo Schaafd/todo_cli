@@ -45,6 +45,7 @@ from ..presentation import (
     summary,
     task_line,
 )
+from ..application.repetition import RULES, save_changes, set_rule
 from ..services.operation_history import OperationHistory, OperationRecord
 from ..storage import Storage
 from ..theme import (
@@ -141,7 +142,7 @@ COMMAND_CATEGORIES = [
             "style",
         ],
     ),
-    ("Views and Planning", ["tui", "dashboard", "board", "week", "batch", "reschedule", "recommend", "queries", "recurring"]),
+    ("Views and Planning", ["tui", "dashboard", "board", "week", "batch", "reschedule", "repeat", "recommend", "queries", "recurring"]),
     ("Organization", ["tag", "ctx", "dep"]),
     ("Focus and Notifications", ["focus", "notify"]),
     ("Integrations", ["mcp", "spotlight", "app-sync", "sync", "calendar", "ai", "voice", "web", "collab"]),
@@ -983,17 +984,9 @@ def _complete_todo(todo_id, project):
             return
         before = _snapshot_todo(found_todo)
         found_todo.complete()
-        storage.save_project(found_project, found_todos)
-        _record_operation(
-            OperationRecord.create(
-                "done",
-                todo_id=found_todo.id,
-                before=before,
-                after=found_todo,
-                before_project=found_project.name,
-                after_project=found_project.name,
-            )
-        )
+        save_changes(storage, {found_project.name: (found_project, found_todos)}, [
+            OperationRecord.create("done", todo_id=found_todo.id, before=before, after=found_todo)
+        ])
         get_console().print(f"[green]Completed task {todo_id}: {escape(found_todo.text)}[/green]")
     except TodoCliError as e:
         exit_with_error(e, console=get_console(), prefix="could not complete task")
@@ -1408,10 +1401,8 @@ def bulk(action, ids, priority, target_project, confirm):
                 )
             )
 
-        for proj, todos in projects_to_save.values():
-            storage.save_project(proj, todos)
-        get_operation_history().append_batch(changes)
         success_count = len(changes)
+        save_changes(storage, projects_to_save, changes)
 
         if success_count > 0:
             action_past_tense = {
@@ -1564,6 +1555,16 @@ def batch(text, steps, lines, project, save, as_json):
         due = row.due_date.date().isoformat() if row.due_date else ""
         click.echo(f"{indent}{row.text}  #{row.project}  {due} {schedule_label(row)}".rstrip())
     click.echo(f"Saved {len(rows)} tasks. Use undo to reverse." if save else "Preview only. Add --apply to save.")
+
+
+@main.command("repeat")
+@click.argument("task_id", type=click.IntRange(min=1))
+@click.argument("rule", type=click.Choice([*RULES, "off"]))
+@click.option("--project", "-p", shell_complete=_complete_projects, help="Project name.")
+def repeat_task(task_id, rule, project):
+    """Repeat a task on completion, or turn off the repeat."""
+    set_rule(get_storage(), task_id, project, rule)
+    click.echo(f"Task {task_id} repeat set to {rule}.")
 
 
 @main.command("reschedule")

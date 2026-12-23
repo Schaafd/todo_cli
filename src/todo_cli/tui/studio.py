@@ -34,6 +34,7 @@ ACTIONS = (
     ("add", "Add a task", "a"),
     ("editor", "Full editor", "n"),
     ("batch", "Add multiple tasks", "Shift+A"),
+    ("repeat", "Repeat selected task", ""),
     ("format", "Format title or description", ""),
     ("event", "Create a calendar event", ""),
     ("import", "Import tasks from a file", ""),

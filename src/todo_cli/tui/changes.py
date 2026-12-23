@@ -3,6 +3,7 @@
 from dataclasses import replace
 from datetime import date, timedelta
 
+from ..application.repetition import save_changes
 from ..core.errors import ValidationError
 from ..domain import Todo, TodoStatus
 from ..domain.order import ORDER, reordered
@@ -100,8 +101,7 @@ def change_one(storage: Storage, project: str, task_id: int, key: str, expected:
                 return
             task.modified = now_utc()
             change = OperationRecord.create("edit", todo_id=task_id, before=before, after=task)
-        storage.save_project(obj, todos)
-        OperationHistory(storage.config).append(change)
+        save_changes(storage, {obj.name: (obj, todos)}, [change])
 
 
 def reorder_tasks(storage: Storage, rows: list[Todo], source: int, delta: int) -> None:
@@ -210,8 +210,8 @@ def save_edit(storage: Storage, result: EditResult, expected: list[Todo] | None 
                 todos.remove(task)
                 changes.append(OperationRecord.create("delete", todo_id=task.id, before=task))
         if changes:
+            affected = {project.name: (project, todos)}
             if moving:
-                storage.save_project(target, target_tasks)
-            storage.save_project(project, todos)
-            OperationHistory(storage.config).append_batch(changes)
+                affected[target.name] = (target, target_tasks)
+            save_changes(storage, affected, changes)
         return replace(result, project=destination, destination=None, todo_id=parent_id, subtasks=drafts)

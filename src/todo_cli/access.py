@@ -42,6 +42,13 @@ class Access:
 class PurchaseStore:
     """Retail always uses Apple production. No profile, flag or file selects a store."""
 
+    client_name = "task-zen"
+    search_name = "Task Zen Search"
+
+    def client_command(self) -> tuple[Path, list[str]] | None:
+        """A private distribution can pin companion processes to its own launcher."""
+        return None
+
     def environment(self) -> Any:
         from appstoreserverlibrary.models.Environment import Environment
 

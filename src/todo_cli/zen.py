@@ -83,6 +83,9 @@ def profile(root: Path) -> Path:
     _check_pages(root)
     root = root.resolve(strict=True)
     local = access.profile_home(root)
+    backups = local / "backups"
+    require_directory(backups)
+    backups.mkdir(mode=0o700, exist_ok=True)
     config = local / "config.yaml"
     if config.is_symlink():
         raise ValueError("Choose an ordinary local profile.")
@@ -138,7 +141,10 @@ def main() -> None:
     try:
         if not root.is_absolute() or any(ch in str(root) for ch in "\r\n"):
             raise ValueError("Use an absolute folder path on one line.")
-        if args[:1] not in (["info"], ["list"], ["show"], ["export"]):
+        mode = next((arg for arg in args if arg not in {
+            "--plain", "--no-color", "--no-banner", "--verbose", "-v", "--debug"
+        }), None)
+        if mode not in {"info", "list", "show", "export", "help"}:
             access.require_cloud(root)
         if local:
             # The spawned MCP client must reopen the folder selected with --local.

@@ -619,6 +619,14 @@ class TodoDashboardApp(App[None]):
                 self.notify("Choose a task first.")
                 return
             self.push_screen(Exchange(self.storage, key, selected, self.project), self.file_result)
+        elif key == "repeat":
+            from ..application.repetition import RULES
+            if not selected:
+                self.notify("Choose a task first.")
+                return
+            choices = tuple((rule, rule.capitalize(), "Current" if rule == (selected.recurrence or "off") else "")
+                            for rule in (*RULES, "off"))
+            self.push_screen(Picker("Repeat on completion", choices), lambda rule: self.write_repeat(selected, rule))
         elif key == "format":
             from ..application.writing import STYLES
             if not selected:
@@ -699,6 +707,18 @@ class TodoDashboardApp(App[None]):
         if message:
             self.action_reload()
             self.notify(message)
+
+    def write_repeat(self, task, rule):
+        if not rule:
+            return
+        from ..application.repetition import set_rule
+        try:
+            set_rule(self.storage, task.id, task.project, rule, expected=task)
+        except (TodoCliError, ValueError, OSError) as error:
+            self.notify(str(error), severity="error")
+            return
+        self.action_reload(task.id)
+        self.notify(f"Repeat set to {rule}.")
 
     def write_style(self, task, style):
         if not style:

@@ -12,6 +12,7 @@ Use `todo-zen --local` in front of a task command to work offline. Leave out `--
 | --- | --- |
 | `todo-zen --local tui` | Press **:** to search commands or **?** to see keys. |
 | `todo-zen --local batch "Water plants; Order coffee"` | Preview two tasks. Append `--apply` to save them together. Use `--steps` to review subtasks under a parent. |
+| `todo-zen --local repeat 12 weekdays` | Choose `daily`, `weekdays`, `weekly`, `monthly`, `yearly` or `off`. Completion creates the next occurrence. Use `undo` to reverse both changes. |
 | `todo-zen --local reschedule 12` | Suggest a day for one task. Use `--start 2027-04-02` and `--fixed` for a specific day. |
 | `todo-zen --local reschedule --overdue --weekdays --tasks 5 --minutes 240` | Spread overdue tasks over weekdays using count and time budgets. Review before `--apply`. Use `undo` to reverse the batch. |
 | `todo-zen --local calendar event 12 -o time.ics --open-after` | Create a title-only time block in a new calendar file and review it in your calendar app. |

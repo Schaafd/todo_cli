@@ -180,3 +180,26 @@ def test_local_command_pins_the_mcp_client_to_the_selected_folder(tmp_path, monk
     assert finished.value.code == 0
     entry = json.loads(capsys.readouterr().out)["mcpServers"]["task-zen"]
     assert Path(entry["env"]["TASK_ZEN_DIR"]) == tmp_path / "Library/Application Support/Task Zen/Local"
+
+
+def test_reads_respect_accessibility_flags_when_sync_is_paused(tmp_path, monkeypatch, capsys):
+    from todo_cli import zen
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("TASK_ZEN_DIR", raising=False)
+    cloud = tmp_path / "Library/Mobile Documents/com~apple~CloudDocs/Task Zen"
+    local = tmp_path / "scratch"
+    store = Storage(ConfigModel(data_dir=str(local), backup_dir=str(tmp_path / "backups")))
+    store.save_project(Project("inbox"), [Todo(1, "Readable after lapse")])
+    cloud.parent.mkdir(parents=True)
+    local.rename(cloud)
+    for command in (["--plain", "list"], ["--no-banner", "--no-color", "-v", "show", "1"]):
+        monkeypatch.setattr("sys.argv", ["todo-zen", *command])
+        with pytest.raises(SystemExit) as finished:
+            zen.main()
+        assert finished.value.code == 0
+        assert "Readable after lapse" in capsys.readouterr().out
+    for action in (["--plain", "done", "1"], ["--no-color", "add", "Nope"]):
+        monkeypatch.setattr("sys.argv", ["todo-zen", *action])
+        with pytest.raises(SystemExit, match="requires Plus"):
+            zen.main()

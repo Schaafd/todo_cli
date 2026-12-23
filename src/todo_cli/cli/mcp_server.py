@@ -538,7 +538,7 @@ def client_config(ctx: click.Context, read_only: bool) -> Data:
     entry: Data = {"command": str(binary), "args": args}
     if zen and os.getenv("TASK_ZEN_DIR"):
         entry["env"] = {"TASK_ZEN_DIR": os.environ["TASK_ZEN_DIR"]}
-    return {"mcpServers": {"task-zen" if zen else "todo": entry}}
+    return {"mcpServers": {access.store.client_name if zen else "todo": entry}}
 
 
 @click.command("mcp")

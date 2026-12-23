@@ -180,3 +180,13 @@ async def test_enter_on_cancelled_card_opens_that_task(studio, monkeypatch):
         await pilot.press("b", "5", "enter")
         assert studio.view == "cancelled"
         assert studio.screen.query_one("#edit-text", Input).value == "Draft"
+
+
+async def test_set_repeat_from_dashboard(studio):
+    async with studio.run_test(size=(72, 22)) as pilot:
+        selected = studio.listing.selected
+        await pilot.press(":", *"repeat", "enter", *"weekly", "enter")
+        saved = studio.storage.find_task(selected.id)[2]
+        assert saved.recurrence == "weekly" and saved.custom_fields["zenManagedRepeat"] is True
+        await pilot.press("u")
+        assert studio.storage.find_task(selected.id)[2].recurrence is None

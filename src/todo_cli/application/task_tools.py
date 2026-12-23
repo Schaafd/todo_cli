@@ -20,9 +20,10 @@ from ..domain import Priority, Project, Todo, TodoStatus
 from ..domain.order import ORDER, manual_key, reordered
 from ..domain.schedule import PRESETS
 from ..presentation import agenda_key
-from ..services.operation_history import OperationHistory, OperationRecord
+from ..services.operation_history import OperationRecord
 from ..services.query_engine import QueryEngine
 from ..storage import Storage
+from .repetition import save_changes
 from ..utils.datetime import ensure_aware, now_utc, to_iso_string
 from ..validation import validate_name_tokens, validate_project_name, validate_removal, validate_task_text
 from .task_commands import prepare_task_from_input
@@ -279,8 +280,6 @@ class WorkspaceTasks(TaskSet):
         if parent and parent.project != task.project:
             raise ValidationError("Subtasks belong in their parent's project.")
         task.parent_id = parent_id
-        if task.recurrence in {"daily", "weekdays", "weekly", "monthly", "yearly"}:
-            task.custom_fields["zenManagedRepeat"] = True
         return task
 
     def capture(
@@ -391,9 +390,7 @@ class WorkspaceTasks(TaskSet):
             changed.append(OperationRecord.create(verb, todo_id=key, before=old, after=new))
         for project in {self.before[key].project for key in self.deleted}:
             self.storage.backup_project(project)
-        for project in sorted(affected):
-            self.storage.save_project(*self.projects[project])
-        OperationHistory(self.storage.config).append_batch(changed)
+        save_changes(self.storage, {name: self.projects[name] for name in affected}, changed)
 
 
 def summary(rows: list[Todo]) -> Data:

@@ -26,7 +26,7 @@ from .task_tools import WorkspaceTasks, project_key
 
 LIMIT = 10 * 1024 * 1024
 ROW_LIMIT = 10_000
-PORTABLE = {"zenTitleStyle", "zenBodyStyle", "zenManagedRepeat", "zenUseDescription", "zenOrder", TIME, ALERT}
+PORTABLE = {"zenTitleStyle", "zenBodyStyle", "zenManagedRepeat", "zenNextID", "zenUseDescription", "zenOrder", TIME, ALERT}
 DATES = {"due_date", "completed_date", "start_date", "scheduled_date", "created", "modified", "defer_until"}
 LISTS = {"tags", "notes", "assignees", "context", "stakeholders", "waiting_for"}
 TEXT = {"description", "url", "location", "recurrence", "effort", "energy_level", "created_by", "completed_by", "delegated_to"}
@@ -237,6 +237,13 @@ def _task(fields: dict[str, Any], number: int) -> Todo:
         task.custom_fields["zenUseDescription"] = True
     if custom.get("zenManagedRepeat") is True and task.recurrence:
         task.custom_fields["zenManagedRepeat"] = True
+    if "zenNextID" in custom:
+        linked = _positive(custom["zenNextID"])
+        if linked == task.id:
+            raise ValueError
+        task.custom_fields["zenNextID"] = linked
+    if "recurrence_count" in row:
+        task.recurrence_count = _whole(row["recurrence_count"], 1_000_001)
     if "zenOrder" in custom and type(custom["zenOrder"]) is int and abs(custom["zenOrder"]) < 2**53:
         task.custom_fields["zenOrder"] = custom["zenOrder"]
     for field in ("zenTitleStyle", "zenBodyStyle"):
@@ -361,6 +368,11 @@ def review(source: list[Todo], data: WorkspaceTasks, *, project: str | None = No
                 raise ValidationError("Choose one project for a task and its subtasks.")
             else:
                 indexed[row.parent_id].children.append(row.id)
+        if (following := row.custom_fields.pop("zenNextID", None)) is not None:
+            if following in mapping:
+                row.custom_fields["zenNextID"] = mapping[following]
+            else:
+                result.detached += 1
         links = [mapping[n] for n in row.depends_on if n in mapping]
         result.detached += len(row.depends_on) - len(links)
         row.depends_on = links

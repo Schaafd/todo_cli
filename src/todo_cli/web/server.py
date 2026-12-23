@@ -406,9 +406,15 @@ async def get_task(task_id: str, storage=Depends(get_todo_storage)):
 async def update_task(task_id: str, task_data: TaskUpdateRequest, storage=Depends(get_todo_storage)):
     try:
         with storage.transaction():
+            from ..application.repetition import save_changes
+            from ..services.operation_history import OperationRecord
+
             project, tasks, task = _find_web_task(storage, task_id)
+            before = Todo.from_dict(task.to_dict())
             _task_fields(task, task_data)
-            storage.save_project(project, tasks)
+            save_changes(storage, {project.name: (project, tasks)}, [
+                OperationRecord.create("edit", todo_id=task.id, before=before, after=task)
+            ])
             return todo_to_response(task)
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

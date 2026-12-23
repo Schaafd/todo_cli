@@ -89,12 +89,15 @@ Press **:** and search for an action. The dashboard uses your current project wh
 | --- | --- |
 | Reschedule | **y** for the selection or **Shift Y** for overdue tasks. Check capacity, press **Ctrl W** to skip weekends or **Ctrl T** for an exact day, then **Ctrl S** to apply. |
 | Add several tasks | **Shift A**, type one task per line and press **Ctrl S** to review. Press **Ctrl S** again to add. Search for **subtasks** for a nested list with Plus. |
+| Repeat a task | Choose **Repeat selected task**. Pick daily, weekdays, weekly, monthly or yearly. Choose **Off** on the newest occurrence to stop. |
 | Style text | Choose **Format title or description**, then the text and style. Choose **Clear** to remove formatting. |
 | Create a calendar block | Choose **Create a calendar event**, confirm the date and save a new `.ics`. Open it in Calendar to review or change the time. This creates an independent event. |
 | Read a file | Choose **Import**, paste a path, press Return and review additions. **Ctrl F** makes separate tasks. **Ctrl S** adds new copies. Existing matches are skipped. |
 | Write a file | Choose **Export** and enter a new path ending in `.json`, `.csv`, `.tsv`, `.md`, `.txt` or `.ics`. Review the count, then press **Ctrl S**. Choose JSON for the most detail. |
 | Start Focus | **f**, then **Space** to start, pause or resume. **b** takes a break and **x** stops. Close with Esc to work while the clock runs. |
 | Move a card | **b** opens the board with Plus. Select a card, use **1–5** for its status or **Shift ↑ / ↓** to reorder it. Use **u** to undo. |
+
+To repeat task 12 every weekday, use `todo-zen --local repeat 12 weekdays`. Completing it creates the next task on this Mac, even offline. The new task keeps its due time and reminder. A short month uses its last valid day. Press **u** to reverse the completion and remove the new copy together. Reopening the original alone leaves the next copy in place.
 
 Try a preview from the shell. Replace `12` with a task number you see in the list. The first two commands below show the proposed changes. Append `--apply` after reviewing. The final command creates a calendar file and opens it for review.
 

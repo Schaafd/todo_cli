@@ -43,6 +43,8 @@ def prepare_task_from_input(
     target_project = validate_project_name(target_project)
     todo = TaskBuilder(config).build(parsed, 0)
     todo.project = target_project
+    if todo.recurrence in {"daily", "weekdays", "weekly", "monthly", "yearly"}:
+        todo.custom_fields["zenManagedRepeat"] = True
     return AddTaskResult(todo=todo, suggestions=suggestions)
 
 
