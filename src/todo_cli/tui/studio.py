@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 from typing import Literal
 
@@ -711,10 +711,12 @@ class Board(ModalScreen):
             self.dismiss((row.project, row.id))
 
 
-def week_choices(rows: list[Todo]) -> tuple[tuple[str, str, str], ...]:
+def week_choices(rows: list[Todo], project: str | None = None) -> tuple[tuple[str, str, str], ...]:
+    scope = [t for t in rows if not project or t.project == project]
     return tuple(
         ("day:" + day["day"],
-         f"{(date.today() + timedelta(days=index)):%a %d %b}   {day['open']} open   {day['minutes']}m"
-         + (f"   {day['blocked']} blocked" if day["blocked"] else ""), "")
-        for index, day in enumerate(task_reports.week_ahead(rows, date.today()))
+         f"{date.fromisoformat(day['day']):%a %d %b}   {day['open']} open   {day['minutes']}m"
+         + (f"   {day['blocked']} blocked" if day["blocked"] else "")
+         + (f"   {day['unestimated']} unestimated" if day["unestimated"] else ""), "")
+        for day in task_reports.week_ahead(scope, date.today(), workspace=rows)
     )

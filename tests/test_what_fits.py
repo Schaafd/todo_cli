@@ -54,3 +54,36 @@ def test_cli_returns_only_fitting_tasks(monkeypatch):
     result = CliRunner().invoke(tasks.fits, ["25", "--energy", "low", "-p", "inbox"])
     assert result.exit_code == 0 and "Available" in result.output and "25 min" in result.output
     assert "Too long" not in result.output
+
+
+def test_week_starts_tomorrow_and_resolves_external_dependencies():
+    rows = [
+        Todo(1, "Today", due_date=NOW),
+        Todo(2, "Waiting", due_date=NOW + timedelta(days=1), depends_on=[8], time_estimate=30, time_spent=12),
+        Todo(3, "Available", due_date=NOW + timedelta(days=1), depends_on=[9]),
+        Todo(4, "Blocked", due_date=NOW + timedelta(days=1), status=TodoStatus.BLOCKED, depends_on=[8]),
+        Todo(5, "Seventh", due_date=NOW + timedelta(days=7), time_estimate=45, time_spent=60),
+        Todo(6, "Eighth", due_date=NOW + timedelta(days=8)),
+        Todo(7, "Archived", due_date=NOW + timedelta(days=1), archived=True),
+        Todo(8, "Other project", project="home"),
+        Todo(9, "Done elsewhere", project="home", completed=True),
+    ]
+    full = task_reports.week_ahead(rows, NOW.date())
+    assert full[0] == {"day": "2026-12-24", "open": 3, "minutes": 18, "blocked": 2, "unestimated": 2}
+    assert full[-1] == {"day": "2026-12-30", "open": 1, "minutes": 0, "blocked": 0, "unestimated": 0}
+    assert sum(day["open"] for day in full) == 4
+    assert task_reports.week_ahead(rows[:7], NOW.date(), workspace=rows) == full
+    assert task_reports.week_ahead(rows[2:3], NOW.date(), workspace=rows)[0]["blocked"] == 0
+
+
+def test_tui_week_labels_match_the_selected_day():
+    from datetime import date
+    from todo_cli.tui.studio import week_choices
+
+    today = date.today()
+    days = week_choices([])
+    assert len(days) == 7
+    for index, (key, title, _) in enumerate(days, 1):
+        day = today + timedelta(days=index)
+        assert key == "day:" + day.isoformat()
+        assert title.startswith(day.strftime("%a %d %b"))

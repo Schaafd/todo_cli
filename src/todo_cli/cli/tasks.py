@@ -1636,13 +1636,16 @@ def week(project, as_json):
     from ..application.task_reports import week_ahead
 
     require(get_config(), "Week ahead")
-    days = week_ahead(_tasks(project), date.today())
+    workspace = _tasks()
+    scope = validate_project_name(project) if project else None
+    days = week_ahead([t for t in workspace if scope is None or t.project == scope], date.today(), workspace=workspace)
     if as_json:
         _json(days)
         return
     click.echo("Week ahead")
     for row in days:
-        click.echo(f"{row['day']}  {row['open']:3} open  {row['minutes']:4} min remaining  {row['blocked']:3} blocked")
+        click.echo(f"{row['day']}  {row['open']:3} open  {row['minutes']:4} min remaining  "
+                   f"{row['blocked']:3} blocked  {row['unestimated']:3} without estimates")
 
 
 @main.command("info")

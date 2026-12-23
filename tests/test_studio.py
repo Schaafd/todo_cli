@@ -107,13 +107,18 @@ async def test_new_task_in_project_and_all_lists(studio):
 
 async def test_narrow_board_turn_select_edit_and_week(studio, monkeypatch):
     monkeypatch.setattr("todo_cli.access.plus", lambda: True)
+    tomorrow = date.today() + timedelta(days=1)
+    studio.storage.save_project(Project("home"), [
+        Todo(3, "Bread", project="home", due_date=datetime.combine(tomorrow, datetime.min.time(), UTC))
+    ])
     async with studio.run_test(size=(50, 16)) as pilot:
         await pilot.press("b", "right")
         assert studio.screen.query_one("#column1").display and not studio.screen.query_one("#column0").display
         await pilot.press("left", "enter")
         assert studio.screen.query_one("#edit-text", Input).value == "Draft"
         await pilot.press("escape", "w", "enter")
-        assert studio.listing.selected.text == "Review"
+        assert studio.filter_day == tomorrow
+        assert [t.text for t in studio.listing.rows] == ["Bread"]
         await pilot.press("escape")
         assert len(studio.listing.rows) == 3
 

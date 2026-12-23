@@ -15,6 +15,8 @@ Try these in order
 5. In Settings → Scene & sound packs, preview a track. Test one pack. Verify the other two remain locked. Relaunch and try Restore Purchases.
 6. If your test plan expires, make sure existing steps stay usable, folder sync pauses and the pack you purchased still works.
 7. On Duo or iPad, move the list to the other side. Use a keyboard to add, schedule and complete a task.
+8. In Activity, try What fits? with 25 minutes and a task estimated at 45 with 20 logged. Week ahead starts tomorrow. Compare the same dates and blocked counts in Terminal.
+9. If you have the Mac beta command, use a separate Task Zen Beta folder. Check a styled title, a web link and an alert in both directions. Original photos and videos stay on their device.
 
 The interactive guide is at https://schaafd.github.io/todo_cli/start.html
 

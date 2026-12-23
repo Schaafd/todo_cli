@@ -665,8 +665,8 @@ class TodoDashboardApp(App[None]):
         elif key.startswith("list:"):
             self.select_view(key[5:])
         elif key == "week":
-            rows = [t for t in self.task_index.values() if not self.project or t.project == self.project]
-            self.push_screen(Picker("Week ahead   ·   choose a day", week_choices(rows),
+            days = week_choices(list(self.task_index.values()), self.project)
+            self.push_screen(Picker("Week ahead   ·   choose a day", days,
                                     guard=lambda: access.require(self.config, "Week ahead")), self.action_pick)
         elif key.startswith("day:"):
             self.view = "open"

@@ -238,10 +238,11 @@ def build_server(config: ConfigModel, *, read_only: bool = False) -> FastMCP:
 
     @server.tool(annotations=READ)
     def get_week_ahead(project: str | None = None, query: Query = "") -> Data:
-        """Read seven days of remaining work and blocked counts. Requires Plus in Task Zen."""
+        """Read the seven days after today, remaining minutes, missing estimates and blockers. Requires Plus in Task Zen."""
         access.require(config, "Week ahead")
         with workspace(config) as data:
-            return {"days": task_reports.week_ahead(data.select(project=project, query=query), date.today())}
+            rows = data.select(project=project, query=query)
+            return {"days": task_reports.week_ahead(rows, date.today(), workspace=data.tasks)}
 
     @server.tool(annotations=READ)
     def get_insights(days: Days = 7, project: str | None = None, query: Query = "") -> Data:

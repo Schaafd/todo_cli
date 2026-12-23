@@ -36,4 +36,6 @@ Choose **Reschedule overdue** to [spread open tasks across manageable days](plan
 
 Each bar adds up the remaining minutes of open tasks due that day, including blocked work. A 90-minute task with 20 minutes logged adds 70 minutes. Tasks without estimates count toward the number of tasks and contribute no minutes to the bar.
 
+In the Mac dashboard, press **w** to open the same seven days. Press **Return** on a date to see its tasks. **Esc** clears the day filter. From the shell, `todo-zen --local week` shows each day’s task count, remaining minutes, blockers and missing estimates. Add `-p daytrip` to focus on a project. A task waiting for a prerequisite counts as blocked even when the prerequisite is in a different project.
+
 Tap a busy day, choose a task, then edit its **Due** date to move the deadline. If a parent and its subtasks each have due dates and estimates, the planner counts both. Put the estimate on the parent or divide it among its steps to avoid double counting.

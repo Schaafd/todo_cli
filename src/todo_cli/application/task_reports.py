@@ -20,6 +20,11 @@ def remaining(task: Todo) -> int | None:
     return max(0, task.time_estimate - task.time_spent)
 
 
+def _completed_ids(rows: list[Todo]) -> set[int]:
+    counts = Counter(t.id for t in rows)
+    return {t.id for t in rows if t.completed and counts[t.id] == 1}
+
+
 def what_fits(rows: list[Todo], minutes: int = 30, energy: str = "any", *,
               project: str | None = None, now: datetime | None = None) -> list[Todo]:
     """The current project limits suggestions. Resolve prerequisites in the entire workspace."""
@@ -31,8 +36,7 @@ def what_fits(rows: list[Todo], minutes: int = 30, energy: str = "any", *,
         raise ValueError("Choose 5 to 180 minutes and any, low, medium or high energy.")
     instant = ensure_aware(now) if now else datetime.now().astimezone()
     today = instant.date()
-    counts = Counter(t.id for t in rows)
-    complete = {t.id for t in rows if t.completed and counts[t.id] == 1}
+    complete = _completed_ids(rows)
     eligible = (
         t for t in rows
         if t.is_open() and t.status != TodoStatus.BLOCKED and (not project or t.project == project)
@@ -44,16 +48,24 @@ def what_fits(rows: list[Todo], minutes: int = 30, energy: str = "any", *,
     return heapq.nsmallest(4, eligible, key=agenda_key)
 
 
-def week_ahead(rows: list[Todo], start: date) -> list[Data]:
-    days: dict[date, Data] = {start + timedelta(days=offset): {"day": (start + timedelta(days=offset)).isoformat(),
-            "open": 0, "minutes": 0, "blocked": 0} for offset in range(7)}
+def week_ahead(rows: list[Todo], today: date, *, workspace: list[Todo] | None = None) -> list[Data]:
+    """The seven local days after today, exactly like the Apple Week ahead screen."""
+    complete = _completed_ids(rows if workspace is None else workspace)
+    dates = [today + timedelta(days=n) for n in range(1, 8)]
+    days: dict[date, Data] = {
+        day: {"day": day.isoformat(), "open": 0, "minutes": 0, "blocked": 0, "unestimated": 0}
+        for day in dates
+    }
     for task in rows:
-        if task.due_date and task.is_open() and not task.archived:
-            row = days.get(task.due_date.date())
-            if row:
-                row["open"] += 1
-                row["minutes"] += remaining(task) or 0
-                row["blocked"] += int(task.status.value == "blocked")
+        if not task.due_date or not task.is_open():
+            continue
+        row = days.get(task.due_date.date())
+        if row:
+            left = remaining(task)
+            row["open"] += 1
+            row["minutes"] += left or 0
+            row["unestimated"] += int(left is None)
+            row["blocked"] += int(task.status.value == "blocked" or not complete.issuperset(task.depends_on))
     return list(days.values())
 
 
