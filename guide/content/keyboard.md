@@ -1,0 +1,67 @@
+# Keyboard shortcuts
+
+Connect a hardware keyboard to your iPhone or iPad. Close any sheet and put focus on the list. Try **2**, then **a** to add a task to Today. Press **?** for the in-app guide.
+
+## Jump to a list
+
+The number keys stay within the current project. Press **Esc** to clear a filter and again to leave the project.
+
+| Key | View |
+| --- | --- |
+| `1` | All open |
+| `2` | Today |
+| `3` | Overdue |
+| `4` | Pinned |
+| `5` | Next 7 days |
+| `6` | No date |
+| `7` | In progress |
+| `8` | Blocked |
+| `9` | Completed |
+
+## Move and edit
+
+| Keys | Action |
+| --- | --- |
+| `↑` or `k` · `↓` or `j` | Previous or next task. |
+| `←` or `h` · `→` or `l` | Previous or next list. |
+| `g` or `Home` · `Shift G` or `End` | First or last row. |
+| `Page Up` · `Page Down` | Move seven rows. |
+| `a` · `Shift A` | Quick add or add multiple tasks. |
+| `n` or `⌘N` or `Ctrl N` | New task in the full editor. |
+| `Return` or `e` · `i` | Edit or read details. |
+| `Space` or `x` | Finish or reopen the selected task. |
+| `y` · `Shift Y` | [Reschedule the selected task or all overdue work](planning.md). |
+| `c` | Draft an [Apple Calendar event](planning.md#add-a-task-to-apple-calendar) for the selected task. |
+| `p` | Pin or unpin. |
+| `d` or `Delete` | Ask to delete. |
+| `u` or `⌘Z` or `Ctrl Z` | Undo the last local change. |
+| `s` | Cycle sorting. |
+| `Shift ↑` · `Shift ↓` | Move up or down in Manual order or on a board. |
+| `b` | Switch between list and board with Plus. |
+| `Shift B` | Block or unblock the selected task. |
+| `Shift ←` · `Shift →` | Move a board card to the adjacent status. |
+
+## Navigate the app
+
+| Keys | Action |
+| --- | --- |
+| `/` or `⌘F` or `Ctrl F` | Search. Return applies the filter. |
+| `v` | Open Portals. |
+| `Shift V` or `⇧⌘D` | [Speak a task or timer](widgets.md#speak-a-task-or-a-timer). |
+| `Shift M` | Open Soundscapes. |
+| `Shift L` | [Swap the list and details](lists.md#move-the-list-to-the-right-or-left) on a wide display. |
+| `m` | Switch between Calm and Terminal. |
+| `:` or `⌘K` or `Ctrl K` | Open the [command prompt](commands.md). |
+| `r` | Sync connected services now. |
+| `?` or `F1` | Open keyboard help. |
+| `Esc` | Close Portals, exit selection, clear a filter or leave a project. |
+| `q` | Return from Terminal to Calm. |
+| `⌘S` or `Ctrl S` | Save in the editor. |
+| `⌘B` · `⌘I` · `⌘U` | Toggle bold, italic or underline in the [rich text editor](writing.md). |
+| `Ctrl N` | In the editor, focus the subtask field. |
+
+## On the Mac dashboard
+
+In [todo-zen tui](mac.md#use-the-dashboard), arrows, number keys, **a**, Space and **u** work much like the mobile list. **r** reloads files, **?** opens help and **q** quits from the list. **Shift B**, **Shift L**, **Shift M** and **Shift V** handle Block, list side, sound and offline voice. Press **,** for display and feedback preferences. In the Mac editor, use Tab and Shift-Tab between fields and Ctrl-S to save and close. [Full Mac key guide](../../README.md#your-workspace).
+
+On this website, **⌘K**, **Ctrl K** or **/** opens guide search. Use the arrows to select a result, Return to visit it and Escape to close.

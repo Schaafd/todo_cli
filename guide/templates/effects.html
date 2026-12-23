@@ -1,0 +1,61 @@
+<div class="effect-lab js-only" aria-label="Task effects preview" role="group" data-demo-action="done">
+  <div class="demo-switch" role="group" aria-label="Action">
+    {% for action in ['Done', 'Delete', 'Blocked'] %}
+    <button type="button" data-action="{{ action|lower }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ action }}</button>
+    {% endfor %}
+  </div>
+  <div class="effect-scene" aria-hidden="true">
+    <img src="media/TarnWide.jpg" width="1254" height="1254" alt="" loading="lazy">
+    <div class="effect-row">
+      <div class="demo-task">
+        <svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="14" cy="14" r="12"/>
+          <path class="demo-check" d="M8 14l4 4 8-9"/>
+          <path class="demo-hold" d="M11 10v8M17 10v8"/>
+          <path class="demo-remove" d="m10 10 8 8m-8 0 8-8"/>
+        </svg>
+        <div><strong>Walk to the water<span class="demo-strike"></span></strong><span>Today · Personal</span></div>
+        <div class="demo-frost"></div>
+      </div>
+      <span class="demo-glint"></span>
+      <div class="demo-embers">{% for _ in range(44) %}<i></i>{% endfor %}</div>
+    </div>
+  </div>
+  <div class="effect-knobs">
+    <label>Animation
+      <select name="effect">
+        <option value="fade">Fade</option><option value="ash">Ash wash</option>
+        <option value="blink">TV blink</option><option value="frost">Freeze</option><option value="off">Off</option>
+      </select>
+    </label>
+    <label>Speed
+      <select name="speed">
+        <option value="0.6">Brisk</option><option value="1" selected>Natural</option><option value="1.3">Unhurried</option>
+      </select>
+    </label>
+    <label>Sound
+      <select name="tone">
+        <option value="match">Match effect</option><option value="silent">Silent</option>
+        {% for chime in ['Check', 'Bloom', 'Drop', 'Bowl', 'Embers', 'Blink', 'Frost'] %}
+        <option value="{{ chime }}" data-file="media/{{ chime }}.wav">{{ chime }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
+  <div class="effect-transport">
+    <button type="button" class="play-effect" aria-describedby="effect-sound">
+      <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M4 3a1 1 0 0 1 1.5-.9l12 7a1 1 0 0 1 0 1.8l-12 7A1 1 0 0 1 4 17z"/></svg>
+      <span>Preview done</span>
+    </button>
+    <span id="effect-sound">Plays Check</span>
+  </div>
+  <div class="demo-status" role="status" aria-atomic="true"></div>
+</div>
+<noscript>
+  <p>These are the three default task sounds. Open Task effects in Task Zen to see the motion.</p>
+  {% for action, chime in [('Done', 'Check'), ('Delete', 'Blink'), ('Blocked', 'Frost')] %}
+  <figure class="recording"><figcaption>{{ action }} · {{ chime }}</figcaption>
+    <audio controls preload="none" aria-label="{{ action }}, {{ chime }}" src="media/{{ chime }}.wav"></audio>
+  </figure>
+  {% endfor %}
+</noscript>

@@ -1,0 +1,88 @@
+# Group order sets the reading order. Each page has a navigation label and a short home-page description.
+- title: Getting started
+  pages:
+    start:
+      label: Your first five minutes
+      tip: Add a task, find it in Today and check it off. Then try the same list in Terminal.
+    lists:
+      label: Today and other lists
+      tip: Find the controls on an iPhone and keep today’s checkmarks on screen.
+    install:
+      label: Install and update
+      tip: Accept a TestFlight invite, update in place and try the wide layout.
+- title: Tasks & projects
+  pages:
+    capture:
+      label: Add tasks and reminders
+      tip: Type a deadline in plain English, set an early alert or paste a whole list.
+    writing:
+      label: Rich text, links and media
+      tip: Highlight part of a title, save a reference photo or play a clip in a task.
+    organize:
+      label: Projects, subtasks and boards
+      tip: Group related work, put steps in order and move cards between columns.
+    search:
+      label: Search and saved views
+      tip: Filter by date, project or tag and save the searches you use every day.
+- title: Focus & planning
+  pages:
+    focus:
+      label: Start a Focus session
+      tip: Pick one task, tap the clock and spend 25 minutes on it. See where the time went.
+    planning:
+      label: Reschedule and use Calendar
+      tip: Spread overdue work across quieter days or block out time in Apple Calendar.
+    activity:
+      label: Activity and Week ahead
+      tip: Review the past week, find work that fits and plan the next seven days.
+    music:
+      label: Music and soundscapes
+      tip: Mix piano and rain, choose a favorite song or set a sleep timer.
+- title: Sync & files
+  pages:
+    icloud:
+      label: Set up iCloud Drive
+      tip: Give your iPhone, iPad and Mac the same project folder and check for changes.
+    reminders:
+      label: Connect Apple Reminders
+      tip: Pair a project with a list, preview the changes and test sync in both directions.
+    files:
+      label: Import and export tasks
+      tip: Try sample files in five formats and choose the right one for a backup.
+    recovery:
+      label: Backups and recovery
+      tip: Undo a mistake, compare copies and recover a workspace from a snapshot.
+- title: Shortcuts & tools
+  pages:
+    commands:
+      label: Terminal commands
+      tip: Find a command by what it does, copy an example and adapt it to your task.
+    keyboard:
+      label: Keyboard shortcuts
+      tip: Switch lists, edit tasks and move rows without reaching for the screen.
+    widgets:
+      label: Widgets and Action Button
+      tip: Check off a task on the Home Screen, speak a new one or start a Pomodoro.
+    siri:
+      label: Siri and Spotlight
+      tip: Capture a task by voice, build a shortcut or find a task outside the app.
+    mac:
+      label: Task Zen on Mac
+      tip: Install the terminal dashboard, connect a folder and use a local assistant.
+- title: Make it yours
+  pages:
+    scenes:
+      label: Backgrounds and motion
+      tip: Choose a landscape for each project and preview the portal transitions.
+    effects:
+      label: Task effects and sounds
+      tip: Try a fade, an ash wash, a TV blink or a freeze on a single sample task.
+    settings:
+      label: Profile and accessibility
+      tip: Set a home list, swap sides and adjust text, motion and privacy.
+    plus:
+      label: Task Zen Plus
+      tip: Compare features, check trial eligibility and restore a purchase.
+    support:
+      label: Troubleshooting
+      tip: Find a missing task, fix a silent alert or get help with sync.

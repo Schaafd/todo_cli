@@ -1,0 +1,32 @@
+Task Zen 1.5
+
+New in this private beta
+The microphone is now on the main screen. A slashed music note means playback is off. You can swap the task list and details, see the whole next view arrive inside a portal and give Done, Delete and Blocked different animations and sounds. New installations start with a short, skippable tour.
+
+Update in place to keep your workspace. Use sample tasks for these checks. Changes in a linked project can reach iCloud Drive and Apple Reminders.
+
+1. Speak and listen
+Tap the microphone in Calm or Speak in Terminal. Try “Buy tea tomorrow at four PM”. Check for 4:00 PM and an on-time alert. Review before saving. Try “Start a Pomodoro” too. Tap the music note to play or pause. Hold it for Soundscapes. Music pauses while you dictate. Voice requires on-device speech support. Typing stays available.
+
+2. Hold the app icon
+On the Home Screen, touch and hold Task Zen. Try Add a Task, Speak a Task, Open Today and Open Focus. Try once after quitting and once while an unfinished edit is open. The edit should stay safe.
+
+3. Choose your side
+On a wide iPad or open Duo, select a row and tap the split-pane button. Switch between Calm and Terminal, rotate or fold, then reopen. Settings → Workspace → Task list on wide screens lets you choose Left, Right or Automatic. Narrow windows use one column.
+
+4. Travel between views
+Choose Settings → Portal animation → Tidal ripple. Try With motion and After motion. Change lists, projects and modes. With Plus, switch into a board too. Watch the whole interface change. Try another transition, change speed, and try Off. System Reduce Motion takes priority.
+
+5. Give each task its own response
+Open Settings → Task effects. Try Ash wash with Embers for Done, TV blink for Delete and Freeze for Blocked. Preview each without changing a task. Check off, block and delete disposable tasks, then undo each change. Only the affected row should animate. Try Silent on one action. Turn on Keep completed in Today to keep your checkmarks until midnight.
+
+6. Start free
+On an existing install choose Settings → Replay welcome. A new user can skip the tour or continue for free. Eligible testers can review the seven-day Plus offer and the price after the trial. TestFlight uses test purchases. Check Restore Purchases, too. The three optional scene and sound packs are open for this private test.
+
+7. Check sync
+Choose a test project. Finish a task on your phone and check it on the Mac and in its paired Reminders list. Reopen it in Reminders, bring Task Zen to the foreground and check the Mac again. Synced changes should arrive without replaying the local animation or sound. If a change is waiting, check Sync & backup before trying again.
+
+Try the effects and hear all seven sounds
+https://schaafd.github.io/todo_cli/effects.html
+
+Please send feedback in TestFlight with the device, system version, view and steps. Leave private task titles, files and account details out of screenshots.

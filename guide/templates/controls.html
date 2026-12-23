@@ -1,0 +1,39 @@
+{# The coordinates refer to the 639 × 1390 in-app Today screenshot. #}
+{% set controls = [
+  ('list', 'List title', 'Switch lists or projects.', 179,250,286,107, '#pick-the-right-list', 'Compare lists'),
+  ('speak', 'Microphone', 'Speak a task or start a timer.', 363,101,84,84, 'widgets.html#speak-a-task-or-a-timer', 'Try a voice command'),
+  ('music', 'Music note', 'Play or pause. Slash means off.', 445,101,84,84, 'music.html', 'Mix music and nature'),
+  ('more', 'More (…)', 'Open settings and sync.', 526,101,84,84, 'icloud.html', 'Set up iCloud Drive'),
+  ('progress', 'Progress ring', 'Review your activity.', 21,651,278,94, 'activity.html', 'Read your week'),
+  ('planner', 'Calendar', 'Reschedule past-due tasks.', 377,653,80,86, 'planning.html#reschedule-all-overdue-tasks', 'Plan overdue work'),
+  ('board', 'Board', 'Switch to cards with Plus.', 453,651,92,94, 'organize.html#move-cards-on-a-board', 'Try a board'),
+  ('sliders', 'Sliders', 'Sort, filter or select.', 536,651,88,94, '#sort-filter-or-select-several', 'Work with several tasks'),
+  ('finish', 'Task circle', 'Complete or reopen.', 16,740,86,87, '#keep-completed-tasks-in-today', 'Keep checkmarks in Today'),
+  ('tools', 'Dock', 'Find Focus or Terminal.', 17,1210,472,129, 'focus.html', 'Start a timer'),
+  ('new', 'Add (+)', 'Capture one task or many.', 499,1211,124,125, 'capture.html', 'Write a task in one line')
+] %}
+<figure class="control-demo">
+  <a class="device" data-zoom href="media/Today.jpg" aria-label="Enlarge the Today screen with the selected control highlighted">
+    <img src="media/Today.jpg" width="639" height="1390" alt="Today in Calm. The microphone, slashed music note and More menu sit above the list title. Progress, rescheduling, board and sort sit above tasks. The dock and Add button are below.">
+    <svg class="js-only" viewBox="0 0 639 1390" aria-hidden="true" fill="none" stroke="#ffb268" stroke-width="9">
+      {% for key, title, hint, x, y, w, h, href, action in controls %}
+      <rect data-spot="{{ key }}" x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" rx="{{ 42 if w > 138 else 64 }}"{% if not loop.first %} hidden{% endif %}/>
+      {% endfor %}
+    </svg>
+  </a>
+  <div class="control-options js-only" role="group" aria-label="Highlight a control on the Today screen">
+    {% for key, title, hint, x, y, w, h, href, action in controls %}
+    <button data-locate="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}" type="button">
+      <strong>{{ title }}</strong><span>{{ hint }}</span>
+    </button>
+    {% endfor %}
+  </div>
+  <figcaption>
+    <span class="js-only" aria-live="polite" aria-atomic="true">
+      {% for key, title, hint, x, y, w, h, href, action in controls %}
+      <span data-tip="{{ key }}"{% if not loop.first %} hidden{% endif %}><span class="brief">{{ hint }} </span><a href="{{ href }}">{{ action }}</a></span>
+      {% endfor %}
+    </span>
+    <span class="instruction"><span class="js-only">Choose a label, then tap the screen image for a closer look. </span>Tasks shown are examples.</span>
+  </figcaption>
+</figure>

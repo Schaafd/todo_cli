@@ -1,0 +1,187 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["todo_cli", "todo_cli.*"]
+namespaces = true
+
+[tool.setuptools.package-data]
+todo_cli = [
+    "query_syntax.md",
+    "macos/Sounds/*.m4a",
+    "theme_presets/*.yaml",
+    "tui/*.tcss",
+    "web/static/*", "web/static/**/*", "web/templates/*.html",
+    "webapp/static/*", "webapp/static/**/*", "webapp/templates/*.html",
+]
+
+[[tool.uv.index]]
+url = "https://pypi.org/simple"
+default = true
+
+[project]
+name = "todo-cli"
+version = "0.5.0"
+description = "A local Markdown task manager with a keyboard-driven terminal dashboard"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "click>=8.1.7",
+    "filelock>=4.3.0,<5",
+    "icalendar>=6.1,<8",
+    "rich>=13.7.0",
+    "pyyaml>=6.0.1",
+    "python-frontmatter>=1.1.0",
+    "python-dateutil>=2.8.2",
+    "parsedatetime>=2.6",
+    "pydantic-settings>=2.1.0",
+    "pydantic[email]>=2.5.0",
+    "fuzzywuzzy>=0.18.0",
+    "python-levenshtein>=0.27.1",
+    "tabulate>=0.9.0",
+    "keyring>=24.0.0",
+    "httpx>=0.27,<1.0",
+    "pydyf>=0.13,<0.14",
+    "fastapi>=0.168.3,<1.0",
+    "uvicorn[standard]>=0.24.0",
+    "jinja2>=3.1.0",
+    "bcrypt>=4.1.0",
+    "pyjwt>=2.15.1,<3",
+    "itsdangerous>=2.1.2",
+    "python-multipart>=0.0.31,<1",
+    "watchdog>=4.0.0",
+    "textual>=6.6.0,<7",
+    "mcp>=1.26,<2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-cov>=4.1.0",
+    "black>=24.0.0",
+    "flake8>=7.0.0",
+    "mypy>=1.8.0",
+    "pre-commit>=3.6.0",
+]
+pdf = [
+    "pydyf>=0.13,<0.14",
+]
+voice = [
+    "sounddevice>=0.5.0",
+    # 0.3.45 has no macOS wheel. 0.3.44 ships a Universal 2 build.
+    "vosk==0.3.44; sys_platform == 'darwin'",
+    "vosk>=0.3.45; sys_platform != 'darwin'",
+]
+voice-cloud = [
+    "openai>=1.0.0",
+]
+ai = [
+    "openai>=1.0.0",
+]
+ai-local = [
+    "ollama>=0.4.0",
+]
+
+[project.scripts]
+todo = "todo_cli.cli:main"
+todo-zen = "todo_cli.zen:main"
+
+[tool.uv]
+package = true
+
+[dependency-groups]
+dev = [
+    "imagesize>=2,<3",
+    "ruff>=0.12",
+    "pyte>=0.8.2",
+    "mypy>=1.8.0",
+    "pre-commit>=3.6.0",
+    "pytest>=8.4.2",
+    "pytest-asyncio>=0.24.0",
+    "pytest-mock>=3.12.0",
+    "responses>=0.24.0",
+    "respx>=0.21.0",
+    "pytest-cov>=4.1.0",
+    "types-pyyaml>=6.0",
+    "types-tabulate>=0.9",
+    "httpx2>=2,<3",
+]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra -q --strict-markers --strict-config"
+testpaths = ["tests"]
+python_files = ["test_*.py", "*_test.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+markers = [
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+    "integration: marks tests as integration tests",
+    "unit: marks tests as unit tests",
+    "asyncio: marks coroutine-based tests",
+]
+
+[tool.coverage.run]
+source = ["src/todo_cli"]
+omit = [
+    "*/tests/*",
+    "*/__pycache__/*",
+    "*/site-packages/*",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "raise AssertionError",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.black]
+line-length = 120
+target-version = ["py311"]
+include = '\\.pyi?$'
+extend-exclude = ["^build/", "^dist/"]
+
+[tool.isort]
+profile = "black"
+line_length = 120
+known_first_party = ["todo_cli"]
+src_paths = ["src", "tests"]
+
+[tool.flake8]
+max-line-length = 120
+extend-ignore = ["E203", "W503"]
+per-file-ignores = [
+    "src/todo_cli/__init__.py:F401",
+]
+
+[tool.mypy]
+check_untyped_defs = true
+python_version = "3.11"
+ignore_missing_imports = true
+warn_unused_ignores = false
+warn_redundant_casts = true
+warn_unused_configs = true
+namespace_packages = true
+follow_imports = "normal"
+
+[[tool.mypy.overrides]]
+module = [
+    "todo_cli.cli.export",
+    "todo_cli.cli.notifications",
+    "todo_cli.cli.recurring",
+    "todo_cli.services.operation_history",
+]
+disallow_untyped_defs = true
+check_untyped_defs = true
+no_implicit_optional = true

@@ -1,0 +1,134 @@
+# Task Zen on Mac
+
+Use the Mac dashboard to edit the same project files as your phone. For the shared workspace, start commands with `todo-zen`. Your regular `todo` profile keeps its own location. You can use the terminal tools without Plus.
+
+## Install or update
+
+Open the Mac **Terminal** app. [Read the installer](../../install.sh) if you’d like to inspect it first. This channel installs the Task Zen versions of both commands. Run the same line again for updates.
+
+~~~sh
+curl -fsSL https://raw.githubusercontent.com/Schaafd/todo_cli/codex/task-zen/install.sh | TODO_CHANNEL=task-zen sh -s -- update
+~~~
+
+If the installer prints a PATH instruction, follow it in the current terminal. Check the installation.
+
+~~~sh
+todo-zen --version
+~~~
+
+Both public install channels include the local and shared commands. [Installation details](../../INSTALLATION.md#task-zen-for-iphone-and-icloud-drive).
+
+## Choose a workspace
+
+If you [started on the phone](icloud.md#start-on-iphone-or-ipad), check for **iCloud Drive → Task Zen → projects** in Finder. Wait for the folder to download and choose **Keep Downloaded**. Skip initialization for an existing workspace.
+
+| Your situation | Next step |
+| --- | --- |
+| The default Task Zen folder already exists | `todo-zen info` to check the path. |
+| You want a new shared workspace | `todo-zen --init` once. Connect the new folder from your phone. |
+| You want a one-time copy of local Markdown | `todo-zen --copy-from "$HOME/.todo"` once, into a new destination. |
+| You use a different folder | Set `TASK_ZEN_DIR` to the absolute path of the folder that contains `projects`. Use the same setting in each terminal session. |
+
+For a custom location, replace the example path below with your folder before using these commands.
+
+~~~sh
+export TASK_ZEN_DIR="/absolute/path/to/your/folder"
+todo-zen info
+~~~
+
+Confirm the path before making changes. For an iCloud connection, select that same folder in the phone’s **Sync & backup** screen.
+
+## Use the dashboard
+
+~~~sh
+todo-zen tui
+~~~
+
+Press **a**, type `Choose a trail #daytrip due today` and press Return. Select the task with the arrows, press Space to complete it and **u** to undo. Use **e** for the editor, **?** for help and **q** to quit. The shared dashboard refreshes while idle. Press **r** to reload now.
+
+Press **Shift L** to move the list across a wide terminal. If the details pane disappears, widen the window. **Shift B** blocks or unblocks a task. Press **,** for **Display & effects**. You can keep finished tasks in Today, pick a text animation and set a tone or terminal bell for each action. Audio starts off. Choose **Match** to use a corresponding sound.
+
+Press **Shift M** for Forest stream, Rain & distant thunder or Satie. The terminal uses the local audio player. Stop playback from the same panel. Press **Shift V** for a reviewed voice draft. You can also try the microphone in Task Zen Search or use keyboard dictation in Quick add.
+
+Prefer one command at a time? Check the list and use the number it prints in place of 12. The last command changes the task’s deadline.
+
+~~~sh
+todo-zen list
+~~~
+
+~~~sh
+todo-zen edit 12 --due tomorrow --at 16:00 --remind 30m
+~~~
+
+Open the linked iPhone app to receive the change and schedule the alert. The [desktop command reference](../../docs/commands.md) covers other operations.
+
+For a browser on the same Mac, run `todo-zen web start` and open `http://127.0.0.1:8000`. Keep the server on its default local address. Press Ctrl-C in Terminal to stop it.
+
+## Dictate offline in Terminal
+
+If you already have the Mac companion you can use **Speak a Task** there. The steps below are for recording inside the terminal itself. Install the optional voice libraries with this command. Use the same command for updates.
+
+~~~sh
+curl -fsSL https://raw.githubusercontent.com/Schaafd/todo_cli/codex/task-zen/install.sh | TODO_CHANNEL=task-zen TODO_VOICE=1 sh -s -- update
+~~~
+
+Choose a small [Vosk model in your language](https://alphacephei.com/vosk/models). Check the license and unzip it on your Mac. Point the shell at the extracted folder. This example uses the small US English 0.15 model in Downloads. Change the path if yours differs.
+
+~~~sh
+export TASK_ZEN_VOICE_MODEL="$HOME/Downloads/vosk-model-small-en-us-0.15"
+todo-zen tui
+~~~
+
+1. Press **Shift V** and choose **Record on device**. Allow microphone access for Terminal if prompted.
+2. Say “Call Sam tomorrow at four PM.” You have five seconds by default. **Esc** cancels. Task Zen processes the audio locally.
+3. Read the words in Quick add. Check the name, time and date. Edit anything the model misheard, then press Return to save. Check for **16:00** and an on-time alert.
+
+Only seeing **Open Quick add**? Check the model folder in the same shell. The variable above takes priority over `voice_model_path` and lasts for that shell. Removing the variable or the terminal tools leaves your model folder intact.
+
+## Search from other apps
+
+Task Zen Search is a separate Mac companion. The public terminal tools can talk to a copy that is already installed. Commands, local dictation, MCP and iCloud Drive work without it. To open an existing copy for this profile, run the following.
+
+~~~sh
+todo-zen spotlight open
+~~~
+
+Open **Task Zen Search** from Spotlight. Use **⌘F** to find a title, project or task number. **⌘N** starts a task, **⌘Return** completes the selected task and **⌘R** refreshes. To capture selected text in a supported Mac app, choose **Services → Add to Task Zen**, check the draft and click **Add**.
+
+Use **Open**, **Today** or **Blocked** to narrow the list. Click the sliders for **Layout and task effects**. Preview each [effect and sound](effects.md) on a sample before trying it on a task. The microphone starts an on-device draft that you can review. A slash through the music note means the player is off.
+
+| Shortcut in Task Zen Search | What it does |
+| --- | --- |
+| **⇧⌘L** | Switch the list between left and right. |
+| **⇧⌘D** | Dictate a task for review. |
+| **⇧⌘M** | Open Soundscapes. |
+| **⇧⌘B** | Block or unblock the selected task. |
+| **⌘Delete** | Ask before deleting the selected task. |
+
+To see open tasks in Spotlight, enable **Show open tasks in Spotlight** and keep the companion open for updates. Its index is separate from your phone’s. The four native Mac Shortcuts actions require an Apple Development signing identity. [Mac Shortcuts setup](../../docs/TaskZenSearch.md#mac-shortcuts-and-siri).
+
+## Compare both sides
+
+Choose a side below to see a sample window. In the app, click the split-pane button or use **⇧⌘L**. If the window is too narrow for a second pane, Task Zen keeps your choice for when you widen it.
+
+## Connect a local assistant
+
+The optional Model Context Protocol (MCP) server runs when a client starts it. Begin with read-only access. These commands print a configuration and the available tools without editing tasks.
+
+~~~sh
+todo-zen mcp --read-only --print-config
+~~~
+
+~~~sh
+todo-zen mcp --read-only --list-tools
+~~~
+
+Add the generated **task-zen** entry to a trusted client’s server settings, keeping its other entries. Restart the client and ask it to preview a sample task without saving it. Check the workspace it names. For write access, review the [full tool list and setup](../../docs/TaskZenSearch.md#tool-reference) before using a configuration without `--read-only`.
+
+Even read-only clients can read notes, task history and other workspace data. The server uses a local connection. The client may send results to its model provider. Check the client’s privacy settings before connecting.
+
+## Update or remove the extras
+
+After a CLI update, reopen an existing search companion and restart connected assistant clients. Keep the CLI path unchanged. Native app updates are separate.
+
+To remove the integration, delete the Task Zen server entry in your client. Quit Task Zen Search, then run `todo-zen spotlight uninstall` with its original profile. [Uninstall the command-line tools](../../INSTALLATION.md#uninstall) if you no longer need them. Keep a verified copy of your projects and backups.

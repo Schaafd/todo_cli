@@ -1,0 +1,5 @@
+{% from "icons.html" import copy_button %}
+<div class="snippet">
+  <div class="snippet-top">{{ label }}{% if copy %}{{ copy_button() }}{% endif %}</div>
+  <pre><code>{{ code }}</code></pre>
+</div>

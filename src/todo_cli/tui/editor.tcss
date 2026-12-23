@@ -1,0 +1,264 @@
+    EditTodoScreen {
+        align: center middle;
+    }
+
+    #edit-dialog {
+        width: 92%;
+        height: 92%;
+        max-width: 110;
+        max-height: 34;
+        border: round #63e6cb;
+        background: #172337;
+        padding: 1 2;
+    }
+
+    #edit-title {
+        text-style: bold;
+        color: #b4a3ff;
+        height: 1;
+    }
+
+    #edit-body {
+        height: 1fr;
+        padding: 0 0 1 0;
+    }
+
+    #edit-dialog Input,
+    #edit-dialog Button {
+        background: #101827;
+        color: #f0f0f0;
+        border: round #52616b;
+        height: 3;
+    }
+
+    #edit-dialog Input:focus,
+    #edit-dialog Button:focus {
+        border: round #63e6cb;
+        background: #223552;
+    }
+
+    #edit-dialog Select {
+        width: 100%;
+        height: auto;
+        background: transparent;
+        color: #f0f0f0;
+    }
+
+    #edit-dialog Select > SelectCurrent {
+        height: 3;
+        background: #101827;
+        color: #f0f0f0;
+        border: round #52616b;
+        padding: 0 2;
+    }
+
+    #edit-dialog Select:focus > SelectCurrent {
+        border: round #63e6cb;
+        background: #223552;
+    }
+
+    #edit-dialog Select > SelectOverlay {
+        background: #172337;
+        color: #f0f0f0;
+        border: round #63e6cb;
+    }
+
+    .edit-row {
+        height: 5;
+    }
+
+    .edit-field {
+        width: 1fr;
+        margin-right: 1;
+    }
+
+    .edit-field Label {
+        height: 1;
+    }
+
+    .edit-field Button {
+        width: 100%;
+        height: 3;
+    }
+
+    .wide-field {
+        width: 100%;
+    }
+
+    #subtask-list {
+        height: auto;
+        min-height: 4;
+        border: round #52616b;
+        background: #101827;
+        padding: 0 1;
+    }
+
+    #subtask-actions {
+        height: 3;
+        margin-top: 1;
+    }
+
+    #subtask-actions Button {
+        width: 24;
+        color: #f0f0f0;
+        text-style: bold;
+        border: round #52616b;
+        background: #223552;
+        height: 3;
+        content-align: center middle;
+    }
+
+    .subtask-row {
+        height: 1;
+        padding: 0 1;
+    }
+
+    .subtask-row:focus, .subtask-row:hover {
+        background: #223552;
+    }
+
+    .empty-subtasks {
+        height: 1;
+        content-align: center middle;
+        color: #7d8590;
+    }
+
+    #edit-error {
+        height: 1;
+    }
+
+    #edit-actions {
+        height: 3;
+    }
+
+    #edit-actions Button {
+        width: 1fr;
+        height: 3;
+        margin-right: 1;
+        color: #f0f0f0;
+        text-style: bold;
+        border: round #52616b;
+        background: #223552;
+        content-align: center middle;
+    }
+
+    #edit-save {
+        background: #365a6d;
+        border: round #63e6cb;
+    }
+
+    #edit-complete {
+        background: #3f5f46;
+        border: round #8bd649;
+    }
+
+    #edit-cancel {
+        background: #3a3f4b;
+        border: round #7d8590;
+    }
+
+    #edit-actions Button:focus {
+        background: #414868;
+        border: round #b4a3ff;
+    }
+
+    #edit-dialog {
+        layers: base overlay;
+    }
+
+    #date-picker-slot {
+        position: absolute;
+        offset: 0 0;
+        width: 30;
+        height: 0;
+        layer: overlay;
+    }
+
+    .date-picker-overlay {
+        width: 30;
+        height: 12;
+        border: round #63e6cb;
+        background: #172337;
+        padding: 0 1;
+    }
+
+    #date-picker-title {
+        height: 1;
+    }
+
+    #date-picker-nav,
+    .date-week,
+    .date-choice-row {
+        height: 1;
+    }
+
+    .date-weekdays {
+        height: 1;
+    }
+
+    .date-action {
+        width: 1fr;
+        margin-right: 0;
+    }
+
+    .date-title-action {
+        width: 1fr;
+        margin-right: 0;
+    }
+
+    .date-day,
+    .date-empty,
+    .date-weekday {
+        width: 1fr;
+        margin-right: 0;
+    }
+
+    .date-choice {
+        width: 1fr;
+        margin-right: 0;
+    }
+
+    .date-action,
+    .date-title-action,
+    .date-choice,
+    .date-day {
+        background: #223552;
+        color: #f0f0f0;
+        content-align: center middle;
+    }
+
+    .selected-day {
+        background: #365a6d;
+        text-style: bold;
+    }
+
+    .date-action:hover,
+    .date-title-action:hover,
+    .date-choice:hover,
+    .date-day:hover {
+        background: #414868;
+    }
+
+    .date-weekday {
+        content-align: center middle;
+        color: #63e6cb;
+        text-style: bold;
+    }
+
+EditTodoScreen.narrow #edit-dialog { width: 100%; height: 100%; padding: 0 1; }
+EditTodoScreen.narrow .edit-row { layout: vertical; height: auto; }
+EditTodoScreen.narrow .edit-field { height: 4; width: 100%; }
+EditTodoScreen.narrow #edit-actions Button { min-width: 5; margin-right: 0; }
+#edit-error { color: #b0c1d8; }
+#edit-body { scrollbar-size: 1 1; }
+
+EditTodoScreen.medium #edit-dialog, EditTodoScreen.short #edit-dialog { width: 100%; height: 100%; padding: 0 1; }
+EditTodoScreen.medium .settings { layout: grid; grid-size: 3 2; grid-rows: 4 4; height: 8; }
+EditTodoScreen.medium .settings .edit-field { width: 100%; height: 4; }
+EditTodoScreen.short .edit-row { margin: 0; }
+EditTodoScreen.short #edit-body { padding: 0; }
+EditTodoScreen.narrow #edit-error { text-overflow: ellipsis; }
+#edit-dialog .edit-field Button { min-width: 10; }
+
+#edit-notes { height: 6; background: #101827; color: #f0f0f0; border: round #52616b; }
+#edit-notes:focus { border: round #63e6cb; }

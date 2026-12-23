@@ -1,0 +1,16 @@
+<div class="pack-samples">
+{% for name, file, description, track, texture in [
+  ("Rainlit Kyoto", "RainGate", "A stone lantern lights a mossy garden path.", "Lanterns after rain", "Rain on tile"),
+  ("Alpine Air", "Alpenglow", "A pink mountain peak reflected in a still lake.", "Snowline", "Glacier melt"),
+  ("Cosmic Drift", "Eclipse", "A crescent of sunlight above a violet sea.", "Light years", "Star chimes")
+] %}
+  <figure>
+    <img src="media/Preview-{{ file }}.jpg" alt="{{ description }}" loading="lazy" decoding="async" width="236" height="420">
+    <figcaption>
+      <strong>{{ name }}</strong>
+      <span>{{ track }} · {{ texture }}</span>
+      <audio controls preload="none" src="media/Preview-{{ file }}.m4a" aria-label="{{ name }}. {{ track }} and {{ texture }}, 15 seconds"><a href="media/Preview-{{ file }}.m4a">Play sample</a></audio>
+    </figcaption>
+  </figure>
+{% endfor %}
+</div>

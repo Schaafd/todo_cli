@@ -1,0 +1,725 @@
+"""Productivity Ninja's full-screen task workspace."""
+
+from dataclasses import replace
+from datetime import date, timedelta
+
+from rich.text import Text
+from textual import events
+from textual.app import App, ComposeResult
+from textual.containers import Horizontal, Vertical
+from textual.screen import Screen
+from textual.timer import Timer
+from textual.widgets import Input, Static
+
+from .. import __version__
+from ..application.task_commands import add_task_from_input
+from ..config import ConfigModel, get_config
+from ..core.errors import TodoCliError
+from ..domain import Todo, TodoStatus
+from ..domain.order import manual_key
+from ..domain.schedule import schedule_label
+from ..presentation import (
+    IRIS,
+    MINT,
+    MUTED,
+    PEACH,
+    PRIORITIES,
+    ROSE,
+    SKY,
+    agenda_key,
+    fit,
+    priority_key,
+    progress,
+    summary,
+    wordmark,
+)
+from ..services.operation_history import OperationHistory, OperationRecord
+from ..storage import Storage
+from .changes import change_one, reorder_tasks, save_edit
+from .editor import EditResult, EditTodoScreen, SubtaskDraft, TaskEntry, _subtask_from_todo
+from .effects import task_action
+from .palette import configured_filter
+from .preferences import DisplayOptions, DisplaySettings
+from .sound import Audio, Soundscapes
+from .speech import SpeakTask
+from .widgets import VIEWS, ConfirmDelete, DetailScreen, KeyGuide, TaskList, ViewLink
+
+__all__ = ["EditResult", "EditTodoScreen", "SubtaskDraft", "TaskEntry", "TodoDashboardApp"]
+
+SORTS = {
+    "Agenda": agenda_key,
+    "Priority": priority_key,
+    "ID": lambda task: task.id,
+    "Title": lambda task: task.text.casefold(),
+    "Manual": manual_key,
+}
+
+
+def build_views(tasks: list[Todo], keep_today: bool = False):
+    views: dict[str, list[Todo]] = {key: [] for key in VIEWS}
+    today = date.today()
+    end = today + timedelta(days=7)
+    for task in tasks:
+        if task.archived:
+            continue
+        if task.completed:
+            views["done"].append(task)
+            if keep_today and task.completed_date and task.completed_date.astimezone().date() == today:
+                views["today"].append(task)
+        if not task.is_open():
+            continue
+        views["open"].append(task)
+        if task.pinned:
+            views["pinned"].append(task)
+        if task.status in (TodoStatus.BLOCKED, TodoStatus.IN_PROGRESS):
+            views[task.status.value].append(task)
+        if not task.due_date:
+            views["backlog"].append(task)
+        else:
+            due = task.due_date.date()
+            if due < today:
+                views["overdue"].append(task)
+            elif due == today:
+                views["today"].append(task)
+            elif due <= end:
+                views["upcoming"].append(task)
+    return views
+
+
+def matches(task: Todo, query: str) -> bool:
+    text = " ".join(
+        [
+            str(task.id),
+            task.text,
+            "#" + task.project,
+            task.priority.value,
+            task.status.value,
+            *("@" + t for t in task.tags + task.context),
+            *("+" + p for p in task.assignees),
+        ]
+    ).casefold()
+    return all(word in text for word in query.casefold().split())
+
+
+def key_bar(width: int, mode: str | None) -> Text:
+    if mode:
+        entries = [("Enter", "Save" if mode == "add" else "Apply"), ("Esc", "Cancel")]
+    else:
+        entries = [
+            ("↑↓", "Move"),
+            ("a", "Add"),
+            ("/", "Find"),
+            ("Enter", "Edit"),
+            ("Space", "Done"),
+            ("V", "Speak"),
+            ("M", "Music"),
+            ("p", "Pin"),
+            ("u", "Undo"),
+            ("s", "Sort"),
+            ("B", "Block"),
+            ("d", "Delete"),
+            (",", "Settings"),
+            ("i", "Details"),
+            ("r", "Reload"),
+        ]
+    bar = Text()
+    for key, command in entries:
+        if bar.cell_len + len(key) + len(command) + 5 > width - (0 if mode else 18):
+            break
+        bar.append(f" {key} ", f"bold {MINT} on #28415c")
+        bar.append(f" {command}  ")
+    if not mode:
+        bar.append(" ? ", f"bold {MINT} on #28415c")
+        bar.append(" Help  ")
+        bar.append(" q ", f"bold {MINT} on #28415c")
+        bar.append(" Quit")
+    return fit(bar, width)
+
+
+class WorkspaceScreen(Screen):
+    def on_screen_resume(self):
+        # Resize events delivered to an editor or help overlay must also
+        # be reflected by the task list when it becomes visible again.
+        if isinstance(self.app, TodoDashboardApp) and self.app._loaded:
+            self.app.call_after_refresh(self.app.resume_workspace)
+
+
+class TodoDashboardApp(App[None]):
+    """The list keeps its selection while filtering, sorting and resizing."""
+
+    TITLE = "Productivity Ninja CLI"
+    CSS_PATH = ["workspace.tcss", "editor.tcss"]
+    ENABLE_COMMAND_PALETTE = False
+    AUTO_FOCUS = ""
+    BINDINGS = [
+        ("q", "quit", "Quit"),
+        ("r", "reload", "Reload"),
+        ("question_mark,f1", "guide", "Help"),
+        ("down,j", "move(1)", "Next"),
+        ("shift+up", "reorder(-1)", "Move task up"),
+        ("shift+down", "reorder(1)", "Move task down"),
+        ("up,k", "move(-1)", "Previous"),
+        ("left,h", "cycle(-1)", "Previous view"),
+        ("right,l", "cycle(1)", "Next view"),
+        ("home,g", "first", "First"),
+        ("end,G", "last", "Last"),
+        ("pageup", "page(-1)", "Page up"),
+        ("pagedown", "page(1)", "Page down"),
+        ("i", "details", "Details"),
+        ("enter,e", "editor", "Edit"),
+        ("n", "editor(True)", "Full editor"),
+        ("space,x", "change('toggle')", "Complete or reopen"),
+        ("p", "change('pin')", "Pin"),
+        ("B", "change('toggle_block')", "Block or unblock"),
+        ("L", "side", "Swap task side"),
+        ("comma", "preferences", "Display & effects"),
+        ("V", "speak", "Speak a task"),
+        ("M", "music", "Soundscapes"),
+        ("d,delete", "delete", "Delete"),
+        ("u,ctrl+z", "undo", "Undo"),
+        ("slash,ctrl+f", "prompt('search')", "Find"),
+        ("a", "prompt('add')", "Add"),
+        ("escape", "back", "Back"),
+        ("s", "sort", "Sort"),
+        *((str(i), f"view('{key}')", label) for i, (key, label) in enumerate(VIEWS.items(), 1)),
+    ]
+
+    def __init__(self, config: ConfigModel | None = None, storage: Storage | None = None, *, zen: bool = False):
+        self.zen = zen
+        self.audio = Audio()
+        self._audio_timer: Timer | None = None
+        self.config = config or get_config()
+        self.storage = storage or Storage(self.config)
+        self.options = DisplayOptions.read(self.config)
+        self._day = date.today()
+        self.history = OperationHistory(self.config)
+        self.task_index: dict[tuple[str, int], Todo] = {}
+        self.views = build_views([])
+        self.view = "open"
+        self.sort_name = "Agenda"
+        self.filter_text = ""
+        self.mode = None
+        self.listing = TaskList()
+        self._loaded = False
+        self._expected: list[Todo] | None = None
+        self.palette_filter = configured_filter(self.config)
+        super().__init__()
+
+    def get_default_screen(self):
+        return WorkspaceScreen(id="_default")
+
+    def resume_workspace(self):
+        if len(self.screen_stack) == 1 and self.is_running:
+            self.layout_workspace()
+
+    def get_line_filters(self):
+        filters = super().get_line_filters()
+        return [self.palette_filter, *filters] if self.palette_filter else filters
+
+    def compose(self) -> ComposeResult:
+        with Horizontal(id="masthead"):
+            yield Static(wordmark(self.zen), id="brand-art")
+            yield Static(id="counters")
+            yield Static(id="calendar")
+        with Horizontal(id="workspace"):
+            with Vertical(id="panels"):
+                yield Static("VIEWS", classes="eyebrow")
+                for index, key in enumerate(VIEWS, 1):
+                    yield ViewLink(key, index)
+            with Vertical(id="content"):
+                yield Static(id="toolbar")
+                yield Input(id="search", select_on_focus=False)
+                yield Static(id="columns")
+                yield self.listing
+                welcome = Static(id="getting-started")
+                welcome.border_title = "Getting Started"
+                yield welcome
+                yield Static(id="detail")
+            yield Static(id="inspector")
+        yield Static(id="summary")
+        yield Static(id="keys")
+
+    def on_mount(self):
+        self._loaded = True
+        if self.zen:
+            self.title = "Task Zen"
+        self.arrange_panes()
+        self.layout_workspace()
+        self.action_reload()
+        self.set_interval(30, self.check_day)
+        if self.config.dashboard_auto_refresh:
+            self.set_interval(max(10, int(self.config.dashboard_refresh_interval)), self.auto_reload)
+
+    def on_unmount(self):
+        self._loaded = False
+        self.audio.close()
+
+    def check_day(self):
+        if self._day != date.today() and len(self.screen_stack) == 1 and not self.mode:
+            self.action_reload()
+
+    def arrange_panes(self):
+        shell = self.query_one("#workspace")
+        nav, tasks, details = (self.query_one("#" + key) for key in ("panels", "content", "inspector"))
+        side = self.options.side
+        if side == "Left":
+            shell.move_child(tasks, before=nav)
+            shell.move_child(details, after=tasks)
+        elif side == "Right":
+            shell.move_child(nav, before=tasks)
+            shell.move_child(details, after=nav)
+        else:
+            shell.move_child(nav, before=tasks)
+            shell.move_child(details, after=tasks)
+        self.screen.set_class(side == "Left", "tasks-left")
+        self.screen.set_class(side == "Right", "tasks-right")
+
+    def apply_preferences(self, updated: DisplayOptions | None):
+        if updated is None:
+            return
+        try:
+            updated.save(self.config)
+        except OSError:
+            self.notify("Display choices apply to this session only. Check your profile folder.", severity="warning")
+        self.options = updated
+        self.arrange_panes()
+        self.layout_workspace()
+        self.action_reload()
+
+    def action_side(self):
+        left = self.options.side == "Left"
+        automatic = self.options.side == "Automatic"
+        if automatic:
+            left = self.query_one("#inspector").display
+        self.apply_preferences(replace(self.options, side="Right" if left else "Left"))
+        label = self.options.side.lower()
+        self.notify(f"Tasks on the {label} in wide layouts", timeout=1.5)
+
+    def action_preferences(self):
+        self.push_screen(DisplaySettings(self.options), self.apply_preferences)
+
+    def auto_reload(self):
+        # Every local edit just reloaded the workspace. An idle timer tick
+        # in that same second should not cut off its feedback.
+        if len(self.screen_stack) == 1 and not self.mode and self.listing.response is None:
+            self.action_reload()
+
+    def on_resize(self, event: events.Resize):
+        # Textual publishes App.size in its base handler after this method.
+        # Use this event's measurements, including on the very first resize.
+        if self._loaded and len(self.screen_stack) == 1:
+            self.layout_workspace(event.size)
+
+    def layout_workspace(self, current_size=None):
+        width, height = current_size or self.size
+        small = height < 21 or width < 65 or self.config.theme_compact
+        self.screen.set_class(small, "small")
+        self.screen.set_class(height < 30, "dense")
+        self.query_one("#brand-art").display = not small
+        self.query_one("#panels").display = width >= 76 and height >= 17
+        self.query_one("#calendar").display = width >= 95 and not small
+        self.query_one("#inspector").display = width >= 126 and height >= 26
+        self.query_one("#detail").display = height >= 14 and not self.query_one("#inspector").display
+        self.query_one("#summary").display = height >= 12 and width >= 54
+        self.query_one("#columns").display = height >= 13
+        self.update_header(width)
+        self.call_after_refresh(self.update_selection)
+
+    def update_header(self, width=None):
+        width = self.size.width if width is None else width
+        opened, late, due, done = summary(list(self.task_index.values()))
+        stamp = date.today()
+        if self.screen.has_class("small"):
+            title = Text.assemble(
+                ("TASK ZEN  " if self.zen else "NINJA  ", f"bold {MINT}"),
+                (f"{opened} open   ", SKY),
+                (f"{late} late   ", ROSE),
+                (f"{due} today", PEACH),
+            )
+        else:
+            title = Text.assemble(
+                ("TASK ZEN" if self.zen else "PRODUCTIVITY NINJA", "bold"),
+                (f"   v{__version__}\n", MUTED),
+                (f"{opened}", f"bold {SKY}"),
+                " open   ",
+                (str(late), f"bold {ROSE}"),
+                " late   ",
+                (str(due), f"bold {PEACH}"),
+                " today\n",
+                progress(done, opened + done, 10),
+            )
+        self.query_one("#counters", Static).update(title)
+        self.query_one("#calendar", Static).update(
+            Text.assemble(
+                (stamp.strftime("%A").upper(), f"bold {SKY}"),
+                ("\n" + stamp.strftime("%d %B %Y"), MUTED),
+                ("\n♪ " + self.audio.track if self.audio.track else "\nMarkdown", MINT),
+            )
+        )
+        projects = len({name for name, _ in self.task_index})
+        estimate = sum(item.time_estimate or 0 for item in self.views["open"])
+        stats = f"Total: {len(self.task_index)}   Projects: {projects}   Blocked: {len(self.views['blocked'])}"
+        if self.audio.track:
+            stats = f"♪ {self.audio.track}   " + stats
+        if estimate and width >= 74:
+            stats += f"   Estimated: {estimate // 60}h {estimate % 60:02d}m"
+        self.query_one("#summary", Static).update(fit(Text(stats, MUTED), width - 4))
+        self.query_one("#keys", Static).update(key_bar(width - 2, self.mode))
+        for link in self.query(ViewLink):
+            link.show_count(len(self.views[link.key]), link.key == self.view)
+
+    def action_reload(self, preferred=None):
+        try:
+            tasks = self.storage.get_all_todos()
+        except (TodoCliError, OSError) as exc:
+            self.notify(str(exc), severity="error")
+            return
+        index = {(task.project, task.id): task for task in tasks}
+        if len(index) != len(tasks):
+            self.notify("Duplicate IDs in a project. Repair them before editing.", severity="error")
+            return
+        self.task_index = index
+        self._day = date.today()
+        self.views = build_views(tasks, self.options.keep_today)
+        self.update_header()
+        self.filter_rows(preferred=preferred)
+
+    def filter_rows(self, reset=False, preferred=None):
+        old = self.listing.selected
+        if preferred is None and old and not reset:
+            preferred = old.project, old.id
+        rows = self.views[self.view]
+        if self.filter_text:
+            rows = [row for row in rows if matches(row, self.filter_text)]
+        rows = sorted(rows, key=SORTS[self.sort_name])
+        fallback = 0 if reset else self.listing.cursor
+        index = next((i for i, row in enumerate(rows) if (row.project, row.id) == preferred), fallback)
+        self.listing.replace_rows(rows, index)
+        empty = self.query_one("#getting-started", Static)
+        self.listing.display = bool(rows)
+        empty.display = not rows
+        if not rows:
+            if self.filter_text:
+                empty.update("No matches. Esc clears your search.")
+            elif self.view == "open":
+                empty.update(
+                    Text.assemble(
+                        ("All clear\n\n", f"bold {MINT}"),
+                        "Press a to add a task\n",
+                        ("Try  Buy tea #home due today\n\n", MUTED),
+                        "?  Keyboard guide",
+                    )
+                )
+            else:
+                empty.update("No tasks here. Press 1 for all open tasks.")
+        self.update_selection()
+
+    def update_selection(self):
+        if not self._loaded or len(self.screen_stack) != 1:
+            return
+        task = self.listing.selected
+        count = len(self.listing.rows)
+        width = self.query_one("#content").content_size.width
+        bar = Text.assemble(
+            (VIEWS[self.view], f"bold {MINT}"), (f"   {self.listing.cursor + 1 if count else 0}/{count}", MUTED)
+        )
+        if self.filter_text:
+            bar.append("   / " + self.filter_text, IRIS)
+        sort = f"s  {self.sort_name}"
+        if width >= bar.cell_len + len(sort) + 4:
+            bar.append(" " * (width - bar.cell_len - len(sort) - 2) + sort, MUTED)
+        self.query_one("#toolbar", Static).update(fit(bar, width - 2))
+        width = self.listing.scrollable_content_region.width or width
+        labels = Text(" " * self.listing.id_width + "ID   " + ("PRI " if width >= 31 else "") + "TASK", style=MUTED)
+        if width >= 66:
+            labels.append(" " * max(0, width - 11 - min(18, width // 5) - labels.cell_len) + "PROJECT")
+        if width >= 40:
+            labels.append(" " * max(0, width - 4 - labels.cell_len) + "DUE")
+        self.query_one("#columns", Static).update(fit(labels, width))
+        detail, inspector = Text(), Text()
+        if task:
+            status = task.status.value.replace("_", " ").title()
+            _, color = PRIORITIES[task.priority]
+            due = task.due_date.strftime("%a %d %b %Y") + schedule_label(task) if task.due_date else "No due date"
+            tags = "  ".join(["@" + t for t in task.tags + task.context] + ["+" + a for a in task.assignees])
+            detail = Text.assemble(
+                (f"#{task.project}   ", SKY),
+                (task.priority.value.title(), color),
+                f"   {status}   {due}\n",
+                (task.text, "bold"),
+                ("\n" + tags, IRIS),
+            )
+            inspector = Text.assemble(
+                ("TASK  ", MUTED),
+                (str(task.id), SKY),
+                ("    PINNED" if task.pinned else "", PEACH),
+                ("\n\n" + task.text + "\n\n", "bold"),
+                ("#" + task.project + "\n", SKY),
+                (tags, IRIS),
+            )
+            for label, value in (
+                ("Status", status),
+                ("Priority", task.priority.value.title()),
+                ("Due", due),
+                ("Start", task.start_date and task.start_date.date()),
+                ("Estimate", task.time_estimate and f"{task.time_estimate} min"),
+                ("Subtasks", len(task.children)),
+                ("Notes", task.description or "\n".join(task.notes)),
+            ):
+                if value:
+                    inspector.append("\n\n" + label.upper() + "\n", MUTED)
+                    inspector.append(str(value), color if label == "Priority" else "")
+        self.query_one("#detail", Static).update(detail)
+        self.query_one("#inspector", Static).update(inspector)
+
+    def action_move(self, delta: int):
+        self.listing.select(self.listing.cursor + delta)
+        self.update_selection()
+
+    def action_reorder(self, delta: int):
+        if self.sort_name != "Manual":
+            self.notify("Press s to choose Manual order, then Shift+↑ or Shift+↓.")
+            return
+        task = self.listing.selected
+        if task is None:
+            return
+        try:
+            reorder_tasks(self.storage, self.listing.rows, self.listing.cursor, delta)
+            self.action_reload(preferred=(task.project, task.id))
+        except (TodoCliError, ValueError, OSError) as exc:
+            self.notify(str(exc), severity="error")
+
+    def action_first(self):
+        self.action_move(-len(self.listing.rows))
+
+    def action_last(self):
+        self.action_move(len(self.listing.rows))
+
+    def action_page(self, direction):
+        self.action_move(direction * max(1, self.listing.size.height - 1))
+
+    def action_cycle(self, direction):
+        keys = list(VIEWS)
+        self.select_view(keys[(keys.index(self.view) + direction) % len(keys)])
+
+    def select_view(self, key):
+        if self.mode:
+            return
+        self.view = key
+        self.update_header()
+        self.filter_rows(reset=True)
+
+    action_view = select_view
+
+    def action_sort(self):
+        keys = list(SORTS)
+        self.sort_name = keys[(keys.index(self.sort_name) + 1) % len(keys)]
+        self.filter_rows()
+
+    def check_action(self, action, parameters):
+        # Never interpret text typed in a prompt as a task command after Tab or a click.
+        if self.mode and action != "back":
+            return False
+        return super().check_action(action, parameters)
+
+    def action_details(self):
+        if task := self.listing.selected:
+            self.push_screen(DetailScreen(task), lambda edit: self.action_editor() if edit else None)
+
+    def action_guide(self):
+        self.push_screen(KeyGuide())
+
+    def action_music(self):
+        self.push_screen(Soundscapes(self.audio.track), self.play_track)
+
+    def play_track(self, name: str | None):
+        if name is None:
+            return
+        try:
+            if name == "Off":
+                self.audio.stop()
+            else:
+                self.audio.select(name)
+                self.watch_audio()
+        except OSError:
+            self.audio_problem()
+        self.update_header()
+
+    def watch_audio(self):
+        if not self._audio_timer:
+            self._audio_timer = self.set_interval(1, self.poll_audio)
+
+    def poll_audio(self):
+        try:
+            self.audio.poll()
+        except OSError:
+            self.audio_problem()
+            if len(self.screen_stack) == 1:
+                self.update_header()
+        if not self.audio.music and not self.audio.tone and self._audio_timer:
+            self._audio_timer.stop()
+            self._audio_timer = None
+
+    def audio_problem(self):
+        self.notify("Check audio output. Use afplay on macOS or install ffplay elsewhere.", severity="warning")
+
+    def action_speak(self):
+        self.audio.close()
+        self.update_header()
+        self.push_screen(SpeakTask(self.config), self.review_voice)
+
+    def review_voice(self, draft: str | None):
+        if draft is None:
+            return
+        self.action_prompt("add")
+        field = self.query_one("#search", Input)
+        field.value = draft
+        field.cursor_position = len(draft)
+
+    def action_prompt(self, mode):
+        self.mode = mode
+        field = self.query_one("#search", Input)
+        field.placeholder = "Add a task · #project @tag due tomorrow" if mode == "add" else "Find in this view"
+        field.value = self.filter_text if mode == "search" else ""
+        field.display = True
+        field.focus()
+        self.query_one("#toolbar").display = False
+        self.update_header()
+
+    def on_input_changed(self, event: Input.Changed):
+        if event.input.id == "search" and self.mode == "search":
+            self.filter_text = event.value
+            self.filter_rows(reset=True)
+
+    def on_input_submitted(self, event: Input.Submitted):
+        if event.input.id != "search":
+            return
+        preferred = None
+        if self.mode == "add":
+            try:
+                with self.storage.transaction():
+                    task = add_task_from_input(storage=self.storage, config=self.config, input_text=event.value).todo
+                    self.history.append(OperationRecord.create("add", todo_id=task.id, after=task))
+                preferred = task.project, task.id
+                self.view = "open"
+                self.filter_text = ""
+            except (TodoCliError, ValueError, OSError) as exc:
+                self.notify(str(exc), severity="error")
+                return
+        self.close_prompt()
+        if preferred:
+            self.action_reload(preferred)
+
+    def close_prompt(self):
+        self.mode = None
+        self.query_one("#search").display = False
+        self.query_one("#toolbar").display = True
+        self.screen.set_focus(None)
+        self.update_header()
+        self.update_selection()
+
+    def action_back(self):
+        if self.mode == "search" or self.mode is None:
+            self.filter_text = ""
+            self.filter_rows()
+        self.close_prompt()
+
+    def show_response(self, old: Todo, position: int):
+        new = self.task_index.get((old.project, old.id))
+        action = task_action(old, new)
+        if action is None:
+            return
+        if getattr(self.options, "bell_" + action):
+            self.bell()
+        effect = getattr(self.options, action)
+        try:
+            self.audio.hit(action, effect, getattr(self.options, "sound_" + action))
+            if self.audio.tone:
+                self.watch_audio()
+        except OSError:
+            self.audio_problem()
+        self.listing.show_response(new or old, position, effect, getattr(self.options, "speed_" + action))
+        if self.listing.response is not None:
+            self.query_one("#getting-started").display = False
+
+    def action_change(self, key, task=None):
+        task = task or self.listing.selected
+        if not task:
+            return
+        try:
+            position = self.listing.cursor
+            change_one(self.storage, task.project, task.id, key, task)
+            self.action_reload()
+            self.show_response(task, position)
+        except (TodoCliError, ValueError, OSError) as exc:
+            self.notify(str(exc), severity="error")
+
+    def action_delete(self):
+        task = self.listing.selected
+        if task:
+            self.push_screen(
+                ConfirmDelete(task), lambda confirmed: self.action_change("delete", task) if confirmed else None
+            )
+
+    def action_undo(self):
+        try:
+            record = self.history.undo_last(self.storage)
+            self.action_reload((record.before_project, record.todo_id))
+            self.notify("Change undone")
+        except (TodoCliError, OSError) as exc:
+            self.notify(str(exc), severity="warning")
+
+    def action_editor(self, new=False):
+        task = (
+            Todo(0, "", project=self.config.default_project, priority=self.config.default_priority)
+            if new
+            else self.listing.selected
+        )
+        if not task:
+            return
+        children = [
+            t
+            for t in self.task_index.values()
+            if t.project == task.project and t.parent_id == task.id and not t.archived
+        ]
+        self._creating = new
+        self._expected = None if new else [task, *children]
+        copy = Todo.from_dict(task.to_dict())
+        self.push_screen(
+            EditTodoScreen(
+                TaskEntry(task.project, copy),
+                self.config,
+                [_subtask_from_todo(t) for t in children],
+                save_handler=self._save_editor_result,
+            ),
+            self.editor_closed,
+        )
+
+    def editor_closed(self, result):
+        if result and self._creating:
+            self.view = "done" if result.status == TodoStatus.COMPLETED else "open"
+            self.filter_text = ""
+        previous, index = self.listing.selected, self.listing.cursor
+        self._expected = None
+        self.layout_workspace()
+        self.action_reload((result.project, result.todo_id) if result else None)
+        if previous and result and not self._creating and result.project == previous.project:
+            self.show_response(previous, index)
+
+    def _save_editor_result(self, result: EditResult) -> EditResult:
+        saved = self._save_edit_result(result)
+        self._expected = [
+            t
+            for t in self.storage.load_project(saved.project)[1]
+            if t.id == saved.todo_id or t.parent_id == saved.todo_id and not t.archived
+        ]
+        return saved
+
+    def _save_edit_result(self, result: EditResult) -> EditResult:
+        return save_edit(self.storage, result, self._expected)
+
+    def _move_task_to_panel(self, project_name: str, todo_id: int, panel_key: str) -> None:
+        change_one(self.storage, project_name, todo_id, panel_key)
+
+    def _toggle_pin(self, project_name: str, todo_id: int) -> None:
+        change_one(self.storage, project_name, todo_id, "pin")

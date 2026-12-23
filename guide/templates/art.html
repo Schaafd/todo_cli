@@ -1,0 +1,62 @@
+{# Original task, timer and sync diagrams on dotted paper. #}
+{% macro drawing(name) -%}
+<svg class="drawing" viewBox="0 0 340 152" fill="none" stroke="#194c47" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+{% if name == 'start' %}
+  <g transform="translate(171 75) rotate(-9)">
+    <rect x="-80" y="-45" width="165" height="102" rx="15" fill="#1b594c" opacity=".17" stroke="none"/>
+    <rect x="-82" y="-50" width="165" height="102" rx="15" fill="#f7fdf7"/>
+    <path d="M-82-24H83" stroke="#7bb2a3" stroke-width="1.2"/>
+    <g stroke="none" fill="#1d6253">
+      <circle cx="-65" cy="-37" r="3.3" fill="#ff9953"/><circle cx="-54" cy="-37" r="3.3"/><circle cx="-43" cy="-37" r="3.3" opacity=".45"/>
+    </g>
+    <circle cx="-61" cy="-7" r="8" fill="#8ce4c7"/>
+    <path d="m-65-7 3 3 5-6M-43-7h80"/>
+    <circle cx="-61" cy="15" r="8" fill="#8ce4c7"/>
+    <path d="m-65 15 3 3 5-6M-43 15h54"/>
+    <circle cx="-61" cy="36" r="8"/>
+    <path d="M-43 36h67M-44-7h12" stroke-width="2.6"/>
+    <path d="M55-32q0-8 8-8t8 8m-16 0h16M59-44v-2m-6 4-2-2m16 2 2-2" stroke-width="1.5"/>
+  </g>
+  <g transform="translate(245 100)">
+    <circle cy="4" r="22" fill="#104b42" stroke="none" opacity=".2"/>
+    <circle r="22" fill="#ffa158"/><path d="M-8 0H8M0-8V8" stroke-width="2.7"/>
+  </g>
+  <path d="M74 38l-7-7M87 31l-2-10M65 53l-12-2"/>
+{% elif name == 'focus' %}
+  <g stroke="#a15926" opacity=".8">
+    <path d="M44 75h35m183 0h34m-42-17h23M63 95h19m171 3h18M79 118h26" stroke-dasharray="12 5"/>
+    <path d="M84 58C73 41 89 30 110 38m125 83c34-1 45-9 49-24" stroke-dasharray="3 5"/>
+  </g>
+  <circle cx="170" cy="76" r="63" fill="#ffedd7"/>
+  {% for i in range(60) %}
+  <path d="M170 17v{{ 6 if i%5==0 else 2.5 }}" transform="rotate({{i*6}} 170 76)" stroke-width="{{1.7 if i%5==0 else 1}}" opacity="{{1 if i%5==0 else 0.53}}"/>
+  {% endfor %}
+  <circle cx="170" cy="76" r="46" stroke="#e2c1a0" stroke-width="5"/>
+  <path d="M170 30a46 46 0 1 1-39.8 23" stroke="#218c7e" stroke-width="5.2"/>
+  <circle cx="130.2" cy="53" r="6" fill="#ff994c"/>
+  <path d="M165 48v10l9-5Z" fill="#184c46"/>
+  <text x="170" y="85" font-size="27" letter-spacing="-1.5" text-anchor="middle" font-weight="600" stroke="none" fill="#123d38">25:00</text>
+  <path d="M156 98h28" stroke="#bd6c31"/>
+  <g transform="translate(247 31) rotate(12)"><path d="M0 18V1L17-4v17M0 6l17-5"/><ellipse cx="-4" cy="18" rx="4.4" ry="3.6" fill="#8acfc5"/><ellipse cx="13" cy="13" rx="4.4" ry="3.6" fill="#8acfc5"/></g>
+{% elif name == 'reminders' %}
+  <path d="M89 54C126 2 215 2 252 52M90 97c35 50 124 50 160 0" stroke-dasharray="3 5" stroke="#558484"/>
+  <path d="m188 11 8 6-10 4m-38 119-8-6 10-4" stroke="#1d635d"/>
+  <g transform="translate(79 77) rotate(-7)">
+    <rect x="-27" y="-47" width="57" height="100" rx="11" fill="#185151" opacity=".16" stroke="none"/>
+    <rect x="-29" y="-51" width="57" height="100" rx="11" fill="#fcfefc"/>
+    <path d="M-6-44H6M-10 42H9" stroke-width="2.3"/>
+    <circle r="19" fill="#97dfc7"/><path d="m-9-1 6 7L10-8" stroke-width="3"/>
+  </g>
+  <g transform="translate(258 75) rotate(7)">
+    <rect x="-32" y="-32" width="69" height="74" rx="13" fill="#153d43" opacity=".16" stroke="none"/>
+    <rect x="-34" y="-36" width="69" height="74" rx="13" fill="#fbffff"/>
+    <circle cx="-17" cy="-17" r="6" fill="#ffa158"/><circle cx="-17" cy="1" r="6" fill="#93e5d5"/><circle cx="-17" cy="19" r="6"/>
+    <path d="M-4-17h25M-4 1h25M-4 19h25"/>
+  </g>
+  <g transform="translate(167 69)">
+    <path d="M-26 24a17 17 0 0 1-1-34 26 26 0 0 1 50 1 16.5 16.5 0 0 1 0 33Z" fill="#95dbd4"/>
+    <path d="M-15 11V-7m-6 6 6-6 6 6M8-7v18m-6-6 6 6 6-6" stroke-width="2.5"/>
+  </g>
+{% endif %}
+</svg>
+{%- endmacro %}

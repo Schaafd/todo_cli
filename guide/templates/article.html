@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% macro chapters() %}
+  {% for collection in groups %}
+    <div>
+      <h2>{{ collection.title }}</h2>
+      {% for dest, entry in collection.pages.items() %}
+      <a href="{{ dest }}.html"{% if dest == slug %} aria-current="page"{% endif %}>{{ icon(dest) }} {{ entry.label }}</a>
+      {% endfor %}
+    </div>
+  {% endfor %}
+{% endmacro %}
+{% macro contents() %}
+  {% for section in page.sections %}
+  <a href="#{{ section.anchor }}">{{ section.title }}</a>
+  {% endfor %}
+{% endmacro %}
+{% block main %}
+<div class="reading-wrap">
+  <aside class="chapters"><nav aria-label="Guide chapters"><div><a href="index.html#topics">{{ icon('grid') }} All guides</a></div>{{ chapters() }}</nav></aside>
+  <main id="content" tabindex="-1">
+    <div class="jump-nav">
+      <details name="nav" class="chapter-jump"><summary>{{ icon('book') }} Guides {{ icon('down') }}</summary><nav aria-label="Choose a guide">{{ chapters() }}</nav></details>
+      <details name="nav"><summary>On this page {{ icon('down') }}</summary><nav aria-label="Jump within this page">{{ contents() }}</nav></details>
+    </div>
+    <article>
+      <header class="article-heading">
+        <div class="crumbs"><a href="index.html#topics">Guides</a><span aria-hidden="true">/</span><span>{{ page.group }}</span></div>
+        <h1>{{ page.title }}</h1>
+        <div class="lead">{{ page.intro|safe }}</div>
+        {% if slug == 'reminders' %}{% include 'sync-map.html' %}{% endif %}
+        {% if slug == 'widgets' %}{% include 'widget-gallery.html' %}{% endif %}
+      </header>
+      {% if slug in ['commands', 'keyboard'] %}
+      {% set thing = 'commands' if slug == 'commands' else 'shortcuts' %}
+      <div class="filter-box js-only">{{ icon('search') }}<input id="filter" type="search" aria-label="Filter {{ thing }}" placeholder="Filter…" autocomplete="off" autocapitalize="off" spellcheck="false"><span id="filter-total" role="status"></span></div>
+      <p id="empty-state" hidden>No matching {{ thing }}. <button type="button">Clear the filter</button> or <button type="button" data-search>search the guide</button>.</p>
+      {% endif %}
+      {% for section in page.sections %}
+      <section class="part" aria-labelledby="{{ section.anchor }}">
+        <h2 id="{{ section.anchor }}"><a href="#{{ section.anchor }}">{{ section.title }}{{ icon('link') }}</a></h2>
+        {{ section.body|safe }}
+        {% if slug == 'mac' and section.anchor == 'compare-both-sides' %}{% include 'sides.html' %}{% endif %}
+        {% if slug == 'effects' and section.anchor == 'try-it-here' %}{% include 'effects.html' %}{% endif %}
+        {% if slug == 'scenes' and section.anchor == 'hear-the-three-packs' %}{% include 'packs.html' %}{% endif %}
+        {% if slug == 'lists' and section.anchor == 'find-the-controls' %}{% include 'controls.html' %}{% endif %}
+      </section>
+      {% endfor %}
+    </article>
+    <nav class="pager" aria-label="More guides">
+      {% if prev %}<a href="{{ prev.file }}" rel="prev"><span>{{ icon('back') }} Previous</span>{{ prev.title }}</a>{% endif %}
+      {% if nxt %}<a href="{{ nxt.file }}" rel="next"><span>Next {{ icon('next') }}</span>{{ nxt.title }}</a>
+      {% else %}<a href="index.html" rel="next"><span>{{ icon('book') }} Guide</span>Explore all topics</a>{% endif %}
+    </nav>
+    <a href="#top" class="back-top">{{ icon('up') }}Back to top</a>
+  </main>
+  <aside class="outline-nav">
+    <h2>On this page</h2>
+    <nav aria-label="On this page">{{ contents() }}</nav>
+    <div class="article-tools">
+      <button type="button" class="js-only" data-print>{{ icon('print') }}Print this page</button>
+      <!-- online --><a href="task-zen-guide.zip" download>{{ icon('download') }}Offline guide</a><!-- /online -->
+    </div>
+  </aside>
+</div>
+{% endblock %}

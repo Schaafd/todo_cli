@@ -1,0 +1,83 @@
+name: Task Zen guide
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/task-zen]
+    paths:
+      - 'guide/**'
+      - 'ios/TaskZenGuide/**'
+      - 'docs/images/task-zen/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.github/workflows/task-zen-guide.yml'
+  pull_request:
+    paths:
+      - 'guide/**'
+      - 'ios/TaskZenGuide/**'
+      - 'docs/images/task-zen/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.github/workflows/task-zen-guide.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: task-zen-guide-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Check examples and build the guide
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      UV_PYTHON: '3.12'
+      PYTHON_KEYRING_BACKEND: keyring.backends.null.Keyring
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.15'
+          enable-cache: false
+      - name: Check public files and practice downloads
+        run: |
+          uv sync --locked --no-install-project
+          .venv/bin/python -I scripts/check_public.py
+          .venv/bin/python -I scripts/check_links.py
+      - name: Build and check both editions
+        run: |
+          .venv/bin/ruff check guide/
+          .venv/bin/ruff format --check guide/
+          .venv/bin/python -I guide/build.py
+          .venv/bin/python -I guide/check.py
+          .venv/bin/python -I scripts/check_links.py --site
+          for file in guide/static/*.js; do node --check "$file"; done
+          node --test guide/search.test.cjs
+      - name: Package just the public guide
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/codex/task-zen' && github.repository == 'Schaafd/todo_cli' && !github.event.deleted
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist/task-zen-guide
+
+  deploy:
+    name: Publish on GitHub Pages
+    needs: build
+    if: >-
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/codex/task-zen' && !github.event.deleted &&
+      github.repository == 'Schaafd/todo_cli'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the tested guide
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

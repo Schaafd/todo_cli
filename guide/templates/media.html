@@ -1,0 +1,22 @@
+{% from "icons.html" import icon %}
+{% if kind == 'image' %}
+<figure class="screenshot {{ 'portrait' if height > width else 'wide' }}">
+  <a href="{{ href }}" data-zoom aria-label="Enlarge image. {{ label }}">
+    <img src="{{ href }}" alt="{{ label }}" width="{{ width }}" height="{{ height }}" loading="lazy" decoding="async">
+    <span>{{ icon('expand') }}</span>
+  </a>
+  {% if caption %}<figcaption>{{ caption }}</figcaption>{% endif %}
+</figure>
+{% elif kind == 'video' %}
+<figure class="clip">
+  <video controls playsinline preload="none" aria-label="{{ label }}" width="{{ 648 if 'Portals' in href else 1300 }}" height="{{ 1408 if 'Portals' in href else 914 }}" poster="{{ 'media/Tidal-Drop.jpg' if 'Portals' in href else 'media/With-motion.jpg' }}">
+    <source src="{{ href }}" type="video/mp4">
+  </video>
+  <figcaption><a href="{{ href }}">{{ label }}</a> · {{ '11 seconds, silent' if 'Portals' in href else '9 seconds, silent' }}</figcaption>
+</figure>
+{% else %}
+<figure class="recording">
+  <figcaption>{{ label }}</figcaption>
+  <audio controls preload="none" src="{{ href }}" aria-label="{{ label }}"><a href="{{ href }}">Play recording</a></audio>
+</figure>
+{% endif %}

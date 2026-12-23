@@ -1,0 +1,77 @@
+{%- from 'icons.html' import icon, copy_button, mark -%}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="generator" content="Task Zen guide">
+  <meta name="description" content="{{ summary }}">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#062f32">
+  <meta name="referrer" content="no-referrer">
+  <!-- online --><meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'"><!-- /online -->
+  <meta property="og:title" content="{{ title }}{{ ' · Task Zen' if slug != 'index' else '' }}">
+  <meta property="og:description" content="{{ summary }}">
+  <meta property="og:site_name" content="Task Zen Field Guide">
+  <meta property="og:url" content="{{ url }}{{ slug ~ '.html' if slug != 'index' else '' }}">
+  <meta property="og:image" content="{{ url }}media/TarnWide.jpg">
+  <meta property="og:image:alt" content="Stillwater, a pine tree on a rocky island beneath a mountain sunrise">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta property="og:type" content="{{ 'website' if slug == 'index' else 'article' }}">
+  <title>{{ title }}{{ ' · Task Zen Field Guide' if slug != 'index' else '' }}</title>
+  <link rel="canonical" href="{{ url }}{{ slug ~ '.html' if slug != 'index' else '' }}">
+  <link rel="icon" type="image/png" href="media/zen.png">
+  <link rel="apple-touch-icon" href="media/zen.png">
+  <!-- online --><link rel="preload" href="assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin><!-- /online -->
+  <script src="{{ assets['early.js'] }}"></script>
+  <link rel="stylesheet" href="{{ assets['style.css'] }}">
+  <script defer src="{{ assets['search.js'] }}"></script>
+  <script defer src="{{ assets['rank.js'] }}"></script>
+  <script defer src="{{ assets['guide.js'] }}"></script>
+</head>
+<body class="{{ 'home' if slug == 'index' else 'reading' }}" id="top" data-page="{{ slug }}">
+<a class="skip" href="#content">Skip to content</a>
+<header class="masthead">
+  <div class="wrap bar">
+    <a class="brand" href="index.html" aria-label="Task Zen guide home">{{ mark() }} Task Zen</a>
+    <nav aria-label="Main" id="menu">
+      {% for dest, name in [('index','Guides'),('commands','Commands'),('keyboard','Shortcuts'),('support','Help')] %}
+      <a href="{{ dest }}.html{{ '#topics' if dest == 'index' else '' }}" {% if dest == slug %}aria-current="page"{% elif dest == 'index' and slug not in ['commands','keyboard','support'] %}aria-current="location"{% endif %}>{{ name }}</a>
+      {% endfor %}
+    </nav>
+    <div class="tools js-only">
+      <button type="button" class="search-trigger" data-search aria-label="Search the guide" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /">{{ icon('search') }}<span>Search the guide</span><kbd data-shortcut>⌘ K</kbd></button>
+      <button type="button" class="icon-button theme" aria-label="Switch color theme" data-theme>{{ icon('sun') }}{{ icon('moon') }}</button>
+      <button type="button" id="toggle-menu" class="icon-button" aria-controls="menu" aria-expanded="false" aria-label="Navigation menu">{{ icon('menu') }}{{ icon('close') }}</button>
+    </div>
+  </div>
+</header>
+{% block main %}{% endblock %}
+<footer class="site-footer">
+  <div class="wrap">
+    <a class="brand" href="index.html">{{ mark() }} Task Zen</a>
+    <span class="version">Field Guide · v{{ version }}</span>
+    <nav aria-label="Resources">
+      <!-- online --><a href="task-zen-guide.zip" download>{{ icon('download') }}Offline guide</a><!-- /online -->
+      <a href="support.html">Support</a><a href="privacy.html">Privacy</a>
+      <a href="{{ repo }}/tree/codex/task-zen">GitHub {{ icon('external') }}</a>
+    </nav>
+  </div>
+</footer>
+<dialog id="search-box" aria-label="Search the Task Zen guide">
+  <div class="search-row">{{ icon('search') }}
+    <input id="search-input" type="search" role="combobox" aria-label="Search the guide" aria-expanded="true" aria-autocomplete="list" aria-controls="results" placeholder="Search topics, steps and commands…" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button type="button" class="icon-button" data-close aria-label="Close search">{{ icon('close') }}</button>
+  </div>
+  <div id="search-count" role="status"></div>
+  <div id="results" role="listbox" aria-label="Search results"></div>
+  <div class="search-hints"><span>↑ ↓ Move</span><span>↵ Open</span><span>Esc Close</span></div>
+</dialog>
+<dialog id="zoom" aria-label="Enlarged screenshot">
+  <button class="icon-button" type="button" data-close aria-label="Close screenshot">{{ icon('close') }}</button>
+  <div id="large-image"></div>
+</dialog>
+<template id="copy-action">{{ copy_button("Copy command") }}</template>
+<div class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

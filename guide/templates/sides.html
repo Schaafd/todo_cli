@@ -1,0 +1,13 @@
+<figure class="side-demo">
+  <div class="demo-switch js-only" role="group" aria-label="Task list placement">
+    <button type="button" aria-pressed="true" data-place="Left">Tasks on left</button>
+    <button type="button" aria-pressed="false" data-place="Right">Tasks on right</button>
+  </div>
+  {% for side in ['Left', 'Right'] %}
+  <a data-zoom href="media/Mac-{{ side }}.jpg" data-display="{{ side }}" aria-label="Enlarge the Mac layout with tasks on the {{ side|lower }}">
+    <img src="media/Mac-{{ side }}.jpg" width="1250" height="845" loading="lazy"
+         alt="Task Zen Search with tasks on the {{ side|lower }}. Visit the library is selected and the details appear over Stillwater.">
+  </a>
+  {% endfor %}
+  <figcaption>Both layouts keep the same task selected. The controls at the top stay in place.</figcaption>
+</figure>

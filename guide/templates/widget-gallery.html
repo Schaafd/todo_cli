@@ -1,0 +1,42 @@
+{% set setups = [
+  ('day', 'My day', 'Agenda, Next up and Focus', 'Keep Today in view, pick one task and start the timer.', [
+    ('Agenda', 676, 316, 'Agenda over a mountain lake with task circles, times, voice capture and Add.'),
+    ('Next', 316, 316, 'Next up shows Water the ferns with controls to complete, unpin or focus.'),
+    ('Focus', 316, 316, 'A 25-minute Focus timer and a Start button on the coast.')
+  ]),
+  ('actions', 'Shortcuts', 'Launchpad, Quick action and Activity', 'Put your favorite tools, a voice button and the week’s progress together.', [
+    ('Launchpad', 676, 316, 'Eight Launchpad actions in Terminal mode, including Add task, Speak, Today and Pomodoro.'),
+    ('Speak', 316, 316, 'Quick action set to Speak, with a mint microphone.'),
+    ('Activity', 316, 316, 'Activity shows three tasks completed today and a seven-day bar chart.')
+  ]),
+  ('lock', 'Lock Screen', 'Agenda, Focus and Speak', 'See what’s next, start a timer or speak a task. Unlock when prompted.', [
+    ('LockAgenda', 320, 144, 'A rectangular Agenda shows six tasks due today and the title Water the ferns.'),
+    ('LockFocus', 136, 136, 'Circular Focus control with a play icon and 25 minutes remaining.'),
+    ('LockSpeak', 136, 136, 'Circular Speak control with a microphone.')
+  ]),
+  ('wide', 'iPad', 'Extra-large Agenda', 'Check off tasks, watch Focus and see the last seven days side by side.', [
+    ('iPad', 1440, 676, 'Six tasks on the left, with a timer, weekly activity and four shortcuts on the right.')
+  ])
+] %}
+<div class="widget-gallery">
+  <div class="widget-choices js-only" role="group" aria-label="Preview a Home Screen setup">
+    {% for key, title, name, tip, pictures in setups %}
+    <button type="button" data-widget-layout="{{ key }}" aria-controls="setup-{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ title }}</button>
+    {% endfor %}
+  </div>
+  <div aria-live="polite" aria-atomic="true">
+    {% for key, title, name, tip, pictures in setups %}
+    <figure id="setup-{{ key }}" data-setup="{{ key }}">
+      <div class="widget-samples">
+        {% for file, w, h, alt in pictures %}
+        <a href="media/Widget-{{ file }}.png" data-zoom aria-label="Enlarge image. {{ alt }}">
+          <img src="media/Widget-{{ file }}.png" width="{{ w }}" height="{{ h }}" alt="{{ alt }}" decoding="async">
+        </a>
+        {% endfor %}
+      </div>
+      <figcaption><strong>{{ name }}</strong> {{ tip }}</figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+  <p>Sample tasks · Select a widget to enlarge it</p>
+</div>

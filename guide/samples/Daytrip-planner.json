@@ -1,0 +1,95 @@
+{
+  "export_format" : "json",
+  "export_timestamp" : "2026-12-14T10:00:00+00:00",
+  "todos" : [
+    {
+      "completed" : false,
+      "created" : "2026-12-14T10:00:00+00:00",
+      "custom_fields" : {
+        "zenBodyStyle" : {
+          "for" : "MbtoTptToifFdUCfFDJY1DWS2R6OymgXSZOgNsWItRQ=",
+          "runs" : [
+            [
+              19,
+              14,
+              6
+            ]
+          ]
+        },
+        "zenDueTime" : "16:00",
+        "zenTitleStyle" : {
+          "for" : "erClT71F5resM4Q3eG87yZSKigHpmco6ShzmmF/NwNM=",
+          "runs" : [
+            [
+              9,
+              5,
+              17
+            ]
+          ]
+        }
+      },
+      "description" : "Look for shade and a gentle climb.\n\nA little inspiration\nhttps://schaafd.github.io/todo_cli/media/Preview-Alpenglow.jpg",
+      "due_date" : "2026-12-15T00:00:00+00:00",
+      "id" : 1,
+      "modified" : "2026-12-14T10:00:00+00:00",
+      "pinned" : false,
+      "priority" : "high",
+      "project" : "daytrip-demo",
+      "scheduled_date" : "2026-12-15T00:00:00+00:00",
+      "status" : "pending",
+      "text" : "Choose a trail",
+      "time_estimate" : 45
+    },
+    {
+      "completed" : false,
+      "created" : "2026-12-14T10:00:00+00:00",
+      "custom_fields" : {
+        "zenBodyStyle" : {
+          "for" : "r146zgQTgQfkQNhrzwZcoYU5LMAWMr2+JaLPwaNcpQE=",
+          "runs" : [
+            [
+              7,
+              11,
+              17
+            ]
+          ]
+        },
+        "zenTitleStyle" : {
+          "for" : "qHRCQUUI/5YkPup6bguwON0s9i9vKyPrZ5BAnYzQDUc=",
+          "runs" : [
+            [
+              5,
+              3,
+              2
+            ]
+          ]
+        }
+      },
+      "description" : "Take a short break while the tea steeps.\n\nWatch the portal transitions\nhttps://schaafd.github.io/todo_cli/media/Portals.mp4\n\nFind a soundtrack for the train\nhttps://schaafd.github.io/todo_cli/scenes.html",
+      "due_date" : "2026-12-16T00:00:00+00:00",
+      "id" : 2,
+      "modified" : "2026-12-14T10:00:00+00:00",
+      "pinned" : false,
+      "priority" : "medium",
+      "project" : "daytrip-demo",
+      "status" : "pending",
+      "text" : "Pack tea, fruit and water",
+      "time_estimate" : 15
+    },
+    {
+      "completed" : true,
+      "completed_date" : "2026-12-14T10:00:00+00:00",
+      "created" : "2026-12-14T10:00:00+00:00",
+      "due_date" : "2026-12-15T00:00:00+00:00",
+      "id" : 3,
+      "modified" : "2026-12-14T10:00:00+00:00",
+      "pinned" : false,
+      "priority" : "low",
+      "project" : "daytrip-demo",
+      "status" : "completed",
+      "text" : "Charge the camera",
+      "time_estimate" : 10
+    }
+  ],
+  "todos_count" : 3
+}

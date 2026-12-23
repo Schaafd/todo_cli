@@ -1,0 +1,42 @@
+name: PR Quality Checks
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  review:
+    name: Review metadata and new dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Review title, size and changelog
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+          SIZE: ${{ github.event.pull_request.changed_files }}
+        run: |
+          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]+\))?!?: [A-Z].+$'
+          if [[ ! "$TITLE" =~ $pattern ]]; then
+            echo '::error::Use a conventional title such as "fix(sync): Preserve edits offline".'
+            exit 1
+          fi
+          echo "Files changed: $SIZE" >> "$GITHUB_STEP_SUMMARY"
+          git diff --name-only "$BASE...$HEAD" > "$RUNNER_TEMP/changes"
+          if grep -Eq '^(src/|guide/|install\.sh$)' "$RUNNER_TEMP/changes" &&
+             ! grep -Eq '^(CHANGELOG\.md|ios/TaskZenGuide/WhatToTest\.txt)$' "$RUNNER_TEMP/changes"; then
+            echo '::warning::Consider updating the changelog or beta notes for this change.'
+          fi
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          deny-licenses: GPL-3.0, AGPL-3.0

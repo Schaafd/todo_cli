@@ -1,0 +1,3 @@
+[ ] Choose a trail
+[ ] Pack tea, fruit and water
+[x] Charge the camera
