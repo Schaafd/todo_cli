@@ -649,3 +649,40 @@ async def test_unpaired_connector_limits_the_first_sync_to_one_list(apple_remind
     await bridge.fetch_items()
     mock_apple_script.get_reminders_in_list.assert_called_once_with("Reminders")
     assert not bridge.should_sync_todo(Todo(2, "Personal", project="Private"))
+
+
+@pytest.mark.parametrize(("zone", "wall", "hours"), [
+    ("America/Chicago", "2027-03-14T16:00", 23),
+    ("America/Chicago", "2027-11-07T16:00", 25),
+    ("Australia/Lord_Howe", "2027-10-03T16:00", 23.5),
+    ("Australia/Lord_Howe", "2027-04-04T16:00", 24.5),
+])
+def test_previous_day_alarm_survives_clock_changes_in_both_directions(zone, wall, hours):
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+    from src.todo_cli.domain.schedule import alarm_instant, alarm_lead
+
+    local = ZoneInfo(zone)
+    due = datetime.fromisoformat(wall).replace(tzinfo=local).astimezone(timezone.utc)
+    for days in (1, 2, 7):
+        minutes = days * 1440
+        alarm = alarm_instant(due, minutes, local)
+        assert alarm.astimezone(local).hour == 16
+        assert due - alarm == timedelta(days=days - 1, hours=hours)
+        assert alarm_lead(due, alarm, local) == minutes
+        assert alarm_lead(due, due - timedelta(days=days), local) == minutes
+        assert alarm_lead(due, alarm - timedelta(seconds=1), local) is None
+
+
+def test_short_alarms_use_elapsed_minutes_instead_of_the_missing_hour():
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+    from src.todo_cli.domain.schedule import alarm_instant, alarm_lead
+
+    zone = ZoneInfo("America/Chicago")
+    deadline = datetime(2027, 3, 14, 3, 15, tzinfo=zone)
+    for minutes, expected in [(0, "03:15"), (30, "01:45"), (120, "00:15")]:
+        alarm = alarm_instant(deadline, minutes, zone)
+        assert alarm.astimezone(zone).strftime("%H:%M") == expected
+        assert deadline.astimezone(timezone.utc) - alarm == timedelta(minutes=minutes)
+        assert alarm_lead(deadline, alarm, zone) == minutes

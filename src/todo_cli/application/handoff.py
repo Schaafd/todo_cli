@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from ..core.errors import ValidationError
 from ..domain import Todo
-from ..domain.schedule import read_schedule
+from ..domain.schedule import local_instant, read_schedule
 from ..safe_files import require_directory
 from . import transfer
 
@@ -51,19 +51,28 @@ def copy(rows: list[Todo], extension: str) -> str:
     return ExportManager().export_todos(tasks, kind, include_metadata=True, include_completed=True, portable=True)
 
 
+def next_half_hour(local: datetime) -> datetime:
+    """Round on the local clock and advance in real minutes across a clock change."""
+    minute = local.replace(second=0, microsecond=0).astimezone(UTC)
+    return minute + timedelta(minutes=30 - local.minute % 30)
+
+
 def event(task: Todo, *, now: datetime | None = None) -> str:
     """Match the Apple editor. Prefer the scheduled day, then due, then next half-hour."""
     from icalendar import Calendar, Event
 
     local = (now or datetime.now()).astimezone()
     stamp = local.astimezone(UTC)
-    start = datetime.fromtimestamp((int(stamp.timestamp()) // 1800 + 1) * 1800, tz=UTC)
+    start = next_half_hour(local)
     clock, _ = read_schedule(task)
     day = next((day.date() for day in (task.scheduled_date, task.due_date) if day and day.date() >= local.date()), None)
     if day is not None:
         wall = datetime.combine(day, time.fromisoformat(clock or "09:00"))
-        candidate = wall.astimezone(UTC)
-        if candidate > stamp and candidate.astimezone().replace(tzinfo=None) == wall:
+        try:
+            candidate = local_instant(wall)
+        except (OSError, OverflowError, ValueError) as exc:
+            raise ValidationError("Choose a valid local time for the event.") from exc
+        if candidate > stamp:
             start = candidate
     remaining = max((task.time_estimate or 0) - (task.time_spent or 0), 0)
     calendar, entry = Calendar(), Event()

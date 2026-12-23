@@ -15,7 +15,7 @@ from typing import Any
 
 from ..core.errors import ValidationError
 from ..domain import Priority, Todo, TodoStatus
-from ..domain.schedule import read_schedule
+from ..domain.schedule import alarm_instant, local_instant, read_schedule
 from ..storage import Storage
 from .task_set import TaskSet
 
@@ -101,15 +101,11 @@ def _fits_clock(task: Todo, target: date, now: datetime) -> tuple[bool, bool]:
         return True, True
     due = datetime.combine(target, time.fromisoformat(clock))
     try:
-        if datetime.fromtimestamp(due.timestamp()) != due:
-            return False, False  # a missing hour during a forward clock change
-        if lead is None:
-            alert = True
-        elif lead >= 1440:
-            alert = (due - timedelta(days=lead // 1440)).timestamp() > now.timestamp()
-        else:
-            alert = due.timestamp() - lead * 60 > now.timestamp()
-        return due.timestamp() > now.timestamp(), alert
+        at = local_instant(due)
+        if at.astimezone().replace(tzinfo=None) != due:
+            return False, False  # Do not propose an unavailable clock time.
+        current = now.astimezone(UTC)
+        return at > current, lead is None or alarm_instant(at, lead) > current
     except (OverflowError, OSError, ValueError):
         return False, False
 
@@ -118,7 +114,15 @@ def overdue_at(task: Todo, now: datetime) -> bool:
     if not task.is_open() or not task.due_date:
         return False
     due = task.due_date.date()
-    return due < now.date() or (due == now.date() and not _fits_clock(task, due, now)[0])
+    if due != now.date():
+        return due < now.date()
+    clock, _ = read_schedule(task)
+    if not clock:
+        return False
+    try:
+        return local_instant(datetime.combine(due, time.fromisoformat(clock))) <= now.astimezone(UTC)
+    except (OverflowError, OSError, ValueError):
+        return False
 
 
 def _priority(task: Todo) -> tuple[Any, ...]:

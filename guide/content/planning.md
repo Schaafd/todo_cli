@@ -47,7 +47,11 @@ Earlier, quieter days score well. The planner considers priority, pinned tasks a
 2. In Apple’s event editor, check the title, calendar, start, duration and any alerts. Change any field you like.
 3. Save the event in Calendar or tap **Cancel**. If you started from an unsaved task, remember to save the task too.
 
-Task Zen suggests the upcoming scheduled day first, then the due day. It uses the task’s time or 9 AM. With no upcoming start, it offers the next half hour. The duration uses the remaining estimate, up to one day, or 30 minutes by default.
+Task Zen suggests the upcoming scheduled day first, then the due day. It uses the task’s time or 9 AM. If there’s no upcoming start, it offers the next hour or half hour on your local clock. For example, at 10:10 you’ll see 10:30. The duration uses the remaining estimate, up to one day, or 30 minutes by default.
+
+**When the clocks change**
+
+If your clock jumps from 1:59 to 3:00 AM, a 2:30 AM task keeps its label. The Calendar preview starts at 3:00 AM that day. When a time occurs twice, the preview uses the first one. Check the start before saving. The reschedule helper skips days that lack the requested time.
 
 Only the title and proposed time block go to the editor. The event is a separate copy. Rescheduling, completing, deleting or undoing the task leaves the event in place. Edit that copy in Calendar. Keep [Reminders sync](reminders.md) for two-way task updates.
 

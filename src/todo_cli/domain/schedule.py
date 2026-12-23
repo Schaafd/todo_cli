@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -183,10 +183,56 @@ def next_due(clock: str, now: datetime | None = None) -> datetime:
     return today + timedelta(days=clock <= now.strftime("%H:%M"))
 
 
+def local_instant(wall: datetime, zone: tzinfo | None = None) -> datetime:
+    """Map a local clock reading to UTC. Keep the first occurrence of a repeated time."""
+    if wall.tzinfo is not None:
+        raise ValueError("Expected a local calendar reading.")
+    first = wall.replace(tzinfo=zone, fold=0).astimezone(UTC)
+    if first.astimezone(zone).replace(tzinfo=None) == wall:
+        return first
+    # A missing wall time has two interpretations on opposite sides of the
+    # gap. Find the first real minute, including transitions at :30 or :45.
+    second = wall.replace(tzinfo=zone, fold=1).astimezone(UTC)
+    left, right = sorted((first, second))
+    left = left.replace(second=0, microsecond=0)
+    right = right.replace(second=0, microsecond=0)
+    minute = timedelta(minutes=1)
+    while right - left > minute:
+        middle = left + minute * ((right - left) // minute // 2)
+        if middle.astimezone(zone).replace(tzinfo=None) < wall:
+            left = middle
+        else:
+            right = middle
+    resolved = right.astimezone(zone).replace(tzinfo=None)
+    if resolved.date() != wall.date() or resolved < wall:
+        raise ValueError("Choose a valid local calendar day.")
+    return right
+
+
+def alarm_instant(due: datetime, minutes: int, zone: tzinfo | None = None) -> datetime:
+    """Day presets keep the local clock. Shorter alerts count elapsed minutes."""
+    if minutes < 1440:
+        return due.astimezone(UTC) - timedelta(minutes=minutes)
+    wall = due.astimezone(zone).replace(tzinfo=None) - timedelta(days=minutes // 1440)
+    return local_instant(wall, zone)
+
+
+def alarm_lead(due: datetime, alarm: datetime, zone: tzinfo | None = None) -> int | None:
+    """Recognize both calendar-day reminders and older fixed-duration offsets."""
+    at, fire = due.astimezone(UTC), alarm.astimezone(UTC)
+    minutes, remainder = divmod(at - fire, timedelta(minutes=1))
+    if not remainder and minutes in PRESETS.values():
+        return minutes
+    days = (at.astimezone(zone).date() - fire.astimezone(zone).date()).days
+    if days in (1, 2, 7) and alarm_instant(at, days * 1440, zone) == fire:
+        return days * 1440
+    return None
+
+
 def read_schedule(task: Todo) -> tuple[str | None, int | None]:
     time = task.custom_fields.get(TIME)
     minutes = task.custom_fields.get(ALERT)
-    if not task.due_date or not isinstance(time, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", time):
+    if not task.due_date or not isinstance(time, str) or not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", time):
         return None, None
     return time, minutes if type(minutes) is int and minutes in PRESETS.values() else None
 
@@ -204,10 +250,10 @@ def set_schedule(task: Todo, time: str | None, minutes: int | None) -> None:
         task.custom_fields.pop(TIME, None)
         task.custom_fields.pop(ALERT, None)
         return
+    if minutes is not None and (type(minutes) is not int or minutes not in PRESETS.values()):
+        raise ValueError("Choose a supported reminder offset.")
     task.custom_fields[TIME] = parse_clock(time)
     if minutes is None:
         task.custom_fields.pop(ALERT, None)
     else:
-        if minutes not in PRESETS.values():
-            raise ValueError("Choose a supported reminder offset.")
         task.custom_fields[ALERT] = minutes

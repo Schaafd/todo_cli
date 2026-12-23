@@ -41,6 +41,12 @@ Leave the paired phone online with Task Zen open while testing. A closed app or 
 | Task Zen details | Tags, pins, dependencies, parent links, manual order, estimates and other statuses stay in the workspace and its Markdown. New archived and cancelled tasks stay out of Reminders. |
 | Repeats | Reminders keeps its native rules and URLs. A repeat created in Task Zen can create the next task when completion arrives from Reminders. Use one repeat rule per task. |
 
+**Choose an alert**
+
+You can choose **On time**, 5, 15 or 30 minutes early, 1 or 2 hours early, or 1 day, 2 days or a week early. A day-before alert for 4 PM stays at 4 PM local time even when the clocks change. Shorter alerts count elapsed minutes. For example, if clocks jump from 1:59 to 3:00 AM, a 30-minute alert for 3:15 AM fires at 1:45 AM.
+
+If the optional Mac terminal connector reports a repeated hour, pick a different alert or use the paired Task Zen app. Keep just one pairing for the same project and list.
+
 A missing linked item can prompt you to restore it or delete its other copy. Use **Compare fields** before choosing a version. If the preview is unexpected, cancel it and check both apps first.
 
 ## Change a pairing

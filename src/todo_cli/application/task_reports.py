@@ -9,7 +9,7 @@ from graphlib import CycleError, TopologicalSorter
 from typing import Literal
 
 from ..domain import Todo
-from ..domain.schedule import read_schedule
+from ..domain.schedule import alarm_instant, local_instant, read_schedule
 from ..utils.datetime import ensure_aware
 from .task_tools import Data, WorkspaceTasks, summary, task_data
 
@@ -77,12 +77,24 @@ def agenda(rows: list[Todo], start: date, days: int, offset: int, limit: int) ->
         if task.due_date is None:
             continue
         day = task.due_date.date()
+        if day < start or (day - end).days > 7:
+            continue  # The longest alert preset is a calendar week.
         clock, lead = read_schedule(task)
+        instant = None
+        if clock:
+            try:
+                instant = local_instant(datetime.combine(day, time.fromisoformat(clock)))
+                clock = instant.astimezone().strftime("%H:%M")
+            except (OverflowError, OSError, ValueError):
+                pass  # Keep the deadline visible if this local date cannot be represented.
         item = {"task_id": task.id, "text": task.text, "project": task.project, "due_date": day.isoformat()}
         if start <= day <= end:
             events.append({**item, "day": day.isoformat(), "time": clock, "kind": "due", "on_time_alert": lead == 0})
-        if clock and lead:
-            alert = datetime.combine(day, time.fromisoformat(clock)) - timedelta(minutes=lead)
+        if instant and lead:
+            try:
+                alert = alarm_instant(instant, lead).astimezone()
+            except (OverflowError, OSError, ValueError):
+                continue
             if start <= alert.date() <= end:
                 events.append(
                     {

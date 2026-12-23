@@ -4,6 +4,7 @@ import csv
 import io
 import json
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from icalendar import Calendar
@@ -176,6 +177,47 @@ def test_event_only_includes_title_and_default_time_and_is_exclusive(tmp_path):
     with pytest.raises(FileExistsError):
         handoff.create_copy(target, ticket)
     assert not (tmp_path / "missing").exists()
+
+
+@pytest.mark.parametrize(("zone", "instant", "expected"), [
+    ("Asia/Kathmandu", "2027-01-10T06:15:00Z", "2027-01-10T06:45:00Z"),
+    ("Pacific/Chatham", "2027-01-10T09:59:50Z", "2027-01-10T10:15:00Z"),
+    ("Australia/Eucla", "2027-06-10T15:14:59Z", "2027-06-10T15:15:00Z"),
+    ("America/Chicago", "2027-03-14T07:59:00Z", "2027-03-14T08:00:00Z"),
+    ("America/Chicago", "2027-11-07T06:59:00Z", "2027-11-07T07:00:00Z"),
+    ("America/Chicago", "2027-11-07T07:29:00Z", "2027-11-07T07:30:00Z"),
+    ("Australia/Lord_Howe", "2027-04-03T14:59:50Z", "2027-04-03T15:00:00Z"),
+])
+def test_event_rounds_on_the_local_clock_across_dst_and_quarter_offsets(zone, instant, expected):
+    from todo_cli.application import handoff
+
+    now = datetime.fromisoformat(instant).replace(microsecond=250_000)
+    start = handoff.next_half_hour(now.astimezone(ZoneInfo(zone)))
+    assert start == datetime.fromisoformat(expected)
+    assert start.astimezone(ZoneInfo(zone)).minute in (0, 30)
+    assert now < start <= now + timedelta(minutes=30)
+
+
+@pytest.mark.parametrize(("zone", "wall", "resolved"), [
+    ("America/Chicago", "2027-03-14T02:30", "2027-03-14T08:00Z"),
+    ("America/Chicago", "2027-11-07T01:30", "2027-11-07T06:30Z"),
+    ("Australia/Lord_Howe", "2027-10-03T02:15", "2027-10-02T15:30Z"),
+    ("Australia/Lord_Howe", "2027-04-04T01:45", "2027-04-03T14:45Z"),
+    ("Pacific/Chatham", "2027-09-26T03:05", "2027-09-25T14:00Z"),
+])
+def test_first_available_clock_time_when_clocks_jump_or_repeat(zone, wall, resolved):
+    from todo_cli.domain.schedule import local_instant
+
+    assert local_instant(datetime.fromisoformat(wall), ZoneInfo(zone)) == datetime.fromisoformat(resolved)
+
+
+def test_corrupt_clock_digits_do_not_make_calendar_export_fail():
+    from todo_cli.application import handoff
+
+    task = item()
+    task.custom_fields["zenDueTime"] = "1٢:3٤"
+    assert read_schedule(task) == (None, None)
+    assert "VEVENT" in handoff.event(task)
 
 
 def test_event_prefers_scheduled_day_and_task_time(tmp_path):

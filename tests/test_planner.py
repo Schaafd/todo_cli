@@ -104,3 +104,91 @@ def test_cli_preview_is_read_only_and_requires_explicit_scope(isolated_cli_confi
     saved = runner.invoke(main, [*args, "1", "--apply", "--weekdays"])
     assert saved.exit_code == 0, saved.output
     assert storage.get_all_todos()[0].due_date.date() >= date.today()
+
+
+@pytest.fixture
+def chicago_clock(monkeypatch):
+    """Use the host zone rules in the same way as the packaged CLI."""
+    import time
+
+    if not hasattr(time, "tzset"):
+        pytest.skip("This platform does not provide time.tzset")
+    try:
+        with monkeypatch.context() as env:
+            env.setenv("TZ", "America/Chicago")
+            time.tzset()
+            yield
+    finally:
+        time.tzset()
+
+
+def test_calendar_keeps_a_spring_gap_on_the_requested_day(chicago_clock):
+    from icalendar import Calendar
+    from todo_cli.application import handoff, planner, task_reports
+
+    task = Todo(1, "Check the clock", due_date=datetime(2027, 3, 14, tzinfo=UTC))
+    set_schedule(task, "02:30", 30)
+    entry, = Calendar.from_ical(handoff.event(task, now=datetime(2027, 1, 1))).walk("VEVENT")
+    assert entry.decoded("dtstart") == datetime(2027, 3, 14, 8, tzinfo=UTC)
+    events = task_reports.agenda([task], date(2027, 3, 14), 1, 0, 10)["events"]
+    assert [(item["kind"], item["time"]) for item in events] == [("alert", "01:30"), ("due", "03:00")]
+    assert not planner.overdue_at(task, datetime(2027, 3, 14, 1, 59))
+    assert planner.overdue_at(task, datetime(2027, 3, 14, 3))
+    assert read_schedule(task) == ("02:30", 30)
+
+
+def test_calendar_event_on_the_repeated_hour_uses_first_occurrence(chicago_clock):
+    from icalendar import Calendar
+    from todo_cli.application import handoff
+
+    task = Todo(1, "Turn back the clocks", due_date=datetime(2027, 11, 7, tzinfo=UTC))
+    set_schedule(task, "01:30", 0)
+    entry, = Calendar.from_ical(handoff.event(task, now=datetime(2027, 6, 1))).walk("VEVENT")
+    assert entry.decoded("dtstart") == datetime(2027, 11, 7, 6, 30, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(("month", "day", "lead"), [(3, 14, 1440), (11, 7, 1440), (11, 7, 10080)])
+def test_apple_bridge_reads_calendar_day_presets_across_dst(chicago_clock, month, day, lead, monkeypatch):
+    import json
+    from todo_cli.sync.providers.apple_reminders_adapter import AppleScriptInterface
+
+    due = datetime(2027, month, day, 16)
+    alarm = due - timedelta(minutes=lead)
+    record = ["Example", False, "sample", list(due.timetuple()[:6]), "", 5,
+              list(alarm.timetuple()[:6]), [], [], []]
+    bridge = AppleScriptInterface()
+    monkeypatch.setattr(bridge, "run_script", lambda *_: json.dumps([record]))
+    row, = bridge.get_reminders_in_list("Sample")
+    assert row["clock"] == "16:00" and row["lead"] == lead
+
+
+def test_apple_bridge_uses_explicit_local_alarm_fields_across_dst(chicago_clock):
+    from todo_cli.sync.providers.apple_reminders_adapter import _clock_commands
+
+    script, _ = _clock_commands(datetime(2027, 3, 14, tzinfo=UTC), "03:15", 120)
+    assert "set time of zenAlarm to 900" in script
+    assert "set time of zenDue to 11700" in script
+    assert "set day of zenAlarm to 14" in script
+
+
+def test_invalid_alert_never_partly_changes_the_clock():
+    task = Todo(1, "Review", due_date=day(1))
+    set_schedule(task, "12:00", 30)
+    for lead in (False, 8, 5.0):
+        with pytest.raises(ValueError):
+            set_schedule(task, "14:00", lead)
+        assert read_schedule(task) == ("12:00", 30)
+
+
+def test_mac_script_does_not_send_an_alarm_in_the_wrong_repeated_hour(chicago_clock):
+    from todo_cli.sync.providers.apple_reminders_adapter import AppleScriptError, _clock_commands
+
+    due = datetime(2027, 11, 7, tzinfo=UTC)
+    # 2:30 CST less one hour is the second 1:30. The bridge sends wall
+    # components and would silently read it back as a two-hour lead.
+    with pytest.raises(AppleScriptError, match="repeated hour"):
+        _clock_commands(due, "02:30", 60)
+    first, _ = _clock_commands(due, "02:30", 120)
+    assert "set time of zenAlarm to 5400" in first
+    with pytest.raises(AppleScriptError, match="valid local time"):
+        _clock_commands(datetime(2027, 3, 14, tzinfo=UTC), "02:30", 0)

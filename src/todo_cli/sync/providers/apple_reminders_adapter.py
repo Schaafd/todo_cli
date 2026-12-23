@@ -22,7 +22,7 @@ from ..app_sync_models import (
     SyncDirection
 )
 from ...domain import Todo, Priority, TodoStatus
-from ...domain.schedule import PRESETS, read_schedule, set_schedule
+from ...domain.schedule import PRESETS, alarm_instant, alarm_lead, local_instant, read_schedule, set_schedule
 from ...utils.datetime import ensure_aware, now_utc
 
 
@@ -113,6 +113,15 @@ def _date(parts: Any, *, calendar_day: bool = False) -> Optional[datetime]:
     return stamp.astimezone(timezone.utc)
 
 
+def _date_commands(name: str, moment: datetime) -> list[str]:
+    return [
+        f"set {name} to current date", f"set day of {name} to 1", f"set time of {name} to 43200",
+        f"set year of {name} to {moment.year}", f"set month of {name} to {moment.month}",
+        f"set day of {name} to {moment.day}",
+        f"set time of {name} to {moment.hour * 3600 + moment.minute * 60 + moment.second}",
+    ]
+
+
 def _clock_commands(due: Optional[datetime], clock: Optional[str], lead: Optional[int],
                     *, clear: bool = False) -> tuple[list[str], list[str]]:
     """Build dates from integer components without relying on the Mac's language."""
@@ -124,19 +133,26 @@ def _clock_commands(due: Optional[datetime], clock: Optional[str], lead: Optiona
         moment = datetime.combine(due.date(), datetime.strptime(clock, "%H:%M").time())
     if not timed:
         moment = moment.replace(hour=12)
-    if datetime.fromtimestamp(moment.timestamp()) != moment:
-        raise AppleScriptError("Choose a valid local time for this date.")
     if lead is not None and (not timed or type(lead) is not int or lead not in PRESETS.values()):
         raise AppleScriptError("Choose a valid reminder offset.")
-    commands = [
-        "set zenDue to current date", "set day of zenDue to 1", "set time of zenDue to 43200",
-        f"set year of zenDue to {moment.year}", f"set month of zenDue to {moment.month}",
-        f"set day of zenDue to {moment.day}",
-        f"set time of zenDue to {moment.hour * 3600 + moment.minute * 60 + moment.second}",
-    ]
+    try:
+        instant = local_instant(moment)
+        if instant.astimezone().replace(tzinfo=None) != moment:
+            raise ValueError("Missing local time")
+        alarm = alarm_instant(instant, lead).astimezone() if lead is not None else None
+        # Reminders' AppleScript dictionary accepts calendar fields with no
+        # way to distinguish the two occurrences of the same local minute.
+        if alarm is not None and local_instant(alarm.replace(tzinfo=None)) != alarm:
+            raise AppleScriptError("This alert falls in the second part of a repeated hour. "
+                                   "Choose another alert or use the Task Zen app.")
+    except (ValueError, OverflowError, OSError) as exc:
+        raise AppleScriptError("Choose a valid local time for this date.") from exc
+    commands = _date_commands("zenDue", moment)
     fields = ["due date:zenDue" if timed else "allday due date:zenDue"]
-    if lead is not None:
-        commands.append(f"set zenAlarm to zenDue - {lead * 60}")
+    if alarm is not None:
+        # AppleScript date subtraction can count wall hours instead of elapsed
+        # minutes across a clock change. Supply both sets of date components.
+        commands.extend(_date_commands("zenAlarm", alarm))
         fields.append("remind me date:zenAlarm")
     elif clear:
         fields.append("remind me date:missing value")
@@ -232,9 +248,7 @@ class AppleScriptInterface:
                     actual = _date(stamp)
                     remind = _date(alarm)
                     if actual and remind:
-                        seconds = int((actual - remind).total_seconds())
-                        if seconds % 60 == 0 and seconds // 60 in PRESETS.values():
-                            lead = seconds // 60
+                        lead = alarm_lead(actual, remind)
                 result.append({"id": key, "name": title, "body": body, "list_name": list_name,
                                "completed": done, "priority": priority, "due_date": day, "clock": clock,
                                "lead": lead, "completed_at": _date(completed), "created_at": _date(created),
