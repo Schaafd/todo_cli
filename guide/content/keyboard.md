@@ -64,16 +64,19 @@ The number keys stay within the current project. Press **Esc** to clear a filter
 
 During the tour, **Return** moves forward, **⌘[** goes back and **Esc** closes it. The last Return continues without starting a subscription.
 
-In the full Mac app and on devices that show Task Zen’s hardware keyboard menus, close the current editor or sheet to use these shortcuts.
+On Mac, iPad, Duo or iPhone with a hardware keyboard, start from a task list. Finish the current edit or selection first. Opening Settings from the keyboard won’t replace a draft.
 
 | Shortcut | Action |
 | --- | --- |
-| **⌘N** or **⇧⌘N** | Open the full editor or Quick Add. |
+| **⌘N** | Open the full task editor. |
+| **⇧⌘N** | Open Quick Add for a single line or a batch. |
+| **⌘F** | Search tasks. |
+| **⌘K** | Open the command prompt. |
 | **⇧⌘P** | Choose a project. |
 | **⇧⌘F** | Open Focus. |
 | **⇧⌘L** | Move the list to the other side on a wide display. |
 | **⇧⌘M** | Open Soundscapes. |
-| **⌘,** | Open Settings. |
+| **⌘,** | Open Task Zen Settings. Close with **Done** to return to your list. |
 
 ## On the Mac dashboard
 
