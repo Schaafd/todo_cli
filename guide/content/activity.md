@@ -18,6 +18,12 @@ Have 25 minutes before a call? Under **What fits?**, set the available minutes a
 
 The app suggests up to four tasks. Work that’s blocked, deferred, waiting for a prerequisite or scheduled to start later won’t appear yet. Tasks without estimates carry a label.
 
+## From the Mac terminal
+
+Press **:** and type **fits**. Use **←** or **→** to change the time in five-minute steps. Press **e** to cycle through Any, Low, Medium and High. Choose a suggestion with **↑** or **↓** and press **Return** to highlight the task. Your project filter still applies. Press **Esc** to go back without changing anything.
+
+For the same suggestions from the shell, run `todo-zen --local fits 25 --energy low`. Omit `--local` to use a connected Plus folder. The suggestions themselves are free. A prerequisite in another project still has to be finished.
+
 ## Catch up on overdue work
 
 Choose **Reschedule overdue** to [spread open tasks across manageable days](planning.md). Review the dates before tapping **Apply**. The planner works on the free plan.

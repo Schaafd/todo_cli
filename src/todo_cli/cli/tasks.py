@@ -144,7 +144,7 @@ COMMAND_CATEGORIES = [
             "media",
         ],
     ),
-    ("Views and Planning", ["tui", "dashboard", "board", "week", "batch", "reschedule", "repeat", "recommend", "queries", "recurring"]),
+    ("Views and Planning", ["tui", "dashboard", "board", "week", "batch", "reschedule", "repeat", "fits", "recommend", "queries", "recurring"]),
     ("Organization", ["tag", "ctx", "dep"]),
     ("Focus and Notifications", ["focus", "notify"]),
     ("Integrations", ["mcp", "spotlight", "app-sync", "sync", "calendar", "ai", "voice", "web", "collab"]),
@@ -1604,6 +1604,27 @@ def reschedule(task_id, overdue, project, start, fixed, weekdays, tasks, minutes
         for note in move.warnings:
             click.echo(f"    {note}")
     click.echo(f"Saved {saved} changes. Use undo to reverse." if save else "Preview only. Add --apply to save.")
+
+
+@main.command("fits")
+@click.argument("minutes", type=click.IntRange(min=5, max=180), default=30)
+@click.option("--energy", "-e", type=click.Choice(["any", "low", "medium", "high"]), default="any")
+@click.option("--project", "-p", shell_complete=_complete_projects)
+@click.option("--json", "as_json", is_flag=True)
+def fits(minutes, energy, project, as_json):
+    """Find up to four available tasks within a time and energy budget."""
+    from ..application.task_reports import remaining, what_fits
+
+    options = what_fits(_tasks(), minutes, energy, project=validate_project_name(project) if project else None)
+    if as_json:
+        _json([dict(task.to_dict(), minutes_left=remaining(task)) for task in options])
+        return
+    if not options:
+        click.echo("Nothing fits right now. Try more time or a different energy level.")
+    for row in options:
+        left = remaining(row)
+        label = "No estimate" if left is None else f"{left} min left"
+        click.echo(f"{row.id}  {label}  {row.text}  #{row.project}")
 
 
 @main.command("week")

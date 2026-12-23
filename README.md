@@ -92,7 +92,10 @@ From `todo-zen --local tui`, press **:** and type a few letters, or use a key be
 | **y** / **Shift Y** | Preview a new date for this task or rebalance overdue work. |
 | **f** / **Space** | Open Focus, then start, pause or resume the clock. |
 | **b** / **w** | Open the board or Week ahead with Plus. Move a card with **1–5** and reorder with **Shift ↑ / ↓**. |
-| **:** | Find **Format**, **Import**, **Export**, **Calendar**, **Getting started** or **Task Zen Plus**. |
+| **F2** | Practice adding, completing and undoing a task. Nothing is saved. |
+| **:** then `fits` | See up to four available tasks. Use **← / →** for minutes and **e** for energy. Try `todo-zen --local fits 25 --energy low` in the shell. |
+| **:** then `media` | Attach a local JPEG or video or add an HTTPS link to the description. [Opening and detaching files](https://schaafd.github.io/todo_cli/mac.html#share-a-link-or-keep-a-photo-local). |
+| **:** | Find **Format**, **Import**, **Export**, **Calendar**, **Repeat** or **Task Zen Plus**. |
 | **Esc** / **q** | Back out of a panel or quit from the main list. |
 
 ## Your workspace

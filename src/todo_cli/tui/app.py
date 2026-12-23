@@ -673,6 +673,9 @@ class TodoDashboardApp(App[None]):
             self.filter_text = ""
             self.filter_day = date.fromisoformat(key[4:])
             self.filter_rows(reset=True)
+        elif key == "fits":
+            from .studio import WhatFits
+            self.push_screen(WhatFits(list(self.task_index.values()), self.project), self.show_suggestion)
         elif key == "activity":
             rows = [t for t in self.task_index.values() if not self.project or t.project == self.project]
             opened, overdue, due, done = summary(rows)
@@ -711,6 +714,13 @@ class TodoDashboardApp(App[None]):
             if key in commands:
                 commands[key]()
 
+    def show_suggestion(self, preferred):
+        if preferred:
+            self.view, self.filter_text, self.filter_day = "open", "", None
+            self.action_reload(preferred)
+            if preferred not in self.task_index or not self.task_index[preferred].is_open():
+                self.notify("The suggested task has changed. Try What fits again.")
+
     def media_choice(self, selected, rows, result):
         if not result:
             return
@@ -734,7 +744,7 @@ class TodoDashboardApp(App[None]):
                 media.open_item(self.storage, selected, item)
             elif choice == "detach":
                 media.detach(self.storage, selected, item)
-                self.action_reload(selected.id)
+                self.action_reload((selected.project, selected.id))
                 self.notify("Detached. The original file is unchanged.")
         except (TodoCliError, OSError, ValueError) as error:
             self.notify(str(error), severity="error")
@@ -753,7 +763,7 @@ class TodoDashboardApp(App[None]):
         except (TodoCliError, ValueError, OSError) as error:
             self.notify(str(error), severity="error")
             return
-        self.action_reload(task.id)
+        self.action_reload((task.project, task.id))
         self.notify(f"Repeat set to {rule}.")
 
     def write_style(self, task, style):
@@ -766,7 +776,7 @@ class TodoDashboardApp(App[None]):
         except (TodoCliError, ValueError, OSError) as error:
             self.notify(str(error), severity="error")
             return
-        self.action_reload(task.id)
+        self.action_reload((task.project, task.id))
         self.notify(f"{field} updated. Press u to undo.")
 
     def plan_saved(self, count):

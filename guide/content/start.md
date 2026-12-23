@@ -8,6 +8,8 @@ Open Task Zen on iPhone, Duo or iPad. Tap the circle beside **Pick up film** in 
 
 **Continue for free** keeps local tasks, Focus, alerts, Apple Reminders and file transfers available. [Plus](plus.md#compare-features) adds iCloud folder sync, boards, subtasks, Week ahead and more backgrounds. Eligible accounts can start a seven-day trial. The U.S. renewal price is $4.99 monthly or $49.99 annually. Opening the plans screen won’t start a subscription.
 
+Using a keyboard? **Return** advances the tour, **⌘[** goes back and **Esc** skips it. On the last page Return continues without buying anything. You can scroll the card when text is large.
+
 To see the tour again, open **… → Settings → Replay welcome**. An existing workspace goes straight to your tasks after an update.
 
 ![The welcome tour with Pick up film and an empty circle](../../ios/TaskZenGuide/images/Welcome.jpg "Try the checkmark as many times as you like. Nothing is saved.")
@@ -19,6 +21,8 @@ To see the tour again, open **… → Settings → Replay welcome**. An existing
 ~~~sh
 todo-zen --local tui
 ~~~
+
+To practice without writing to the list, press **F2**, or press **:** and choose **Getting started**. Follow the keys shown. **Esc** leaves the exercise.
 
 Press **a**, type `Choose a trail #daytrip due today`, then press **Return**. Press **v** to find **daytrip**. Select the task, press **Space** to check it off, then **u** to undo. Press **:** to find actions by name, **?** for keys or **q** to quit.
 

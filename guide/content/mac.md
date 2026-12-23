@@ -91,6 +91,7 @@ Press **:** and search for an action. The dashboard uses your current project wh
 | --- | --- |
 | Reschedule | **y** for the selection or **Shift Y** for overdue tasks. Check capacity, press **Ctrl W** to skip weekends or **Ctrl T** for an exact day, then **Ctrl S** to apply. |
 | Add several tasks | **Shift A**, type one task per line and press **Ctrl S** to review. Press **Ctrl S** again to add. Search for **subtasks** for a nested list with Plus. |
+| Find work for a short break | Choose [What fits?](activity.md#find-work-that-fits). Use **←** or **→** to set the minutes and **e** to choose energy. |
 | Repeat a task | Choose **Repeat selected task**. Pick daily, weekdays, weekly, monthly or yearly. Choose **Off** on the newest occurrence to stop. |
 | Style text | Choose **Format title or description**, then the text and style. Choose **Clear** to remove formatting. |
 | Add a photo, video or link | Choose **Media**. Enter opens the options for an existing item. Choose **Open** to launch it, or **Detach** to remove a local reference. |

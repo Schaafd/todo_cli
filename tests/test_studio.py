@@ -234,3 +234,15 @@ async def test_media_needs_a_separate_intent_to_open(studio, size, monkeypatch):
         assert not opened
         await pilot.press("ctrl+k", *"media", "enter", *"video", "enter", *"open", "enter")
         assert [row.target for row in opened] == [field.value]
+
+@pytest.mark.parametrize("size", [(52, 16), (98, 28)])
+async def test_what_fits_reveals_the_chosen_task(studio, size):
+    async with studio.run_test(size=size) as pilot:
+        await pilot.press("ctrl+k", *"fits", "enter")
+        panel = studio.screen
+        assert panel.query_one("#fit-rows", OptionList).option_count == 3
+        await pilot.press("left", "e")
+        assert panel.budget == 25 and panel.energy == "low"
+        assert panel.query_one("#fit-rows", OptionList).option_count == 0
+        await pilot.press("e", "down", "enter")
+        assert studio.listing.selected.id == 2

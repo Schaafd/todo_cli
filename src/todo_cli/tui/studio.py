@@ -50,6 +50,7 @@ ACTIONS = (
     ("board", "Board", "b"),
     ("week", "Week ahead", "w"),
     ("activity", "Activity and workload", ""),
+    ("fits", "What fits?  ·  Time and energy", ""),
     ("voice", "Voice · speak a task", "Shift+V"),
     ("music", "Soundscapes", "Shift+M"),
     ("side", "Move the task list", "Shift+L"),
@@ -386,6 +387,69 @@ class Reschedule(ModalScreen):
             except ERRORS as error:
                 self.report = None
                 self.query_one("#plan-feedback", Static).update(Text(str(error), ROSE))
+
+
+class WhatFits(ModalScreen[tuple[str, int]]):
+    BINDINGS = [
+        ("escape", "dismiss", "Back"), ("left", "budget(-5)", "Less time"),
+        ("right", "budget(5)", "More time"), ("e", "energy", "Energy"),
+    ]
+    levels = ("any", "low", "medium", "high")
+
+    def __init__(self, rows: list[Todo], project: str | None):
+        super().__init__()
+        self.rows, self.project = rows, project
+        self.budget, self.energy = 30, "any"
+        self.options: list[Todo] = []
+
+    def compose(self) -> ComposeResult:
+        with Vertical(classes="zen-card fits"):
+            yield Static(heading("What fits?   ·   " + (self.project or "All projects")), classes="zen-title")
+            yield Static("", id="fit-budget", markup=False)
+            yield OptionList(id="fit-rows", markup=False)
+            yield Static("", id="fit-status", markup=False)
+            yield Static("← →  Time    e  Energy    ↑ ↓  Choose\nEnter  Show task    Esc  Back", classes="zen-foot")
+
+    def on_mount(self):
+        self.rebuild()
+        self.query_one(OptionList).focus()
+        self.call_after_refresh(self.rebuild)
+
+    def on_resize(self):
+        if self.is_mounted:
+            self.call_after_refresh(self.rebuild)
+
+    def rebuild(self):
+        menu = self.query_one(OptionList)
+        previous = menu.highlighted
+        self.options = task_reports.what_fits(self.rows, self.budget, self.energy, project=self.project)
+        self.query_one("#fit-budget", Static).update(Text.assemble(
+            (f"  {self.budget} min", "bold " + MINT), ("    Energy  ", MUTED), (self.energy.title(), SKY)))
+        menu.clear_options()
+        for item in self.options:
+            left = task_reports.remaining(item)
+            label = "No estimate" if left is None else f"{left} min left"
+            # Keep the menu to four single lines on a short display.
+            row = Text.assemble((f"{label:>12}   ", SKY), item.text.replace("\n", " "), ("  #" + item.project, MUTED))
+            row.truncate(max(20, menu.size.width - 5), overflow="ellipsis")
+            menu.add_option(Option(row))
+        if self.options:
+            menu.highlighted = min(previous or 0, len(self.options) - 1)
+        self.query_one("#fit-status", Static).update(
+            "  Estimates subtract time logged." if self.options else "  No matches. Try more time or Any energy.")
+
+    def action_budget(self, step):
+        self.budget = min(180, max(5, self.budget + step))
+        self.rebuild()
+
+    def action_energy(self):
+        self.energy = self.levels[(self.levels.index(self.energy) + 1) % len(self.levels)]
+        self.rebuild()
+
+    def on_option_list_option_selected(self, event: OptionList.OptionSelected):
+        if 0 <= event.option_index < len(self.options):
+            item = self.options[event.option_index]
+            self.dismiss((item.project, item.id))
 
 
 class FocusClock(ModalScreen):

@@ -14,6 +14,36 @@ from ..utils.datetime import ensure_aware
 from .task_tools import Data, WorkspaceTasks, summary, task_data
 
 
+def remaining(task: Todo) -> int | None:
+    if not task.time_estimate or task.time_estimate <= 0:
+        return None
+    return max(0, task.time_estimate - task.time_spent)
+
+
+def what_fits(rows: list[Todo], minutes: int = 30, energy: str = "any", *,
+              project: str | None = None, now: datetime | None = None) -> list[Todo]:
+    """The current project limits suggestions. Resolve prerequisites in the entire workspace."""
+    import heapq
+    from ..domain import TodoStatus
+    from ..presentation import agenda_key
+
+    if not 5 <= minutes <= 180 or energy not in ("any", "low", "medium", "high"):
+        raise ValueError("Choose 5 to 180 minutes and any, low, medium or high energy.")
+    instant = ensure_aware(now) if now else datetime.now().astimezone()
+    today = instant.date()
+    counts = Counter(t.id for t in rows)
+    complete = {t.id for t in rows if t.completed and counts[t.id] == 1}
+    eligible = (
+        t for t in rows
+        if t.is_open() and t.status != TodoStatus.BLOCKED and (not project or t.project == project)
+        and (remaining(t) or 0) <= minutes and (energy == "any" or (t.energy_level or "medium") == energy)
+        and (not t.defer_until or t.defer_until <= instant)
+        and (not t.start_date or t.start_date.date() <= today)
+        and complete.issuperset(t.depends_on)
+    )
+    return heapq.nsmallest(4, eligible, key=agenda_key)
+
+
 def week_ahead(rows: list[Todo], start: date) -> list[Data]:
     days: dict[date, Data] = {start + timedelta(days=offset): {"day": (start + timedelta(days=offset)).isoformat(),
             "open": 0, "minutes": 0, "blocked": 0} for offset in range(7)}
@@ -22,7 +52,7 @@ def week_ahead(rows: list[Todo], start: date) -> list[Data]:
             row = days.get(task.due_date.date())
             if row:
                 row["open"] += 1
-                row["minutes"] += max(0, (task.time_estimate or 0) - task.time_spent)
+                row["minutes"] += remaining(task) or 0
                 row["blocked"] += int(task.status.value == "blocked")
     return list(days.values())
 

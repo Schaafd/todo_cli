@@ -60,12 +60,28 @@ The number keys stay within the current project. Press **Esc** to clear a filter
 | `⌘B` · `⌘I` · `⌘U` | Toggle bold, italic or underline in the [rich text editor](writing.md). |
 | `Ctrl N` | In the editor, focus the subtask field. |
 
+## In the Apple app menus
+
+During the tour, **Return** moves forward, **⌘[** goes back and **Esc** closes it. The last Return continues without starting a subscription.
+
+In the full Mac app and on devices that show Task Zen’s hardware keyboard menus, close the current editor or sheet to use these shortcuts.
+
+| Shortcut | Action |
+| --- | --- |
+| **⌘N** or **⇧⌘N** | Open the full editor or Quick Add. |
+| **⇧⌘P** | Choose a project. |
+| **⇧⌘F** | Open Focus. |
+| **⇧⌘L** | Move the list to the other side on a wide display. |
+| **⇧⌘M** | Open Soundscapes. |
+| **⌘,** | Open Settings. |
+
 ## On the Mac dashboard
 
 In [todo-zen tui](mac.md#use-the-dashboard), arrows, number keys, **a**, Space and **u** work much like the mobile list. **r** reloads files, **?** opens help and **q** quits from the list. **Shift B**, **Shift L**, **Shift M** and **Shift V** handle Block, list side, sound and offline voice. Press **,** for display and feedback preferences. In the Mac editor, use Tab and Shift-Tab between fields and Ctrl-S to save and close. [Full Mac key guide](../../README.md#your-workspace).
 
 | Shortcut | Task Zen keyboard dashboard |
 | --- | --- |
+| **F2** | Practice adding, checking off and undoing an example without saving it. |
 | **:** or **Ctrl K** | Filter all actions by name. Press ↑ or ↓, then Return. |
 | **v** | Pick a project. Choose **All projects** to clear it. |
 | **y** or **Shift Y** | Plan one task or review all overdue tasks. **Ctrl S** saves. |
@@ -73,6 +89,8 @@ In [todo-zen tui](mac.md#use-the-dashboard), arrows, number keys, **a**, Space a
 | **f** then **Space** | Start, pause or resume Focus. Press **x** to stop. |
 | **b** then **← / →** | Navigate board columns with Plus. **1** opens, **2** starts, **3** blocks, **4** completes, **5** cancels. **u** reverses a move. |
 | **w** | Open Week ahead with Plus. Press Return on a day to see its tasks. |
+| **:** then `fits` | [Find tasks that fit your time](activity.md#find-work-that-fits). Use ← or → for minutes and **e** for energy. |
+| **:** then `media` | Review links and device-only files. Pick a specific item and confirm to open it on a Mac. |
 | **:** then `import` or `export` | Review file changes before saving. Use Esc to back out. |
 
 On this website, **⌘K**, **Ctrl K** or **/** opens guide search. Use the arrows to select a result, Return to visit it and Escape to close.
