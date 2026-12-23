@@ -25,6 +25,14 @@ test('real questions go to the actionable answer first', () => {
     'is todo-zen free': 'plus.html#free-terminal-commands',
     'terminal price': 'plus.html#free-terminal-commands',
     'offline on mac': 'start.html#start-from-a-mac-keyboard',
+    'install mac app': 'mac.html#try-the-mac-app',
+    'sync Mac app': 'icloud.html#connect-a-mac',
+    'Mac TestFlight': 'mac.html#try-the-mac-app',
+    'install Task Zen on Mac': 'mac.html#try-the-mac-app',
+    'mac install': 'mac.html#pick-a-starting-point',
+    'install cli': 'mac.html#install-or-update',
+    'Mac Terminal commands': 'mac.html#install-or-update',
+    'mac board keys': 'keyboard.html#on-the-mac-dashboard',
     'task effects': 'effects.html#set-it-up-in-task-zen',
     'change chime': 'effects.html#set-it-up-in-task-zen',
     'turn off chime': 'effects.html#keep-it-quiet',
@@ -71,4 +79,26 @@ test('accented names and symbols work without sending a request', () => {
   assert.ok(search('⌘k').some(item => item.href.startsWith('keyboard.html#')));
   assert.ok(search('#studio').some(item => item.href.startsWith('capture.html#')));
   assert.equal(search('<img src=x onerror=alert(0)>').length, 0);
+});
+
+test('Mac shell help keeps free commands separate from Apple app purchases', () => {
+  const text = new Map(index.map(([href, , , body]) => [href, body]));
+  for (const href of ['keyboard.html#on-the-mac-dashboard', 'activity.html#from-the-mac-terminal']) {
+    const body = text.get(href);
+    assert.match(body, /\bfree\b/i, href);
+    assert.doesNotMatch(body, /(?:with|requires?|needs?) (?:task zen )?plus\b|\bplus folder\b/i, href);
+  }
+  assert.match(text.get('keyboard.html#on-the-mac-dashboard'), /board columns/i);
+  assert.match(text.get('keyboard.html#on-the-mac-dashboard'), /week ahead/i);
+  assert.match(text.get('plus.html#free-terminal-commands'), /(\btodo-zen\b.*free|free.*\btodo-zen\b)/i);
+  assert.match(text.get('plus.html#compare-features'), /iCloud/i);
+});
+
+test('first steps include a Mac app path without the shell', () => {
+  const text = new Map(index.map(([href, , , body]) => [href, body]));
+  assert.match(text.get('install.html'), /macOS 14/);
+  assert.match(text.get('start.html#choose-how-to-start'), /Mac app/);
+  const home = fs.readFileSync(path.join(__dirname, '../dist/task-zen-guide/start.html'), 'utf8');
+  assert.match(home, /href="mac\.html#try-the-mac-app"/);
+  assert.match(home, /data-walk="desktop"/);
 });

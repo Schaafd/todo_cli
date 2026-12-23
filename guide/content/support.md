@@ -18,9 +18,9 @@ Open [Reschedule overdue](planning.md#reschedule-all-overdue-tasks) and check **
 
 ## Changes haven’t arrived
 
-1. Open **… → Sync & backup** on the paired phone. Keep it online and tap **Sync now**. Stop and inspect **Compare fields** if it asks for a decision.
-2. **Drive** — In Files and Finder, check you’ve selected the same parent folder containing `projects` and that its files have downloaded. Run `todo-zen info` on the Mac and compare paths. Press **r** in the dashboard. [Check the folder setup](icloud.md#check-that-sync-works).
-3. **Reminders** — Check the project name after **Reminders ·** above the list. A list linked to Inbox won’t follow a task in a different project. Check **Sync both ways** and the account name. Pair that list on only one phone. [Correct a pairing](reminders.md#change-a-pairing).
+1. On the paired device, open **… → Sync & backup** or **Tasks → Sync & Backup** on Mac. Stay online and choose **Sync now**. Stop and inspect **Compare fields** if it asks for a decision.
+2. **Drive** — In Files and Finder, check you’ve selected the same parent folder containing `projects` and that its files have downloaded. In the Mac app, check the folder name under **iCloud Drive**. In Terminal, use `todo-zen info` to compare paths and **r** to refresh the dashboard. [Check the folder setup](icloud.md#check-that-sync-works).
+3. **Reminders** — Check the project name after **Reminders ·** above the list. A list linked to Inbox won’t follow a task in a different project. Check **Sync both ways** and the account name. Pair that list on only one device. [Correct a pairing](reminders.md#change-a-pairing).
 4. **Completed items** — Show completed reminders in the Reminders app. Check **Completed** in Task Zen. A checked item can leave both open lists even when sync worked.
 
 If the preview suggests unexpected deletions or copies, cancel it and [export a backup](files.md#save-a-copy). If a Reminders list becomes read-only, fix its access and reconnect. Avoid repeating an import to force a refresh.

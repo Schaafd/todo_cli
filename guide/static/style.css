@@ -746,10 +746,12 @@ dialog::backdrop { background:#031d24a3; backdrop-filter:blur(4px) }
 .walk-desk strong { display:block; font:italic 440 clamp(1.8rem,6cqi,2.25rem)/1.12 var(--serif); color:white }
 .walk-desk p { color:#e2f4ec; margin:.48rem 0 1rem; line-height:1.5; min-height:3em }
 .walk-example { display:flex; align-items:baseline; gap:.7rem; color:#f8fffc; background:#15383b; padding:.84rem .97rem; border-radius:.8rem; overflow-wrap:anywhere }
-.walkthrough:not([data-mode=touch]) .walk-example { font:500 .9rem/1.6 var(--mono) }
+.walkthrough:is([data-mode=mac],[data-mode=prompt]) .walk-example { font:500 .9rem/1.6 var(--mono) }
 .walk-example span:first-child::before { content:"+"; color:var(--mint); font:500 1.2rem/1 var(--mono) }
 .walkthrough[data-mode=prompt] .walk-example span:first-child::before,.walkthrough[data-mode=mac] .walk-example span:first-child::before { content:">" }
-.walkthrough[data-mode=touch]:is([data-step="1"],[data-step="2"]) .walk-example span:first-child::before { content:"○" }
+.walkthrough[data-mode=touch]:is([data-step="1"],[data-step="2"]) .walk-example span:first-child::before,
+.walkthrough[data-mode=desktop][data-step="2"] .walk-example span:first-child::before { content:"○" }
+.walkthrough[data-mode=desktop][data-step="1"] .walk-example span:first-child::before { content:"⌘F" }
 .walkthrough[data-step="3"]:not([data-mode=prompt]) #walk-example { text-decoration:line-through; color:#bfdbd6 }
 .walkthrough[data-step="3"]:not([data-mode=prompt]) .walk-example span:first-child::before { content:"✓" }
 .walk-actions { margin-top:1rem }
@@ -759,8 +761,11 @@ dialog::backdrop { background:#031d24a3; backdrop-filter:blur(4px) }
 .walkthrough button:hover { text-decoration:underline; text-underline-offset:.2em }
 .walk-caption { color:var(--subtle); font-size:.9rem; margin:.35rem 0 0 }
 .walk-caption a { color:var(--accent); font-weight:620; gap:.3rem; min-height:44px }
+@container (max-width:34rem) {
+  .walk-device { flex:1 0 100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .walk-device button { overflow-wrap:anywhere }
+}
 @container (max-width:25rem) {
-  .walk-device { flex:1 0 100%; display:grid; grid-template-columns:1fr 1.16fr .82fr }
   .walk-device button { padding:.55rem .35rem; font-size:.84rem }
   .walk-actions { gap:.2rem }
   #walk-next { min-width:0; flex:1 }

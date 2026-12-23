@@ -1,6 +1,6 @@
 # Keyboard shortcuts
 
-Connect a hardware keyboard to your iPhone or iPad. Close any sheet and put focus on the list. Try **2**, then **a** to add a task to Today. Press **?** for the in-app guide.
+Open the Mac app or connect a keyboard to your iPhone, Duo or iPad. For the free shell commands, jump to [the Mac dashboard](#on-the-mac-dashboard). Close any sheet and put focus on the list. Try **2**, then **a** to add a task to Today. Press **?** for the in-app guide.
 
 ## Jump to a list
 
@@ -64,7 +64,7 @@ The number keys stay within the current project. Press **Esc** to clear a filter
 
 During the tour, **Return** moves forward, **⌘[** goes back and **Esc** closes it. The last Return continues without starting a subscription.
 
-On Mac, iPad, Duo or iPhone with a hardware keyboard, start from a task list. Finish the current edit or selection first. Opening Settings from the keyboard won’t replace a draft.
+On Mac, iPad, Duo or iPhone with a hardware keyboard, start from a task list. Finish the current edit or selection first. If **⌘,** opens device settings in an earlier beta, return to Task Zen and choose **… → Settings**.
 
 | Shortcut | Action |
 | --- | --- |
@@ -80,7 +80,7 @@ On Mac, iPad, Duo or iPhone with a hardware keyboard, start from a task list. Fi
 
 ## On the Mac dashboard
 
-In [todo-zen tui](mac.md#use-the-dashboard), arrows, number keys, **a**, Space and **u** work much like the mobile list. **r** reloads files, **?** opens help and **q** quits from the list. **Shift B**, **Shift L**, **Shift M** and **Shift V** handle Block, list side, sound and offline voice. Press **,** for display and feedback preferences. In the Mac editor, use Tab and Shift-Tab between fields and Ctrl-S to save and close. [Full Mac key guide](../../README.md#your-workspace).
+The [Terminal dashboard](mac.md#use-the-dashboard) is free, including boards, subtasks and Week ahead. In `todo-zen tui`, arrows, number keys, **a**, Space and **u** work much like the mobile list. **r** reloads files, **?** opens help and **q** quits from the list. **Shift B**, **Shift L**, **Shift M** and **Shift V** handle Block, list side, sound and offline voice. Press **,** for display and feedback preferences. In the Mac editor, use Tab and Shift-Tab between fields and Ctrl-S to save and close. [Full Mac key guide](../../README.md#your-workspace).
 
 | Shortcut | Task Zen keyboard dashboard |
 | --- | --- |
@@ -90,8 +90,8 @@ In [todo-zen tui](mac.md#use-the-dashboard), arrows, number keys, **a**, Space a
 | **y** or **Shift Y** | Plan one task or review all overdue tasks. **Ctrl S** saves. |
 | **Shift A** | Enter several tasks. Press **Ctrl S** to review, then again to add. |
 | **f** then **Space** | Start, pause or resume Focus. Press **x** to stop. |
-| **b** then **← / →** | Navigate board columns with Plus. **1** opens, **2** starts, **3** blocks, **4** completes, **5** cancels. **u** reverses a move. |
-| **w** | Open Week ahead with Plus. Press Return on a day to see its tasks. |
+| **b** then **← / →** | Navigate board columns. **1** opens, **2** starts, **3** blocks, **4** completes, **5** cancels. **u** reverses a move. |
+| **w** | Open Week ahead. Press Return on a day to see its tasks. |
 | **:** then `fits` | [Find tasks that fit your time](activity.md#find-work-that-fits). Use ← or → for minutes and **e** for energy. |
 | **:** then `media` | Review links and device-only files. Pick a specific item and confirm to open it on a Mac. |
 | **:** then `import` or `export` | Review file changes before saving. Use Esc to back out. |

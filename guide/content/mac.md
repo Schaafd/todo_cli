@@ -1,15 +1,15 @@
 # Task Zen on Mac
 
-All the commands you run in Terminal are free. Start with `todo-zen --local tui` for a private workspace on this Mac, or use `todo-zen tui` to edit files in [your iCloud Drive folder](icloud.md#connect-a-mac). The Apple app has its own [Terminal view](commands.md) and [Plus features](plus.md#free-terminal-commands).
+For the Mac app, [install from TestFlight](#try-the-mac-app) on macOS 14 or later. For the free Terminal dashboard, start with `todo-zen --local tui` for a private workspace on this Mac, or use `todo-zen tui` to edit files in [your iCloud Drive folder](icloud.md#connect-a-mac). The Apple app has its own [Terminal view](commands.md) and [Plus features](plus.md#free-terminal-commands).
 
 ## Pick a starting point
 
 | What you want | Where to start |
 | --- | --- |
-| Try Task Zen on Mac | Install the Terminal commands below, run `todo-zen --local tui` and press **F2**. No purchase or iPhone is needed. |
+| Try Task Zen without an invitation | Install the Terminal commands below, run `todo-zen --local tui` and press **F2**. No purchase or iPhone is needed. |
 | Work on the same projects as your phone | [Connect one folder](icloud.md) with Plus in the Apple app. The Mac command opens that folder for free. To copy tasks once, use [Import & export](files.md) on the free plan. |
 | Add a task from another Mac app | If **Task Zen Search** is installed, open it in Spotlight. This optional companion handles quick actions. |
-| Use landscapes, soundscapes and widgets | Open Task Zen on iPhone, Duo or iPad. If you have the separate Mac beta, [start with the full app](#try-the-mac-app). The Terminal installer only installs commands. |
+| Use landscapes, soundscapes and widgets | [Open the full Mac app](#try-the-mac-app). The Terminal installer only installs commands. |
 
 ## Try the Mac app
 

@@ -31,6 +31,12 @@
         ['The project and Today show the same task. Tap the circle to finish it.', 'Choose a trail   ·   Today', 'Check it off'],
         ['The task moves to Completed. Tap Undo before your next edit to bring it back.', 'Choose a trail', 'Undo']
       ],
+      desktop: [
+        ['Press Shift-Command-N for Quick Add. Enter this line, check the preview and choose Add.', 'Choose a trail #daytrip due today', 'Add'],
+        ['Press Command-F. Search for “trail” and press Return to find your task.', 'trail', 'Find task'],
+        ['Select the row and press Space, or click the circle beside its title.', 'Choose a trail   ·   Today', 'Check it off'],
+        ['Use Undo before your next edit to bring it back. You can also press Command-Z.', 'Choose a trail', 'Undo']
+      ],
       prompt: [
         ['Choose Terminal in the app. Type this at the prompt and press Return.', 'add Choose a trail #daytrip due today', 'Return'],
         ['Use the task number shown in your list. In this example it’s 12.', 'show 12', 'Return'],
@@ -48,8 +54,9 @@
     let step = 0;
     const links = {
       touch: ['#add-your-first-task', 'Try it in the app'],
+      desktop: ['mac.html#try-the-mac-app', 'Try it on Mac'],
       prompt: ['commands.html', 'See all commands'],
-      mac: ['#start-from-a-mac-keyboard', 'Set up the CLI']
+      mac: ['#start-from-a-mac-keyboard', 'Install the commands']
     };
     const render = () => {
       const [instruction, example, action] = views[view][step];

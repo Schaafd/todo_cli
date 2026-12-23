@@ -29,11 +29,17 @@ iCloud Drive
         └── inbox.md
 ~~~
 
-On another iPhone or iPad, use the same iCloud account and select the same folder at step 2. If you’re also using Reminders, [link a given list on one phone only](reminders.md#pair-a-project-and-list).
+On another iPhone or iPad, use the same iCloud account and select the same folder at step 2. If you’re also using Reminders, [pair each list on a single device](reminders.md#pair-a-project-and-list).
 
 ## Connect a Mac
 
-[Install the free Task Zen commands](mac.md#install-or-update). Only the Apple app needs Plus to sync. For a folder created on your phone, wait for **Task Zen → projects** in Finder. Choose **Keep Downloaded**, then run the following in Terminal.
+Open **Finder → iCloud Drive** with the same Apple Account as your other device. Wait for **Task Zen → projects** to download. Choose **Keep Downloaded** where available. For a private test, open the matching practice folder instead.
+
+**Using the Mac app?** [Install Task Zen](mac.md#try-the-mac-app). Open **Tasks → Sync & Backup → iCloud Drive**. If asked, restore Plus. Choose the folder containing `projects` and check the titles and counts before choosing **Connect and sync**. [Test both directions](#check-that-sync-works). You can skip all the Terminal steps.
+
+**Starting on Mac?** You can create an empty private folder in iCloud Drive, connect it from the app, then choose the same folder on your other device. Don’t create a second folder with the same name.
+
+**Using Terminal?** [Install the free commands](mac.md#install-or-update). Only the Apple app needs Plus to sync. For the default **Task Zen** folder, run these commands.
 
 ~~~sh
 todo-zen info
@@ -42,7 +48,7 @@ todo-zen list
 
 Check the workspace path and task titles. Run `todo-zen tui` to open the keyboard dashboard. If you chose another folder name, [set its location](mac.md#choose-a-workspace) before running the commands.
 
-Starting with the Mac instead? Choose **one** option below, only for a new destination. After the folder uploads, connect from the phone at step 2.
+For a new destination in Terminal, choose **one** option below. Skip both if the folder already exists. After the files upload, connect from the app.
 
 - Run `todo-zen --init` to create an empty workspace.
 - Run `todo-zen --copy-from "$HOME/.todo"` to copy existing project Markdown once. The originals stay in place. The command refuses to overwrite an existing destination.
@@ -52,8 +58,8 @@ The regular `todo` command keeps using its existing local profile. Make future e
 ## Check that sync works
 
 1. On the phone, add a distinctive test task to an unpaired project, such as `Choose a trail #daytrip`. Under **Sync & backup**, tap **Sync now**. Wait for iCloud to transfer the change.
-2. Run `todo-zen list` on the Mac. In the dashboard, press **r** to reload. It also checks about every 15 seconds while idle.
-3. Select the test task and press Space to finish it. Return to Task Zen and pull down on the list. Look in **Portals → Lists → Completed**. Tap the check to reopen it and verify it returns on the Mac.
+2. In the Mac app, open **Tasks → Sync & Backup → Sync now**. Use **⌘F** to find the task. If you use Terminal, run `todo-zen list` or press **r** in the dashboard. It also checks about every 15 seconds while idle.
+3. Select the test task and press Space to finish it. Return to the phone and pull down on the list. Look in **Portals → Lists → Completed**. Tap the check to reopen it and verify it returns on the Mac.
 
 Task Zen checks after edits, when you return and periodically while it’s open. A change on the Mac may need time to download before it appears on the phone. Settings, saved searches, the running timer, local Undo and device connections stay separate.
 

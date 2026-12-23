@@ -4,7 +4,11 @@ Add a task, find it in Today and check it off. You can do this offline, with no 
 
 ## Choose how to start
 
-Open Task Zen on iPhone, Duo or iPad. Tap the circle beside **Pick up film** in the welcome tour. Tap it again to undo. This example never enters your lists. Choose **Next** to see the shortcuts or **Skip** to start right away.
+- **iPhone, Duo or iPad** · [Install Task Zen with TestFlight](install.md#install-with-testflight), then try the welcome tour below.
+- **Mac app** · [Start with the Mac tour](mac.md#try-the-mac-app). Use a mouse or keyboard. You can skip the command line entirely.
+- **Mac Terminal** · [Practice in the free dashboard](#start-from-a-mac-keyboard). You can start here without a TestFlight invitation.
+
+In the app’s welcome tour, select the circle beside **Pick up film**. Select it again to undo. This example never enters your lists. Choose **Next** to see the shortcuts or **Skip** to start right away.
 
 **Continue for free** keeps local tasks, Focus, alerts, Apple Reminders and file transfers available. [Plus](plus.md#compare-features) adds iCloud folder sync, boards, subtasks, Week ahead and more backgrounds. Eligible accounts can start a seven-day trial. The U.S. renewal price is $4.99 monthly or $49.99 annually. Opening the plans screen won’t start a subscription.
 
@@ -30,15 +34,15 @@ Already have a workspace? [Check which folder to use](mac.md#choose-a-workspace)
 
 ## Add your first task
 
-1. [Install or update Task Zen](install.md) on your iPhone or iPad. Open the app. If you see a numbered list, tap **calm** to return to the landscape.
+1. Open [Task Zen](install.md) on iPhone, Duo, iPad or Mac. If you see a numbered list, tap **calm** to return to the landscape.
 2. Tap the list title or **Portals**, then **Lists → Today**. If a project is open, use the **Across projects** section. [See the controls on an iPhone](lists.md#find-the-controls).
-3. Tap **+**, choose **Single** and leave **Recognize fields** on. Type the line below.
+3. Choose **+** or press **⇧⌘N** on Mac. Select **Single** and leave **Recognize fields** on. Type the line below.
 
 ~~~capture
 Choose a trail #daytrip due today est:20m
 ~~~
 
-Check the preview. **Choose a trail** is the title. The task belongs to the **daytrip** project, is due today and should take 20 minutes. Tap **Add**. A due day alone won’t trigger a notification.
+Check the preview. **Choose a trail** is the title. The task belongs to the **daytrip** project, is due today and should take 20 minutes. Choose **Add**. A due day alone won’t trigger a notification.
 
 > Trying this in a workspace you already use? Pick a new project name. Edits in connected projects travel to the devices and lists you’ve linked.
 
