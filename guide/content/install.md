@@ -22,7 +22,7 @@ Before a major change, let sync finish and [export your entire workspace](files.
 
 Folder sync now needs [Task Zen Plus](plus.md). The free app keeps your local tasks and Apple Reminders connection. If a folder was linked before the update, look for **Folder sync paused** under **Sync & backup**. Restore Plus to resume. Check the folder name before syncing, especially if you also have a test workspace.
 
-TestFlight uses test purchases. Check that Apple’s confirmation sheet shows the test environment. Restore a previous purchase or try one pack and check that the other two still show their prices. Purchases in the beta stay separate from live billing.
+Already tested a plan or pack? [Restore your TestFlight purchases](plus.md#purchases-in-testflight) on the updated device. A single restore checks both shops. For a first test purchase, confirm Apple’s sheet says it’s for testing at no charge. Beta purchases stay separate from live billing.
 
 ## Try the new controls
 

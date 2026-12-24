@@ -31,7 +31,9 @@ The Apple apps use Task Zen Plus for automatic iCloud Drive sync. When a plan en
 
 ## Restore or cancel Plus
 
-Open **… → Settings → Task Zen Plus → Restore Purchases** with the Apple Account that paid for Plus. Signing in to a Task Zen profile is optional. If Apple shows an active plan, avoid purchasing again.
+Open **… → Settings → Task Zen Plus → Restore Purchases** with the Apple Account that paid for Plus. You can also choose **Restore Purchases** under **Settings → Scene & sound packs**. Either button checks Plus and all your purchased packs. Signing in to a Task Zen profile is optional.
+
+If checkout is paused, check the connection and look for an Apple sign-in prompt. When the button returns, retry Restore Purchases once. Avoid buying again. [Check the results and get help](https://schaafd.github.io/todo_cli/plus.html#restore-a-purchase).
 
 Use **Manage Subscription** in Task Zen Plus or [manage your Apple subscriptions](https://apps.apple.com/account/subscriptions). Cancel at least 24 hours before a free trial ends to avoid renewal. Deleting the profile or app won’t cancel billing. When Plus expires, existing subtasks remain readable and editable. Apple handles [refund requests](https://reportaproblem.apple.com/).
 

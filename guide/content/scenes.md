@@ -75,4 +75,6 @@ Rainlit Kyoto, Alpine Air and Cosmic Drift each pair three backgrounds with an o
 | Alpine Air | Alpenglow, Above the clouds, First snow | Snowline, Summit wind, Glacier melt |
 | Cosmic Drift | Eclipse, Star nursery, Far orbit | Light years, Star chimes, Solar wind |
 
-The U.S. price is **$2.99 once per pack**, sold separately from Plus. Where available, check Apple’s confirmation sheet before buying. To recover a purchase, choose **Restore Purchases** on the packs screen with the original Apple Account. If a price is missing, check your connection and tap **Reload prices**. Private beta access ends with the preview and creates no purchase to restore.
+The U.S. price is **$2.99 once per pack**, sold separately from Plus. Check Apple’s confirmation sheet before buying. If a price is missing, check your connection and tap **Reload prices**.
+
+Already own a pack? Choose **Restore Purchases** on the packs screen with the original Apple Account. [One restore checks all packs and Plus](plus.md#restore-a-purchase). A 15-second preview creates no purchase. If you bought the pack in a beta, [restore it in TestFlight](plus.md#purchases-in-testflight).

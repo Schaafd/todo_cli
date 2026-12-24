@@ -26,11 +26,33 @@ The US plans are **$4.99 per month** or **$49.99 per year**, billed for the full
 
 Eligible customers can choose **Start 7-day free trial**. It includes all Plus features and automatically renews at the price of the selected plan unless cancelled. Monthly and annual plans share [one introductory offer per eligible subscriber](https://developer.apple.com/help/app-store-connect/manage-subscriptions/set-up-introductory-offers-for-auto-renewable-subscriptions/). Switching plans or reinstalling won’t create a second trial.
 
-> Using TestFlight? Confirm the test environment on Apple’s sheet. [TestFlight purchases](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testing-subscriptions-and-in-app-purchases-in-testflight) use Apple’s sandbox. Renewals run faster and a test purchase does not buy a live subscription.
-
 ## Restore a purchase
 
-Open **Task Zen Plus → Restore Purchases** with the Apple Account you used to buy the plan. Wait for the restore to finish. The optional Task Zen profile is separate. If Apple shows an active subscription and Plus still appears locked, check the network, retry the restore and [get support](support.md#contact-support) before buying again.
+Already paid on another device? Open Task Zen on the device where you want access. Use the **same Apple Account for purchases**. You can leave your Task Zen profile signed out.
+
+1. Open **… → Settings**. Choose **Task Zen Plus** or **Scene & sound packs**.
+2. Select **Restore Purchases** once. Either shop checks your active Plus plan and all your purchased packs together. You don’t need to run it in both.
+3. Check the result. An active trial or subscription appears in **Task Zen Plus**. A pack you own shows **Purchased** with full tracks and scenes in [Scene & sound packs](scenes.md#use-a-scene-and-sound-pack).
+
+For example, if you bought Monthly and Rainlit Kyoto on iPhone, restore once on Mac. If Monthly expires, Kyoto still works. Alpine Air and Cosmic Drift remain previews unless you bought them separately.
+
+Restoring purchases leaves your tasks alone. To recover a previous copy of your tasks, [restore a workspace](recovery.md#restore-a-workspace) instead.
+
+## If checkout is paused
+
+Keep the app installed. **Do not buy again** while a purchase is missing. You can keep working on local tasks.
+
+- **Still waiting for Apple?** Check the connection and look for an Apple sign-in prompt. Only enter credentials in Apple’s own prompt.
+- **Checkout is paused** or **Apple couldn’t verify all your purchases** means Task Zen is waiting for Apple to confirm your purchases. When the button is available, try **Restore Purchases** once more.
+- **No active Plus plan found** can mean a trial ended. Check [your subscriptions](https://apps.apple.com/account/subscriptions) and the Apple Account used for the purchase. A pack alone doesn’t include a subscription.
+
+If the problem continues, [contact support](support.md#contact-support). Include the message, app version and device. Keep your receipt and Apple Account details private. [Apple’s restore instructions](https://support.apple.com/en-us/108096) cover other purchase issues.
+
+## Purchases in TestFlight
+
+[TestFlight purchases](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testing-subscriptions-and-in-app-purchases-in-testflight/) use Apple’s sandbox. To check a beta purchase on another device, open the TestFlight build there and [restore](#restore-a-purchase) with the same purchase account. Listening to a 15-second sample is free.
+
+Test subscriptions renew faster and can expire during a beta. Test purchases stay separate from App Store purchases. If you are testing a new purchase, confirm that Apple’s sheet says it’s for testing with no charge. Stop if it shows a real charge.
 
 ## Free Terminal commands
 

@@ -61,7 +61,9 @@ If `todo-zen` can’t find your files, check `todo-zen info` and use **Keep Down
 
 ## Plus is missing
 
-Try **Settings → Task Zen Plus → Restore Purchases** with the original Apple Account. Beta purchases and live subscriptions are separate. [Review Plus and manage billing](plus.md).
+Choose **Settings → Task Zen Plus → Restore Purchases** with the original Apple Account. The same button also recovers [purchased packs](plus.md#restore-a-purchase). Check [TestFlight purchases](plus.md#purchases-in-testflight) in the beta.
+
+If [checkout is paused](plus.md#if-checkout-is-paused), look for Apple’s sign-in prompt before retrying. Keep the app installed and avoid buying again. Restoring a workspace won’t change your plan.
 
 ## I restored the wrong snapshot
 

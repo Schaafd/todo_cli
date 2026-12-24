@@ -73,6 +73,13 @@ test('real questions go to the actionable answer first', () => {
     'add photo': 'writing.html#add-a-photo-or-video',
     'Pack previews': 'scenes.html#hear-the-three-packs',
     'Restore packs': 'scenes.html#use-a-scene-and-sound-pack',
+    'Restore Purchases': 'plus.html#restore-a-purchase',
+    'restore subscription': 'plus.html#restore-a-purchase',
+    'bought on iPhone': 'plus.html#restore-a-purchase',
+    'checkout is paused': 'plus.html#if-checkout-is-paused',
+    'stuck restoring': 'plus.html#if-checkout-is-paused',
+    'App Store hasn’t answered': 'plus.html#if-checkout-is-paused',
+    'TestFlight purchases': 'plus.html#purchases-in-testflight',
   })) assert.equal(search(normalize(phrase))[0]?.href, href, phrase);
 });
 
@@ -82,6 +89,21 @@ test('accented names and symbols work without sending a request', () => {
   assert.ok(search('⌘k').some(item => item.href.startsWith('keyboard.html#')));
   assert.ok(search('#studio').some(item => item.href.startsWith('capture.html#')));
   assert.equal(search('<img src=x onerror=alert(0)>').length, 0);
+});
+
+test('recovery covers both shops, waiting and sandbox purchases', () => {
+  const text = new Map(index.map(([href, , , body]) => [href, body]));
+  const restore = text.get('plus.html#restore-a-purchase');
+  assert.match(restore, /Scene & sound packs/i);
+  assert.match(restore, /Restore Purchases/i);
+  assert.match(restore, /Apple Account/i);
+  assert.match(restore, /Plus.*packs/i);
+  assert.match(restore, /expire[ds].+still works/i);
+  assert.match(text.get('plus.html#if-checkout-is-paused'), /sign-in prompt/i);
+  assert.match(text.get('plus.html#if-checkout-is-paused'), /avoid buying|do not buy/i);
+  assert.match(text.get('plus.html#purchases-in-testflight'), /sandbox/i);
+  assert.match(text.get('scenes.html#use-a-scene-and-sound-pack'), /restore/i);
+  assert.doesNotMatch(index.map(row => row[3]).join(' '), /creates no purchase to restore/i);
 });
 
 test('Mac shell help keeps free commands separate from Apple app purchases', () => {
