@@ -42,7 +42,7 @@ const guideSearch = (() => {
     'support.html#i-cant-find-a-task': ['missing task', 'lost task', 'task disappeared'],
     'plus.html#plans-and-the-seven-day-trial': ['7 day trial', 'price', 'cost', 'pro', 'free trial'],
     'plus.html#restore-a-purchase': ['restore purchases', 'restore subscription', 'restore plus', 'bought on iphone', 'restore a purchase', 'missing purchase'],
-    'plus.html#if-checkout-is-paused': ['checkout is paused', 'checkout paused', 'stuck restoring', 'app store hasnt answered', 'cant verify purchases', 'restore stuck'],
+    'plus.html#if-checkout-is-paused': ['checkout is paused', 'checkout paused', 'stuck restoring', 'app store hasnt answered', 'cant verify purchases', 'restore stuck', 'waiting for apple', 'still checking with apple', 'apple couldnt finish the account check', 'couldnt verify all your purchases'],
     'plus.html#purchases-in-testflight': ['testflight purchases', 'sandbox purchases', 'test subscription'],
     'plus.html#manage-or-cancel': ['cancel subscription', 'refund', 'unsubscribe'],
     'focus.html#start-pause-and-return': ['start timer', 'pomodoro', 'pause timer'],

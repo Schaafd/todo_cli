@@ -42,8 +42,9 @@ Restoring purchases leaves your tasks alone. To recover a previous copy of your 
 
 Keep the app installed. **Do not buy again** while a purchase is missing. You can keep working on local tasks.
 
-- **Still waiting for Apple?** Check the connection and look for an Apple sign-in prompt. Only enter credentials in Apple’s own prompt.
-- **Checkout is paused** or **Apple couldn’t verify all your purchases** means Task Zen is waiting for Apple to confirm your purchases. When the button is available, try **Restore Purchases** once more.
+- **Still checking with Apple** means the request is in progress. Check for an Apple sign-in prompt. Only enter credentials in Apple’s own prompt.
+- **Waiting for Apple** means you can close the shop. Leave Task Zen running. Both shops update automatically when Apple replies.
+- **Checkout is paused** or **Apple couldn’t verify all your purchases** means Task Zen has paused new purchases. If Task Zen asks you to try again, check your connection and the Apple Account used for purchases. Choose **Restore Purchases** once.
 - **No active Plus plan found** can mean a trial ended. Check [your subscriptions](https://apps.apple.com/account/subscriptions) and the Apple Account used for the purchase. A pack alone doesn’t include a subscription.
 
 If the problem continues, [contact support](support.md#contact-support). Include the message, app version and device. Keep your receipt and Apple Account details private. [Apple’s restore instructions](https://support.apple.com/en-us/108096) cover other purchase issues.

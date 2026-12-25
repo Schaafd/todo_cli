@@ -77,6 +77,9 @@ test('real questions go to the actionable answer first', () => {
     'restore subscription': 'plus.html#restore-a-purchase',
     'bought on iPhone': 'plus.html#restore-a-purchase',
     'checkout is paused': 'plus.html#if-checkout-is-paused',
+    'Waiting for Apple': 'plus.html#if-checkout-is-paused',
+    'Still checking with Apple': 'plus.html#if-checkout-is-paused',
+    'Apple couldn’t finish the account check': 'plus.html#if-checkout-is-paused',
     'stuck restoring': 'plus.html#if-checkout-is-paused',
     'App Store hasn’t answered': 'plus.html#if-checkout-is-paused',
     'TestFlight purchases': 'plus.html#purchases-in-testflight',
@@ -99,7 +102,11 @@ test('recovery covers both shops, waiting and sandbox purchases', () => {
   assert.match(restore, /Apple Account/i);
   assert.match(restore, /Plus.*packs/i);
   assert.match(restore, /expire[ds].+still works/i);
-  assert.match(text.get('plus.html#if-checkout-is-paused'), /sign-in prompt/i);
+  const paused = text.get('plus.html#if-checkout-is-paused');
+  assert.match(paused, /sign-in prompt/i);
+  assert.match(paused, /leave Task Zen running/i);
+  assert.match(paused, /automatically when Apple replies/i);
+  assert.match(paused, /if Task Zen asks you to (?:try again|retry)/i);
   assert.match(text.get('plus.html#if-checkout-is-paused'), /avoid buying|do not buy/i);
   assert.match(text.get('plus.html#purchases-in-testflight'), /sandbox/i);
   assert.match(text.get('scenes.html#use-a-scene-and-sound-pack'), /restore/i);
