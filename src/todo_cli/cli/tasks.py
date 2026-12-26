@@ -61,7 +61,7 @@ from ..validation import (
     validate_task_text,
     validate_todo_id,
 )
-from .companion import open_app
+from .companion import LISTS, open_app
 from .completion import create_completion_group
 from .error_handling import exit_with_error
 from .recurring import (
@@ -126,6 +126,7 @@ COMMAND_CATEGORIES = [
             "quick",
             "list",
             "today",
+            "brief",
             "show",
             "done",
             "reopen",
@@ -895,6 +896,60 @@ def today(ctx, as_json, project):
 
 
 @click.command()
+@click.argument("todo_id", required=False, type=click.IntRange(min=1))
+@click.option("--list", "view", type=click.Choice(LISTS), help="Choose a list. Defaults to today.")
+@click.option("--project", "-p", shell_complete=_complete_projects)
+@click.option("--limit", "-l", type=click.IntRange(min=0), default=3, show_default=True, help="Zero shows all.")
+@click.option("--json", "as_json", is_flag=True, help="Return the count and selected tasks without notes.")
+def brief(todo_id, view, project, limit, as_json):
+    """Check one task or see the first few tasks in a list."""
+    from ..application.task_reports import remaining
+    from ..application.task_views import ALL_VIEWS, LIST_KEYS, build_views
+
+    if todo_id is not None:
+        if view is not None:
+            raise click.UsageError("Choose a task number or a list.")
+        _, _, task = _find_todo(get_storage(), todo_id, project)
+        items = [task]
+        count = 1
+        heading = "Task status"
+    else:
+        view = view or "today"
+        key = LIST_KEYS[view]
+        matches = build_views(_tasks(project))[key]
+        count = len(matches)
+        items = sorted(matches, key=agenda_key)[: limit or None]
+        heading = ALL_VIEWS[key]
+    if as_json:
+        # Deliberately project an allowlist. Notes, URLs, account metadata
+        # and custom fields do not belong in a notification or a shell bar.
+        rows = [{
+            "id": task.id, "title": task.text, "project": task.project,
+            "status": "archived" if task.archived else task.status.value,
+            "done": task.completed, "priority": task.priority.value, "pinned": task.pinned,
+            "due_day": task.due_date.date().isoformat() if task.due_date else None,
+            "due_time": read_schedule(task)[0], "minutes_left": remaining(task),
+        } for task in items]
+        _json({"list": view, "count": count, "tasks": rows})
+        return
+    console = get_console()
+    console.print(Text.assemble((heading, f"bold {MINT}"), (f"  {count}", MUTED)))
+    for task in items:
+        status = "archived" if task.archived else task.status.value.replace("_", " ")
+        line = Text.assemble((f"#{task.id}  ", SKY), (task.text, "bold"))
+        fields = [status, task.project, task.priority.value + " priority"]
+        if task.due_date:
+            deadline = " ".join(filter(None, (task.due_date.date().isoformat(), read_schedule(task)[0])))
+            fields.append(deadline)
+        if task.pinned:
+            fields.append("pinned")
+        line.append("  " + " · ".join(fields), MUTED)
+        console.print(line)
+    if count > len(items):
+        console.print(Text(f"  + {count - len(items)} more", MUTED))
+
+
+@click.command()
 @click.argument("todo_id", type=int)
 @click.option("--project", "-p", shell_complete=_complete_projects)
 @click.option("--json", "as_json", is_flag=True)
@@ -1009,23 +1064,24 @@ def complete_alias(todo_id, project):
 @click.option("--from-project", shell_complete=_complete_projects, help="Project to search (defaults to all projects)")
 @click.option("--text", help="Replace the task text")
 @click.option("--priority", type=click.Choice(["critical", "high", "medium", "low"]), help="Set task priority")
+@click.option("--status", type=click.Choice(["pending", "in_progress", "blocked"]), help="Set an open task's status.")
 @click.option("--due", help="Set due date, or use 'none' to clear it")
 @click.option(
     "--project", "-p", "target_project", shell_complete=_complete_projects, help="Move task to another project"
 )
 @_schedule_options
 @writes_tasks
-def edit(todo_id, title, from_project, text, priority, due, target_project, time, remind):
-    """Change the title, due date, priority or project."""
+def edit(todo_id, title, from_project, text, priority, status, due, target_project, time, remind):
+    """Change the title, status, due date, priority or project."""
     if title and text is not None:
         raise click.UsageError("Give a title or --text, not both.")
     if title:
         text = " ".join(title)
     try:
-        if not any(value is not None for value in (text, priority, due, target_project, time, remind)):
+        if not any(value is not None for value in (text, priority, status, due, target_project, time, remind)):
             raise ValidationError(
                 "No edits specified.",
-                suggestion="Use --text, --priority, --due, or --project. Set alerts with --at and --remind.",
+                suggestion="Use --text, --priority, --due, or --project. Try --status for open tasks or --at and --remind for alerts.",
             )
 
         storage = get_storage()
@@ -1033,6 +1089,10 @@ def edit(todo_id, title, from_project, text, priority, due, target_project, time
         original_project = project_obj.name
         before = _snapshot_todo(todo)
 
+        if status is not None:
+            if not todo.is_open():
+                raise ValidationError("Choose an open task. Use todo reopen for a completed task.")
+            todo.status = TodoStatus(status)
         if text is not None:
             todo.text = validate_task_text(text)
         if priority is not None:
@@ -1133,12 +1193,16 @@ def undo():
 @click.command()
 @click.argument("todo_id", type=int)
 @click.option("--project", "-p", shell_complete=_complete_projects, help="Project name")
+@click.option("--on/--off", "desired", default=None, help="Set the pin explicitly. By default, toggle it.")
 @writes_tasks
-def pin(todo_id, project):
+def pin(todo_id, project, desired):
     """Pin/unpin a todo."""
     try:
         storage = get_storage()
         found_project, found_todos, found_todo = _find_todo(storage, todo_id, project)
+        if desired is not None and found_todo.pinned == desired:
+            click.echo(f"Task {todo_id} is already {'pinned' if desired else 'unpinned'}.")
+            return
         before = _snapshot_todo(found_todo)
         if found_todo.pinned:
             found_todo.unpin()
@@ -1664,6 +1728,7 @@ main.add_command(open_app)
 main.add_command(board)
 main.add_command(dashboard)
 main.add_command(list_todos)
+main.add_command(brief)
 main.add_command(show)
 main.add_command(today)
 main.add_command(reopen)

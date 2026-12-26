@@ -24,7 +24,9 @@ In the dashboard, press `a`, type `Send proofs #press due tomorrow` and press En
 
 [Installation, updates and removal](INSTALLATION.md) · [Command guide](docs/commands.md) · [Search syntax](src/todo_cli/query_syntax.md) · [Troubleshooting](INSTALLATION.md#troubleshooting)
 
-## Task Zen for iPhone, iPhone Duo and iPad
+For a short update, run `todo brief`. Check one task with `todo brief 12` or try `todo brief --list overdue --json` for a script. These summaries omit notes, attachments and custom fields.
+
+## Task Zen for iPhone, iPhone Duo, iPad and Mac
 
 [Read the illustrated Task Zen guide](https://schaafd.github.io/todo_cli/) · [Your first five minutes](https://schaafd.github.io/todo_cli/start.html) · [iCloud Drive](https://schaafd.github.io/todo_cli/icloud.html) · [Apple Reminders](https://schaafd.github.io/todo_cli/reminders.html) · [Terminal commands](https://schaafd.github.io/todo_cli/commands.html) · [Offline guide](https://schaafd.github.io/todo_cli/task-zen-guide.zip)
 
@@ -40,7 +42,7 @@ The free app includes timed reminders, natural-language batches, four background
 
 For a one-time transfer, use **… → Import & export** on iPhone. [Choose a file format](ios/TaskZenGuide/README.md#import-and-export) and review the tasks before adding them. Keep exports outside your iCloud Drive projects folder.
 
-Sign in with Apple is optional. [Task Zen Plus](https://schaafd.github.io/todo_cli/plus.html) adds iCloud Drive sync, seven background collections, new subtasks, boards and Week ahead. Eligible U.S. customers can try either plan free for seven days, then pay $4.99 per month or $49.99 per year. Apple Reminders, manual file transfers and offline tasks stay free.
+Sign in with Apple is optional. [Task Zen Plus](https://schaafd.github.io/todo_cli/plus.html) adds [task automations for Siri and Shortcuts](https://schaafd.github.io/todo_cli/siri.html), iCloud Drive sync, seven background collections, new subtasks, boards and Week ahead. Eligible U.S. customers can try either plan free for seven days, then pay $4.99 per month or $49.99 per year. Apple Reminders, manual file transfers and offline tasks stay free.
 
 [See the app and listen](ios/TaskZenGuide/README.md) · [TestFlight for invited testers](ios/TaskZenGuide/TestFlight.md) · [Share projects through iCloud Drive](ios/TaskZenGuide/README.md#share-projects-through-icloud-drive) · [Use Task Zen on a Mac](ios/TaskZenGuide/README.md#try-it-on-a-mac)
 

@@ -1,7 +1,7 @@
 """Productivity Ninja's full-screen task workspace."""
 
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 
 from rich.text import Text
@@ -15,6 +15,7 @@ from textual.widgets import Input, Static
 from .. import __version__, access
 from ..application.task_commands import add_task_from_input
 from ..application.task_focus import LocalFocus
+from ..application.task_views import ALL_VIEWS, VIEWS, build_views
 from ..cli.companion import launch
 from ..config import ConfigModel, get_config
 from ..core.errors import TodoCliError
@@ -46,11 +47,9 @@ from .preferences import DisplayOptions, DisplaySettings
 from .sound import Audio, Soundscapes
 from .speech import SpeakTask
 from .studio import ACTIONS, NATIVE, Batch, Board, FocusClock, Note, Picker, Practice, Reschedule, week_choices
-from .widgets import VIEWS, ConfirmDelete, DetailScreen, KeyGuide, TaskList, ViewLink
+from .widgets import ConfirmDelete, DetailScreen, KeyGuide, TaskList, ViewLink
 
 __all__ = ["EditResult", "EditTodoScreen", "SubtaskDraft", "TaskEntry", "TodoDashboardApp"]
-
-ALL_VIEWS = {**VIEWS, "archived": "Archived", "cancelled": "Cancelled", "all": "All tasks"}
 
 SORTS = {
     "Agenda": agenda_key,
@@ -59,41 +58,6 @@ SORTS = {
     "Title": lambda task: task.text.casefold(),
     "Manual": manual_key,
 }
-
-
-def build_views(tasks: list[Todo], keep_today: bool = False):
-    views: dict[str, list[Todo]] = {key: [] for key in ALL_VIEWS}
-    today = date.today()
-    end = today + timedelta(days=7)
-    for task in tasks:
-        views["all"].append(task)
-        if task.archived:
-            views["archived"].append(task)
-            continue
-        if task.status == TodoStatus.CANCELLED:
-            views["cancelled"].append(task)
-        if task.completed:
-            views["done"].append(task)
-            if keep_today and task.completed_date and task.completed_date.astimezone().date() == today:
-                views["today"].append(task)
-        if not task.is_open():
-            continue
-        views["open"].append(task)
-        if task.pinned:
-            views["pinned"].append(task)
-        if task.status in (TodoStatus.BLOCKED, TodoStatus.IN_PROGRESS):
-            views[task.status.value].append(task)
-        if not task.due_date:
-            views["backlog"].append(task)
-        else:
-            due = task.due_date.date()
-            if due < today:
-                views["overdue"].append(task)
-            elif due == today:
-                views["today"].append(task)
-            elif due <= end:
-                views["upcoming"].append(task)
-    return views
 
 
 def matches(task: Todo, query: str) -> bool:

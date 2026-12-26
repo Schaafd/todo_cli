@@ -4,6 +4,7 @@ import sys
 
 import click
 
+from ..application.task_views import LIST_KEYS
 from ..core.errors import ValidationError
 
 # Checked against the complete native routes and lenses in private CI.
@@ -16,8 +17,7 @@ SCREENS = {
     "account": "account", "plus": "plus", "siri": "siri", "widgets": "widgets",
     "guide": "help", "effects": "effects", "packs": "packs", "display": "display",
 }
-LISTS = ("open", "today", "overdue", "pinned", "upcoming", "undated", "progress", "blocked",
-         "done", "archived", "cancelled", "all")
+LISTS = tuple(LIST_KEYS)
 
 
 def address(name: str) -> str:

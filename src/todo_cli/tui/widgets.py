@@ -21,20 +21,8 @@ if TYPE_CHECKING:
 from ..application.writing import BODY, TITLE, formatted
 from ..domain import Todo
 from ..presentation import MINT, MUTED, ROSE, SKY, task_line
+from ..application.task_views import VIEWS as VIEWS
 from .effects import RowResponse
-
-VIEWS = {
-    "open": "All open",
-    "today": "Today",
-    "overdue": "Overdue",
-    "pinned": "Pinned",
-    "upcoming": "Next 7 days",
-    "backlog": "No date",
-    "in_progress": "In progress",
-    "blocked": "Blocked",
-    "done": "Completed",
-}
-
 
 class ViewLink(Static):
     def __init__(self, key: str, number: int):

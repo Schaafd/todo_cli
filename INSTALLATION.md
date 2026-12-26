@@ -32,7 +32,7 @@ todo-zen --version
 todo-zen --help
 ```
 
-For a free Task Zen workspace, run `todo-zen --local tui`. This creates a local folder and keeps it separate from your regular `todo` profile. Reuse `--local` for that folder, including for `todo-zen --local mcp --read-only --print-config`. Confirm you have 0.6.0 or later with `todo-zen --version`.
+For a free Task Zen workspace, run `todo-zen --local tui`. This creates a local folder and keeps it separate from your regular `todo` profile. Reuse `--local` for that folder, including for `todo-zen --local mcp --read-only --print-config`. Confirm you have 0.7.0 or later with `todo-zen --version`.
 
 **Moving from 0.5?** Both Terminal commands are free. You can edit your projects in a local or iCloud folder without an account or purchase. [Task Zen Plus](https://schaafd.github.io/todo_cli/plus.html#free-terminal-commands) covers automatic sync in the Apple apps. Manual file transfers and Apple Reminders stay free.
 

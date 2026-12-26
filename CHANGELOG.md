@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The terminal can open an existing Mac companion. Native apps and signing tools are maintained separately.
 - The [illustrated guide](https://schaafd.github.io/todo_cli/) and [support links](ios/TaskZenGuide/Support.md) stay public. To contribute, start with a fresh clone. Avoid pushing branches from an older checkout.
 
+## 0.7.0 · Task updates
+
+- Run `todo brief` for today, choose one of twelve lists or check a task by number. Add `--json` for a short summary without notes, attachments or custom fields.
+- Set an open task to pending, in progress or blocked with `todo edit ID --status`. Use `todo pin ID --on` or `--off` to repeat a command safely.
+- Terminal commands remain free. The Apple apps offer task automations for Siri and Shortcuts with Task Zen Plus in the private beta.
+
 ## 0.6.0 · Task Zen and the keyboard dashboard
 
 - Press **:** to find an action. Switch projects, review a batch, plan overdue work, run a Focus timer and move cards across five statuses.

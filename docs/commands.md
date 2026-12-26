@@ -64,6 +64,19 @@ Supported values for `--remind` are `on-time`, `5m`, `15m`, `30m`, `1h`, `2h`, `
 
 Use `--tag` (`-t`) or `--context` (`-c`) to choose which field stores a name. Repeat either option. `--due` and `--priority` override the parsed values. `quick` keeps the title literal and takes the same explicit options. `add --suggest` and `add --dry-run` leave tasks untouched.
 
+## Check task status
+
+~~~sh
+todo brief
+todo brief 12
+todo brief --list overdue --project studio --json
+todo brief --list open --limit 0
+~~~
+
+Replace 12 with a task number. Without one, the first three tasks in Today appear in agenda order. Choose a list with --list. Choices include open, today, overdue, pinned, upcoming, undated, progress, blocked, done, archived, cancelled and all. Zero removes the row limit. Add --project when the same number occurs in two projects.
+
+The JSON result includes the list name (null for one task), total count before the limit, and a tasks array. Each entry contains the number, title, project, status, completion, priority, pin, due day, due time and estimated minutes left. Titles and project names can be private. Use this summary for a personal display and use the full show command for notes.
+
 ## Plan and review
 
 ```sh
@@ -86,6 +99,14 @@ Use `todo block 12` to mark an open task as waiting. Use `todo unblock 12` to re
 Open includes pending, in-progress and blocked work. `--status` accepts `pending`, `in_progress`, `blocked`, `completed` and `cancelled`. Use `--all` to include archived work. For a focused view, choose `--today` or `--overdue`. `board` can group by `priority`, `tag` or `context` as well as `status`.
 
 ## Change tasks
+
+To make a command safe to repeat, set the pin explicitly. The original pin command without a flag still toggles. For an open task, set the status to pending, in_progress or blocked. Use done and reopen for completion.
+
+~~~sh
+todo pin 12 --on
+todo pin 12 --off
+todo edit 12 --status in_progress
+~~~
 
 ```sh
 todo e 12 Send the final cover
