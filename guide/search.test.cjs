@@ -18,6 +18,12 @@ test('all suggestions and keyword destinations exist', () => {
 test('real questions go to the actionable answer first', () => {
   for (const [phrase, href] of Object.entries({
     'How do I change background': 'scenes.html#set-a-scene-for-one-list',
+    'Siri widget': 'siri.html#see-and-change-tasks-in-siri',
+    'live task update': 'siri.html#see-and-change-tasks-in-siri',
+    'check task status': 'siri.html#ask-siri',
+    'Siri not working': 'siri.html#if-siri-cant-finish',
+    'find tasks that fit': 'siri.html#turn-15-spare-minutes-into-a-focus-session',
+    'todo brief': 'siri.html#use-the-terminal',
     'What do the buttons do': 'lists.html#find-the-controls',
     'ash wash': 'effects.html#try-it-here',
     'what is free': 'plus.html#compare-features',

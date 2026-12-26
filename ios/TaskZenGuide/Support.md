@@ -29,11 +29,15 @@ Check microphone and Speech Recognition access in the device’s Settings. If on
 
 The Apple apps use Task Zen Plus for automatic iCloud Drive sync. When a plan ends you can keep editing, export a copy and use Apple Reminders. Under **Sync & backup**, choose **Renew or restore sync** or disconnect to forget the folder. The free Terminal commands can still open that folder. Check its path with `todo-zen info`.
 
+## A shortcut can’t read or update tasks
+
+Open Task Zen once, unlock the device and finish any edit or sync review. Check **Settings → Siri & Search**. Running task automations through Siri, Shortcuts or the Action Button requires Plus. For interactive results on system version 26 or later, make **Live Task Update** the final action and run your named shortcut on a screen. [See setup and troubleshooting](https://schaafd.github.io/todo_cli/siri.html). The microphone in Task Zen, widgets, Control Center and Spotlight stay free.
+
 ## Restore or cancel Plus
 
-Open **… → Settings → Task Zen Plus → Restore Purchases** with the Apple Account that paid for Plus. You can also choose **Restore Purchases** under **Settings → Scene & sound packs**. Either button checks Plus and all your purchased packs. Signing in to a Task Zen profile is optional.
+With the Apple Account used for purchases, open **… → Settings → Task Zen Plus** or **Scene & sound packs**. Choose **Restore Purchases** once in either shop. It checks your plan and purchased packs together. Signing in to a Task Zen profile is optional.
 
-If you see **Waiting for Apple**, look for an Apple sign-in prompt and leave Task Zen running. You can close the shop. Both shops update automatically when Apple replies. If the app asks you to retry, check your connection and choose Restore Purchases once. Avoid buying again. [Check the results and get help](https://schaafd.github.io/todo_cli/plus.html#restore-a-purchase).
+If you see **Waiting for Apple**, look for Apple’s sign-in prompt and leave Task Zen running. You can close the shop. Task Zen checks both shops automatically when Apple replies. Retry only if the app asks. Don’t buy the same item again. [Check the result and get help](https://schaafd.github.io/todo_cli/plus.html#restore-a-purchase).
 
 Use **Manage Subscription** in Task Zen Plus or [manage your Apple subscriptions](https://apps.apple.com/account/subscriptions). Cancel at least 24 hours before a free trial ends to avoid renewal. Deleting the profile or app won’t cancel billing. When Plus expires, existing subtasks remain readable and editable. Apple handles [refund requests](https://reportaproblem.apple.com/).
 

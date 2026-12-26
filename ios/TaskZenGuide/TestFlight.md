@@ -1,4 +1,4 @@
-# Test Task Zen on iPhone and iPad
+# Test Task Zen on iPhone, iPad and Mac
 
 This beta is invitation only. You can test sync on an iPhone or iPad without Xcode, a cable or a Mac.
 
@@ -6,13 +6,21 @@ This beta is invitation only. You can test sync on an iPhone or iPad without Xco
 2. On your iPhone or iPad, open the invitation for **Task Zen – Calm To-Do Lists**. Tap **View in TestFlight**, accept the invitation and tap **Install**. If you already accepted, open TestFlight, find Task Zen under Apps and tap **Update**. Keep the existing installation to preserve its local data.
 3. Open **Task Zen**. It starts with a local workspace. Each connection below has its own preview and confirmation.
 
+## Try task automations
+
+1. Update in place, including on Mac. From a list open **… → Settings → Siri & Search** or press **⌘,** on Mac. Try the two sample rows on system version 26 or later. Your task count should stay the same.
+2. With no active plan, try **Show a List** in Shortcuts. Task Zen should ask you to check Plus, with no task details or checkout. Check that the in-app microphone, Spotlight and widgets still work.
+3. With Plus, say **“Add a task to Task Zen”** and answer **“Pick up film tomorrow at 4 pm.”** Try **“Check task status in Task Zen”** and **“Mark a task as done in Task Zen.”** Ask again for the status. Check for one completed item.
+4. [Set up Live Task Update](https://schaafd.github.io/todo_cli/siri.html#see-and-change-tasks-in-siri) with **All open**. On a supported screen pin and complete a disposable task. Confirm the card and app agree. Test the [15-minute Focus shortcut](https://schaafd.github.io/todo_cli/siri.html#turn-15-spare-minutes-into-a-focus-session). Use **Manage Focus** to check, pause, resume and finish.
+5. If the sandbox plan expires, retry a saved shortcut. Task results and edits should require Plus again. Leave your existing purchases and account settings in place. Use only no-charge TestFlight tests.
+
 ## Try this build first
 
 1. Use **Update** in TestFlight and leave the previous installation in place. Open **Settings → Replay welcome** and tap the example twice. Check that the task count stays the same.
 2. Before a test purchase, check **Sync & backup**. A saved folder should show **Folder sync paused** if you have no plan. Local tasks and Apple Reminders still work. Try a board, a new subtask and Week ahead. Each should offer Plus.
 3. [Try Plus](#test-plus), then connect a new private practice folder. Change a due time, close and reopen Task Zen, and verify it on the other device. A subscription should leave unowned scene and sound packs locked.
 4. Preview a pack and complete **one** sandbox purchase. Check that the other two still show their prices. Try Restore Purchases. Never proceed if Apple’s confirmation doesn’t show the test environment.
-5. After a test subscription expires, check that existing steps can be finished and exported. New steps and folder sync should require Plus again. Your purchased pack should still work.
+5. After a test subscription expires, check that existing steps can be finished and exported. New steps, folder sync and task automations should require Plus again. Your purchased pack should still work.
 
 ## Try the interface update
 
@@ -43,7 +51,7 @@ Use the widget beta or a newer build. Use sample tasks for these checks. [Illust
 2. **Choose visibility.** Check that names start hidden. Turn on **… → Settings → Widgets & Action Button → Show titles on widgets**. Hold Agenda, tap **Edit Widget**, choose a project and check it against the app. Try **Terminal** on a second copy. Turn titles off and check both copies after they refresh.
 3. **Work on a task.** With titles enabled, tap a task to open it. On **Next up**, pin a task, start Focus on it and use the circle to complete a test task. Check **Undo** in the app. For a paired project, reopen Task Zen, sync and check the same change in Reminders and the terminal.
 4. **Check the clock.** Set a short duration on **Focus**. Start, pause and resume it. Check the time in the app and on the Lock Screen. Try **Start a Pomodoro** while it’s running. The remaining time should stay intact. Log the finished session and check **Activity**.
-5. **Try voice.** Assign **Speak to Task Zen** to the Action Button, or add it as a **Quick action**. After granting access, try “Buy tea tomorrow at 4 pm” and “Focus for 15 minutes”. Repeat offline. Check the typing option with permission off. With **Save after speaking** enabled, edit during the countdown, then try locking the device before it ends. Neither should save automatically.
+5. **Try voice.** Use a free **Quick action** widget, or with Plus assign **Speak to Task Zen** to the Action Button. After granting access, try “Buy tea tomorrow at 4 pm” and “Focus for 15 minutes”. Repeat offline. Check the typing option with permission off. With **Save after speaking** enabled, edit during the countdown, then try locking the device before it ends. Neither should save automatically.
 6. **Explore.** Try the collections in **Launchpad**, including **Manage** and **Focus & sound**. Try **Add a task** from Control Center on iOS or iPadOS 18 and later. Start a draft, leave the app and try a different action. Your draft should survive.
 
 ## Try Task Zen 1.5
@@ -101,7 +109,7 @@ These iPhone simulator examples use sample data. The pictured import skips a dup
 1. **Sound** · In Calm, tap the music note. Press Volume Up and check the route in **… → Soundscapes**. Mix **Classical → Gymnopédie No. 1** with **Nature → Rain & distant thunder**. Remove the music layer to hear rain alone. Turn on **Keep playing when locked**, test the Lock Screen controls, then unplug headphones and check that playback pauses.
 2. **Task feedback** · In **… → Settings → Task effects**, choose an action, then preview Bowl and Drop. Complete a disposable task with Silent Mode on and off. Try **Play in Silent Mode** with the mix paused.
 3. **Accessibility** · On iOS 26 or later, compare the glass controls with **Reduce Transparency** enabled and disabled. Try a larger text size and listen for the selected portal style in VoiceOver.
-4. **Siri** · Say “Add a task in Task Zen”, then “Order jasmine tea tomorrow at 4 pm”. Try “Show today in Task Zen” and “Find tasks in Task Zen”. Check the task once in the app before continuing.
+4. **Siri with Plus** · Say “Add a task in Task Zen”, then “Order jasmine tea tomorrow at 4 pm”. Try “Show today in Task Zen” and “Find tasks in Task Zen”. Check the task once in the app before continuing.
 5. **Search** · Under **… → Settings → Siri & Search**, enable Spotlight. From the Home Screen, search for `jasmine` and open the result. Rename it, then complete it. After indexing catches up, check that the old result is gone. Disable indexing to remove the remaining entries.
 6. **Account** · In **… → Settings → Account**, sign in with Apple. Save a name and Home list. Sign out and sign back in. Confirm the profile returns and that tasks and sync settings remain unchanged. **Delete profile** should remove only local personalization.
 

@@ -10,7 +10,7 @@ Task Zen 1.5 runs on iPhone and iPhone Duo with iOS 17 or later, iPad with iPadO
 
 Already accepted? Open **TestFlight → Apps → Task Zen**. Check the version and build on that screen. The invitation must include access to a current build. If you see Task Zen on your phone but the Mac list is empty, check that you accepted the invitation with the same Apple Account and have access to a Mac build. [Apple’s TestFlight help](https://testflight.apple.com/) explains invitations and previous builds.
 
-On iPhone or iPad, open Task Zen once, then try [a Home Screen widget or the Action Button](widgets.md). Start with counts, then choose whether you want task titles to appear outside the app.
+On iPhone or iPad, open Task Zen once, then try [a free Home Screen widget or a Plus shortcut for the Action Button](widgets.md). Start with counts, then choose whether you want task titles to appear outside the app.
 
 ## Update in place
 

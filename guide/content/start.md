@@ -10,7 +10,7 @@ Add a task, find it in Today and check it off. You can do this offline, with no 
 
 In the app’s welcome tour, select the circle beside **Pick up film**. Select it again to undo. This example never enters your lists. Choose **Next** to see the shortcuts or **Skip** to start right away.
 
-**Continue for free** keeps local tasks, Focus, alerts, Apple Reminders and file transfers available. [Plus](plus.md#compare-features) adds iCloud folder sync, boards, subtasks, Week ahead and more backgrounds. Eligible accounts can start a seven-day trial. The U.S. renewal price is $4.99 monthly or $49.99 annually. Opening the plans screen won’t start a subscription.
+**Continue for free** keeps local tasks, Focus, alerts, Apple Reminders and file transfers available. [Plus](plus.md#compare-features) adds [task automations for Siri and Shortcuts](siri.md), iCloud folder sync, boards, subtasks, Week ahead and more backgrounds. Eligible accounts can start a seven-day trial. The U.S. renewal price is $4.99 monthly or $49.99 annually. Opening the plans screen won’t start a subscription.
 
 Using a keyboard? **Return** advances the tour, **⌘[** goes back and **Esc** skips it. On the last page Return continues without buying anything. You can scroll the card when text is large.
 

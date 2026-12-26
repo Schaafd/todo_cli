@@ -65,7 +65,7 @@
       tip: Check off a task on the Home Screen, speak a new one or start a Pomodoro.
     siri:
       label: Siri and Spotlight
-      tip: Capture a task by voice, build a shortcut or find a task outside the app.
+      tip: Ask for a status, check off a task on a Siri card or build a Focus shortcut with Plus. Search with Spotlight for free.
     mac:
       label: Task Zen on Mac
       tip: Install the terminal dashboard, connect a folder and use a local assistant.

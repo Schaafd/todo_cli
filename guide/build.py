@@ -33,6 +33,7 @@ PUBLIC = {
     GUIDE / "images": {
         "Batch.jpg",
         "Focus.jpg",
+        "Siri-Setup.png",
         "Reminder.jpg",
         "Review.jpg",
         "Soundscapes.jpg",

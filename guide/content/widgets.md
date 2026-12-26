@@ -1,6 +1,6 @@
 # Widgets and the Action Button
 
-Put a short list on the Home Screen, a timer on the Lock Screen and a voice shortcut on the Action Button. [Update Task Zen in TestFlight](install.md#update-in-place) and open it once. Widgets work on iPhone, iPhone Duo, iPad and [Mac desktops](#add-a-widget-on-mac).
+Put a short list on the Home Screen, a timer on the Lock Screen and a Plus voice shortcut on the Action Button. [Update Task Zen in TestFlight](install.md#update-in-place) and open it once. Widgets work on iPhone, iPhone Duo, iPad and [Mac desktops](#add-a-widget-on-mac).
 
 ## Hold the app icon
 
@@ -76,6 +76,8 @@ Hold **Quick action → Edit Widget → Action** to choose a favorite. Use **Lau
 For a two-step morning routine, add two small widgets. Set **Quick action** to **Speak** for the first idea of the day. Set **Next up** to **Pinned** so you can start Focus on an important task without opening a list.
 
 ## Set up the Action Button
+
+Running Task Zen actions through Shortcuts requires [Plus](plus.md). To use voice or Focus for free, choose the in-app microphone, a widget or a [Control Center control](#use-the-lock-screen-and-control-center). You can also [make a Siri card](siri.md#see-and-change-tasks-in-siri) with Plus.
 
 On a [supported iPhone](https://support.apple.com/guide/shortcuts/run-shortcuts-with-the-action-button-apdfea15680b/ios), open **Settings → Action Button**. Swipe to **Shortcut**, then tap **Choose a Shortcut**. Search for **Task Zen** and select one of these actions.
 

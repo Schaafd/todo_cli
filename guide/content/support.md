@@ -41,6 +41,10 @@ If only one action is quiet, open **Settings → Task effects**. Turn **Task sou
 
 Open the updated app once. Check [widget settings](widgets.md#show-titles-or-keep-them-private), then [refresh the display or check permissions](widgets.md#if-something-looks-wrong). An interrupted recording requires review. You can always type a task.
 
+## Siri can’t find an action or update a task
+
+Open Task Zen once and finish any pending edit. In **Settings → Siri & Search**, check Plus access. Try the action in Shortcuts. If you expected buttons, put **Live Task Update** last in a named shortcut and run it on a device with a screen and system version 26 or later. [Check the Siri steps](siri.md#if-siri-cant-finish). The in-app microphone and Spotlight work without Plus.
+
 ## I can’t move the task list
 
 Use a wide window in Calm or Terminal. An open Duo or an iPad in landscape gives you more space. Larger accessibility text may keep the single column. [Set your preferred side](lists.md#move-the-list-to-the-right-or-left) and Task Zen will use it when there’s enough room. A board keeps its status columns in order.

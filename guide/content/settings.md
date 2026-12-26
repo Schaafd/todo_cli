@@ -2,6 +2,8 @@
 
 Choose **… → Settings** in Calm or enter `settings` in Terminal. You can use either mode, customize the controls, connect iCloud Drive and set reminders without signing in to a Task Zen profile.
 
+In **Siri & Search**, try the [sample card](siri.md#see-and-change-tasks-in-siri) on system version 26 or later. It has two practice tasks. Live task automations require Plus. Spotlight is optional and free.
+
 ## Choose a Home list
 
 Open **Account → Sign in with Apple**. Pick a display name and a Home list, then tap **Save changes**. In Calm, choose **… → Home** to return to it. Relaunching the app still brings back your last view.

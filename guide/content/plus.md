@@ -10,13 +10,14 @@ The last page of the welcome tour lets you continue for free or see Plus plans. 
 
 | Included for free | What Plus adds |
 | --- | --- |
+| In-app microphone, widgets, Control Center and Spotlight | [Task automations for Siri, Shortcuts and the Action Button](siri.md), including interactive updates on supported devices. |
 | Quick entry and multiple tasks | [Create subtasks and generate steps from text](organize.md#break-a-task-into-steps). |
 | Projects, lists and manual sorting | [Boards](organize.md#move-cards-on-a-board) with five status columns. |
 | Next 7 days, Activity and What fits? | [Week ahead](activity.md#look-at-next-week) with estimated time left and blocked work for each day. |
 | Apple Reminders, manual import, export and local backups | [Task Zen iCloud Drive sync](icloud.md) with folder review, merging and conflict resolution. |
 | Four Essentials scenes and all portal animations | [Seven more scene packs](scenes.md#browse-the-packs), including gradients and solid colors. |
 
-Calm and Terminal are two views in the Apple app. The same plan works in both. [Row effects](effects.md), voice capture, the left or right layout, alerts, Focus, included music, Siri, Spotlight and widgets are free on supported devices.
+Calm and Terminal are two views in the Apple app. The same plan works in both. [Row effects](effects.md), voice capture, the left or right layout, alerts, Focus, included music, Spotlight and widgets are free on supported devices. If Plus ends, saved task automations pause. Your lists and saved shortcuts remain in place.
 
 [Rescheduling](planning.md), Calendar, [formatted writing and media](writing.md) are free. Each [scene and sound pack](scenes.md#use-a-scene-and-sound-pack) is a separate $2.99 U.S. purchase. Buying a pack unlocks only that pack. It works without Plus and stays yours when a subscription ends.
 

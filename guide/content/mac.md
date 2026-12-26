@@ -104,6 +104,24 @@ Open the linked iPhone app to receive the change and schedule the alert. The [de
 
 For a browser on this Mac, run `todo-zen --local web start` and open `http://127.0.0.1:8000`. Press **Ctrl C** in Terminal to stop sharing. Task Zen workspaces only accept a loopback address. Keep standalone `todo` profiles on the default address too. Its optional `--allow-lan` setting lets anyone who can connect read and change tasks.
 
+## Ask for a task update
+
+In the full Mac app, press **⌘,** and select **Siri & Search**. With [Plus](plus.md) you can say **“Check task status in Task Zen”**, tell Siri the task title and then say **“Mark a task as done in Task Zen.”** On macOS 26 or later, try [Live Task Update](siri.md#see-and-change-tasks-in-siri). The optional Task Zen Search companion uses the separate command-line workspace.
+
+In Terminal, try these free commands. Substitute the number of your test task for `12`.
+
+~~~sh
+todo brief
+todo brief 12
+todo brief --list overdue --json
+todo fits 15
+todo pin 12 --on
+todo edit 12 --status in_progress
+todo done 12
+~~~
+
+Use `--off` to unpin. A brief omits notes and attachments. Its JSON includes the total count and up to three tasks by default. Use `--limit 0` for all matches. To use a connected folder, check `todo-zen info` first, then substitute `todo-zen` for `todo`.
+
 ## Plan, organize and transfer tasks
 
 Press **:** and search for an action. The dashboard uses your current project where shown. Press **v** and choose **All projects** before a workspace-wide export or overdue review.

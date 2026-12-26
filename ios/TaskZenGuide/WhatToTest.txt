@@ -1,27 +1,23 @@
 Task Zen 1.5
 
-Start with these fixes
-• From a task list, open Task Zen Settings with ⌘, and close with Done. Try ⇧⌘N for Quick Add and ⌘N for the full editor. Type a draft and press ⌘, again. The draft should stay open.
-• Preview Add to Calendar on an undated task. The next suggestion should be on the hour or half hour in your time zone. Cancel without saving. Try a day-before alert across your next clock change. A 4 PM reminder should stay at 4 PM local time.
+Ask Siri to run your day
+• Update in place. From a list, open … → Settings → Siri & Search. On iOS or iPadOS 26 or later, try pinning and completing a sample. Your own list should stay put.
+• With Task Zen Plus, unlock the device and say “Add a task to Task Zen.” When Siri asks, say “Pick up film tomorrow at 4 pm.” Check the deadline.
+• Say “Check task status in Task Zen” and give the title. Then try “Mark a task as done in Task Zen.” Ask for its status again. You should have one completed task.
+• Try “Show today in Task Zen” and “Find tasks in Task Zen.” If two titles match, check the project and task number.
 
-What changed
-• Practice your first checkmark in the welcome tour without saving a task. The tour explains the free plan and Apple’s trial price.
-• iCloud Drive folder sync now requires Plus. A lapsed plan pauses the connection and preserves local tasks and folder contents. Apple Reminders and manual file transfers remain free.
-• The three scene and sound packs now use individual TestFlight purchases. Plus does not include these packs.
-• Updated safeguards cover task files, linked media, concurrent changes and access after a subscription expires.
-• In the Mac terminal, try F2 for practice. Test scheduling, repeats, bulk entry, formatting, file previews, the five-column board and Focus shortcuts.
+Try a card in Siri
+• On iOS or iPadOS 26 or later, create a shortcut called My day at a glance. Add Task Zen’s Live Task Update as its last action. Choose All open. Run it once, then ask Siri for “My day at a glance.”
+• When Siri shows a card, pin and complete a disposable task there. Confirm the list refreshes. On a voice-only device, use the spoken phrases instead.
 
-Try these in order
-1. Update in place. Check your existing lists. Open Settings → Replay welcome. Complete and reopen the practice task. No real task should appear.
-2. With no plan, edit a task, open Focus, try a local export and check Apple Reminders. Try iCloud sync, a board, a new subtask and Week ahead. Each should offer Plus.
-3. Open Settings → Task Zen Plus. Check the price and whether Apple offers a seven-day trial. Only use the TestFlight test environment. Do not confirm a real purchase.
-4. After a test purchase, try a board, a subtask and a shared practice folder. Review changes before connecting. On a second device, verify one title change and one completion. Pair each Reminders list on one device only.
-5. In Settings → Scene & sound packs, preview a track. Test one pack. Verify the other two remain locked. Relaunch and try Restore Purchases.
-6. If your test plan expires, make sure existing steps stay usable, folder sync pauses and the pack you purchased still works.
-7. On Duo or iPad, move the list to the other side. Use a keyboard to add, schedule and complete a task.
-8. In Activity, try What fits? with 25 minutes and a task estimated at 45 with 20 logged. Week ahead starts tomorrow. Compare the same dates and blocked counts in Terminal.
-9. Mac Terminal commands are free. For test files only, use todo-zen-beta --init once to create Task Zen Beta, then todo-zen-beta tui. Connect that folder with Plus in the app. Check a styled title, web link and alert in both directions. Photos and videos stay on their device.
+Build a shortcut
+• Try Find Tasks That Fit with 15 minutes → Choose from List → Start a Focus Session. Choose 15 minutes and set Task to Chosen Item. Use Manage Focus to pause, resume or finish.
+• Move or reschedule a test task. Try changing priority, blocking and reopening tasks. Bring Task Zen forward for sync.
 
-The interactive guide is at https://schaafd.github.io/todo_cli/start.html
+Check access
+• Task automations require Plus. With no active plan, check that a saved action can’t show or change tasks. The microphone in the app, widgets, Spotlight and local tasks stay free.
+• For existing purchases, choose Restore Purchases once in either shop. Leave Task Zen running if Apple needs time. Don’t buy again. Use TestFlight only. Stop at any real charge.
+• On Duo or iPad, check the card on a wide screen and in a narrow window. Try a widget and the microphone on the main screen. Terminal commands stay free. Use a separate Task Zen Beta test folder for sync.
 
-Send Beta Feedback in TestFlight with your device, build, steps and expected result. Please leave out personal tasks and billing details.
+Guide and voice recipes
+https://schaafd.github.io/todo_cli/siri.html

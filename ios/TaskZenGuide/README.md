@@ -12,7 +12,7 @@ If you have a private beta invitation, open it on your iPhone or iPad, install [
 
 ## Capture and reminders
 
-Type `Pay bills tomorrow at 4 pm` and check the preview before saving. [See dates, alerts and batches](https://schaafd.github.io/todo_cli/capture.html). To try a spoken reminder from the Lock Screen, [set up the Action Button](https://schaafd.github.io/todo_cli/widgets.html#set-up-the-action-button).
+Type `Pay bills tomorrow at 4 pm` and check the preview before saving. [See dates, alerts and batches](https://schaafd.github.io/todo_cli/capture.html). To try a Plus shortcut, [set up the Action Button](https://schaafd.github.io/todo_cli/widgets.html#set-up-the-action-button).
 
 ## Choose what you see
 
@@ -54,7 +54,11 @@ Use the music note to start or stop playback. A slash means playback is off. [Mi
 
 ## Siri and Spotlight
 
-[Set up Siri, Shortcuts and Spotlight](https://schaafd.github.io/todo_cli/siri.html) or [choose a widget](https://schaafd.github.io/todo_cli/widgets.html).
+In **Settings → Siri & Search**, try the practice card on system version 26 or later. The two sample tasks stay out of your lists. With **Task Zen Plus**, unlock your phone, iPad or Mac and say **“Siri, add a task to Task Zen.”** When asked, say **“Pick up film tomorrow at 4 pm.”** Try **“Check task status in Task Zen”** and **“Mark a task as done in Task Zen.”** Choose the task by title, project and number.
+
+For buttons in Siri, create a named shortcut ending in **Live Task Update**. Choose **Today**, then say the shortcut’s name. On a supported screen, tap the pin or checkmark to act without opening Task Zen. [Get the steps, spoken phrases and Focus recipes](https://schaafd.github.io/todo_cli/siri.html). Finish an open edit or sync review before changing a task. Bring Task Zen forward to sync across devices.
+
+**Show open tasks in Spotlight** is free and optional. Search by title or project. Completing a task removes it from the index. In **Siri & Search**, rebuild the index to clear stale results or turn off the switch to remove Task Zen’s results. The in-app microphone and [widgets](https://schaafd.github.io/todo_cli/widgets.html) also work without Plus.
 
 ## Task Zen Plus
 

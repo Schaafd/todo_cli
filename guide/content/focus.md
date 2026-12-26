@@ -11,7 +11,7 @@ Tap the duration under the dial for a preset. Use **−** and **+** for single m
 
 ![Focus with a 25 minute dial, a task title, duration controls and My songs](../../ios/TaskZenGuide/images/Focus.jpg "The center of the dial and the button below it control the same clock.")
 
-For one-tap access, [add a Focus widget](widgets.md#choose-your-layout). You can also assign [Start a Pomodoro](widgets.md#set-up-the-action-button) to your iPhone’s Action Button.
+For one-tap access, [add a Focus widget](widgets.md#choose-your-layout). With Plus, you can [pick a task for the time you have](siri.md#turn-15-spare-minutes-into-a-focus-session), pause and resume by voice or assign [Start a Pomodoro](widgets.md#set-up-the-action-button) to your iPhone’s Action Button.
 
 ## Start, pause and return
 
