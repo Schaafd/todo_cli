@@ -115,6 +115,10 @@ def slugify(text):
 
 def resolve(source, value):
     """Make the same Markdown navigable on GitHub, Pages and from an offline zip."""
+    if source == HERE / "content" / "support.md" and re.fullmatch(
+        r"mailto:[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}", value, re.ASCII
+    ):
+        return value
     if value.startswith(("#", "https://")):
         return value
     url = urlsplit(value)

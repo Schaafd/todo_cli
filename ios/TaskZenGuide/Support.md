@@ -1,8 +1,14 @@
 # Task Zen support
 
-[Ask for help](https://github.com/Schaafd/todo_cli/issues/new) · [Search the illustrated guide](https://schaafd.github.io/todo_cli/) · [Troubleshooting](https://schaafd.github.io/todo_cli/support.html) · [Privacy](Privacy.md) · [Terms of use](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/)
+Email [schaafd@codingzen.co](mailto:schaafd@codingzen.co) for help with Task Zen on iPhone, iPad, Mac or in Terminal. You can also send privacy questions and feature requests. No GitHub account is required.
 
-To reach the developer, [open a Task Zen issue](https://github.com/Schaafd/todo_cli/issues/new) with the app version from **… → Settings**, your iPhone or iPad model, system version and the steps you took. Use a made-up task as an example. Issues are public. Keep personal information, task files, screenshots of your workspace, receipts and account details out of your report.
+[Search the illustrated guide](https://schaafd.github.io/todo_cli/) · [Troubleshooting](https://schaafd.github.io/todo_cli/support.html) · [Privacy](Privacy.md) · [Terms of use](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/)
+
+## Reporting a problem
+
+Include the app version from **… → Settings** or the output of `todo --version`, your device and operating system, what you tried and what happened. A made-up example is enough. Leave out private task files, screenshots of your workspace, account details, receipts and verification codes.
+
+You can also [report a bug publicly on GitHub](https://github.com/Schaafd/todo_cli/issues/new). For a beta, open **TestFlight → Task Zen → Send Beta Feedback**.
 
 ## Where did my task go?
 

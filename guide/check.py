@@ -29,6 +29,7 @@ class Document(HTMLParser):
         self.name = path
         self.ids = set()
         self.links = []
+        self.mail_links = []
         self.references = set()
         self.pictures = {}
         self.tags = []
@@ -66,6 +67,9 @@ class Document(HTMLParser):
             href = attrs[key]
             if self.name == "404.html" and href.startswith("https://schaafd.github.io/todo_cli/"):
                 self.links.append(href.removeprefix("https://schaafd.github.io/todo_cli/") or "index.html")
+            elif href.startswith("mailto:"):
+                require(self.name == "support.html" and tag == "a" and key == "href", "Unexpected email link")
+                self.mail_links.append(href)
             elif href.startswith("https://"):
                 require(key == "href", f"{self.name}: unexpected external resource {href}")
             else:
@@ -76,6 +80,11 @@ def verify(files, *, online_files=None):
     offline = online_files is not None
     source = online_files if offline else files
     pages = {k: Document(k, data) for k, data in files.items() if k.endswith(".html")}
+    # The app opens the GitHub support document. The online and offline handbook must agree with it.
+    support = (SITE.parents[1] / "ios/TaskZenGuide/Support.md").read_text(encoding="utf-8")
+    addresses = re.findall(r"\[([\w.+-]+@[\w.-]+\.[a-zA-Z]{2,})\]\(mailto:\1\)", support, re.ASCII)
+    require(len(addresses) == 1, "Expected one visible support mailbox")
+    require(pages["support.html"].mail_links == ["mailto:" + addresses[0]], "Check the support email link")
     sizes = {}
     for src, data in files.items():
         if src.endswith((".jpg", ".png")):

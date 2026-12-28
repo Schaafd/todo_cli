@@ -1,5 +1,7 @@
 # Troubleshooting
 
+[Contact support](#contact-support) for individual help or privacy questions.
+
 Start with the symptom below. If tasks appear to be missing, leave the app installed while you check filters, connections and [local snapshots](recovery.md#save-a-local-snapshot). Deleting the app can remove the copy you need.
 
 ## I can’t find a task
@@ -75,6 +77,8 @@ Open **… → Sync & backup → Undo last restore**. Check the workspace before
 
 ## Contact support
 
-If you use TestFlight, select Task Zen there and use **Send Beta Feedback**. You can also [open an issue on GitHub](https://github.com/Schaafd/todo_cli/issues/new). Include the version from **… → Settings**, your device model and system version, what you did, what you expected and what happened.
+For help, privacy questions or feature requests, email [schaafd@codingzen.co](mailto:schaafd@codingzen.co). No GitHub account is required.
 
-**GitHub issues are public.** Use made-up task names. Leave out real task files, private screenshots, account details and receipts. [Privacy policy](../../ios/TaskZenGuide/Privacy.md).
+Include the Task Zen version from **… → Settings** or the output of `todo --version`, your device, system version, what you expected and what happened. Use a made-up task. Keep private titles, screenshots, exports, receipts, account details and codes out of your report.
+
+You can also [report a bug publicly on GitHub](https://github.com/Schaafd/todo_cli/issues/new). For a beta, open **TestFlight → Task Zen → Send Beta Feedback**. [Privacy policy](../../ios/TaskZenGuide/Privacy.md).
