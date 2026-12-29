@@ -1,19 +1,19 @@
 # Task Zen on Mac
 
-For the Mac app, [install from TestFlight](#try-the-mac-app) on macOS 14 or later. For the free Terminal dashboard, start with `todo-zen --local tui` for a private workspace on this Mac, or use `todo-zen tui` to edit files in [your iCloud Drive folder](icloud.md#connect-a-mac). The Apple app has its own [Terminal view](commands.md) and [Plus features](plus.md#free-terminal-commands).
+For the Mac app, [start here](#try-the-mac-app) on macOS 14 or later. For the free Terminal dashboard, start with `todo-zen --local tui` for a private workspace on this Mac, or use `todo-zen tui` to edit files in [your iCloud Drive folder](icloud.md#connect-a-mac). The Apple app has its own [Terminal view](commands.md) and [Plus features](plus.md#free-terminal-commands).
 
 ## Pick a starting point
 
 | What you want | Where to start |
 | --- | --- |
-| Try Task Zen without an invitation | Install the Terminal commands below, run `todo-zen --local tui` and press **F2**. No purchase or iPhone is needed. |
+| Work in Terminal without the app | Install the Terminal commands below, run `todo-zen --local tui` and press **F2**. No purchase or iPhone is needed. |
 | Work on the same projects as your phone | [Connect one folder](icloud.md) with Plus in the Apple app. The Mac command opens that folder for free. To copy tasks once, use [Import & export](files.md) on the free plan. |
 | Add a task from another Mac app | If **Task Zen Search** is installed, open it in Spotlight. This optional companion handles quick actions. |
 | Use landscapes, soundscapes and widgets | [Open the full Mac app](#try-the-mac-app). The Terminal installer only installs commands. |
 
 ## Try the Mac app
 
-If the Mac build appears in your TestFlight invitation, open **TestFlight** on the Mac, choose **Task Zen** and click **Install**. Use the Apple Account that received the invitation. You can use the app on its own. The Terminal commands and Task Zen Search are optional.
+At launch, [get Task Zen from the U.S. Mac App Store](install.md#install-from-the-app-store). If you have a private invitation, [install with TestFlight](install.md#install-with-testflight) on the Mac using the Apple Account that received it. The Terminal commands and Task Zen Search are optional.
 
 1. **Take a practice run.** Check off the example task and click it again. **Return** advances, **⌘[** goes back and **Esc** skips the tour. Choose **Continue for free** to land in a local workspace.
 2. **Add one real task.** Press **⇧⌘N** for Quick Add. Type `Call the library tomorrow at 4 pm`. Check the date and alert, then save. Press **⌘F** and type `library` to find it. **⌘N** opens the full editor for notes, reminders and attachments.

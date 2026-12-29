@@ -4,17 +4,17 @@ Say **“Siri, add a task to Task Zen.”** Wait for the question, then say **�
 
 Task Zen’s **task automations** are included with [Plus and the eligible seven-day trial](plus.md). This includes actions you run from Siri, Shortcuts and the Action Button. The microphone in the app, [widgets and Control Center](widgets.md), [Spotlight](#find-tasks-in-spotlight) and the [Terminal commands](#use-the-terminal) are free.
 
-Open the current beta once on your iPhone, Duo, iPad or Mac. In **… → Settings → Siri & Search**, try the sample card or check your plan. On Mac, press **⌘,** to open Settings. In Task Zen’s Terminal view, enter `siri`. Unlock the device for each request. You can leave Spotlight off.
+Open Task Zen once after installing or updating on your iPhone, Duo, iPad or Mac. In **… → Settings → Siri & Search**, try the sample card or check your plan. On Mac, press **⌘,** to open Settings. In Task Zen’s Terminal view, enter `siri`. Unlock the device for each request. You can leave Spotlight off.
 
 ## Ask Siri
 
-Use the phrase first, then answer Siri’s question. Try the first three in order with a throwaway task. **Add** saves a new task every time.
+The built-in phrases work without creating a personal shortcut. Say the phrase first, then answer Siri’s question. Try the first three in order with a throwaway task. **Add** saves a new task every time.
 
 | Say | What happens without opening a list |
 | --- | --- |
 | “Add a task to Task Zen” | Say “Pick up film tomorrow at 4 pm” when prompted. It goes to Inbox with an on-time reminder. [Allow notifications](capture.md#choose-when-to-get-an-alert) in the app first to hear it. |
 | “Check task status in Task Zen” | Give the title. Check the project, status and due date. Repeat after completion to check it’s done. |
-| “Mark a task as done in Task Zen” | Choose the task. Running Complete again on that same task leaves it done. A repeating task can have a new occurrence. |
+| “Complete a task in Task Zen” | Choose the task. You can also say “Mark a task as done in Task Zen.” Running Complete again on that same task leaves it done. A repeating task can have a new occurrence. |
 | “Show today in Task Zen” | Hear a short overview. On a screen, look for the first few tasks and a count. Try “Show overdue in Task Zen” too. |
 | “Find tasks in Task Zen” | Say a word or project. Use [search filters](search.md) in a shortcut for more control. |
 | “Start focus in Task Zen” | Start a 25-minute [Focus](focus.md) timer. Finish or resume an existing timer first. |
@@ -89,7 +89,7 @@ In the [free command-line app](mac.md), run `todo brief` for Today, `todo brief 
 
 ## If Siri can’t finish
 
-- **No matching action?** Check the beta version, open Task Zen once and search for Task Zen in Shortcuts. Try the action there. Check that Siri is enabled and use the full app name.
+- **No matching action?** Check for an [app update](install.md#update-in-place), open Task Zen once and search for Task Zen in the Shortcuts action picker. Try the action there. Check that Siri is enabled and use the full app name.
 - **Asked for Plus?** Open [Task Zen Plus](plus.md#restore-a-purchase) on this device. Restore existing purchases once if needed. A scene pack alone doesn’t unlock automations. When Plus ends, your tasks stay accessible in the app.
 - **A task changed?** Finish an open edit, selection or sync review, then ask for a fresh list. If a saved task or project was replaced, choose it again. Check for an existing task before retrying Add.
 - **Missing on another device?** Actions use the local workspace. Bring Task Zen to the foreground to let [iCloud Drive](icloud.md) or [Reminders](reminders.md) catch up. Confirm that the same project is connected.

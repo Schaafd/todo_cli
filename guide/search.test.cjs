@@ -17,6 +17,10 @@ test('all suggestions and keyword destinations exist', () => {
 
 test('real questions go to the actionable answer first', () => {
   for (const [phrase, href] of Object.entries({
+    'install Task Zen': 'install.html#install-from-the-app-store',
+    'App Store': 'install.html#install-from-the-app-store',
+    'TestFlight invitation': 'install.html#install-with-testflight',
+    'update Task Zen': 'install.html#update-in-place',
     'How do I change background': 'scenes.html#set-a-scene-for-one-list',
     'Siri widget': 'siri.html#see-and-change-tasks-in-siri',
     'live task update': 'siri.html#see-and-change-tasks-in-siri',
@@ -98,6 +102,16 @@ test('accented names and symbols work without sending a request', () => {
   assert.ok(search('⌘k').some(item => item.href.startsWith('keyboard.html#')));
   assert.ok(search('#studio').some(item => item.href.startsWith('capture.html#')));
   assert.equal(search('<img src=x onerror=alert(0)>').length, 0);
+});
+
+test('store downloads and invited testing have separate instructions', () => {
+  const text = new Map(index.map(([href, , , body]) => [href, body]));
+  const store = text.get('install.html#install-from-the-app-store');
+  assert.match(store, /Task Zen – Calm To-Do Lists/);
+  assert.match(store, /U\.S\./);
+  assert.match(store, /Continue for free/i);
+  assert.match(text.get('install.html#install-with-testflight'), /invitation/i);
+  assert.match(text.get('install.html#update-in-place'), /App Store.*Update/);
 });
 
 test('recovery covers both shops, waiting and sandbox purchases', () => {

@@ -4,6 +4,10 @@ Email [schaafd@codingzen.co](mailto:schaafd@codingzen.co) for help with Task Zen
 
 [Search the illustrated guide](https://schaafd.github.io/todo_cli/) · [Troubleshooting](https://schaafd.github.io/todo_cli/support.html) · [Privacy](Privacy.md) · [Terms of use](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/)
 
+## Install or update
+
+[Find Task Zen in the U.S. App Store at launch](https://schaafd.github.io/todo_cli/install.html#install-from-the-app-store) or [use an existing TestFlight invitation](https://schaafd.github.io/todo_cli/install.html#install-with-testflight). Update the app in place. Deleting it can erase local tasks. [Restore Purchases](https://schaafd.github.io/todo_cli/plus.html#restore-a-purchase) recovers eligible purchases, while [sync and backups](https://schaafd.github.io/todo_cli/files.html) recover task data.
+
 ## Reporting a problem
 
 Include the app version from **… → Settings** or the output of `todo --version`, your device and operating system, what you tried and what happened. A made-up example is enough. Leave out private task files, screenshots of your workspace, account details, receipts and verification codes.
@@ -27,7 +31,7 @@ Tap the list heading and choose **All tasks**. Clear the search and project filt
 
 ## A widget or the Action Button isn’t working
 
-Install the [widget beta](TestFlight.md#try-the-widget-beta), open Task Zen once and finish any open edit. Check **Settings → Widgets & Action Button**. Turn on **Show titles on widgets** if you want more than counts. Tap **Refresh widgets** if a task appears out of date. After a project rename, hold the widget, tap **Edit Widget** and choose the project again.
+[Update Task Zen](https://schaafd.github.io/todo_cli/install.html#update-in-place), open Task Zen once and finish any open edit. Check **Settings → Widgets & Action Button**. Turn on **Show titles on widgets** if you want more than counts. Tap **Refresh widgets** if a task appears out of date. After a project rename, hold the widget, tap **Edit Widget** and choose the project again.
 
 Check microphone and Speech Recognition access in the device’s Settings. If on-device speech isn’t available, use the text field or choose **Start a Pomodoro** for a timer without voice. [Action Button setup](https://schaafd.github.io/todo_cli/widgets.html#set-up-the-action-button)
 

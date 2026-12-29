@@ -1,6 +1,6 @@
 # Widgets and the Action Button
 
-Put a short list on the Home Screen, a timer on the Lock Screen and a Plus voice shortcut on the Action Button. [Update Task Zen in TestFlight](install.md#update-in-place) and open it once. Widgets work on iPhone, iPhone Duo, iPad and [Mac desktops](#add-a-widget-on-mac).
+Put a short list on the Home Screen, a timer on the Lock Screen and a Plus voice shortcut on the Action Button. [Update Task Zen](install.md#update-in-place) and open it once. Widgets work on iPhone, iPhone Duo, iPad and [Mac desktops](#add-a-widget-on-mac).
 
 ## Hold the app icon
 

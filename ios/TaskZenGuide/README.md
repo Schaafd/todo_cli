@@ -4,6 +4,8 @@
 
 ## Run on iPhone
 
+[Install Task Zen on iPhone, iPad or Mac](https://schaafd.github.io/todo_cli/install.html#install-from-the-app-store) from the U.S. App Store at launch. Open the welcome tour and choose **Continue for free**.
+
 If you have a private beta invitation, open it on your iPhone or iPad, install [TestFlight](https://apps.apple.com/us/app/testflight/id899247664) and accept the invitation. Open Task Zen and [try your first task](https://schaafd.github.io/todo_cli/start.html). You can continue for free without starting a trial.
 
 ## Your workspace
@@ -70,6 +72,6 @@ For buttons in Siri, create a named shortcut ending in **Live Task Update**. Cho
 
 ## Try it on a Mac
 
-**For the full Apple app**, [try the Mac beta](https://schaafd.github.io/todo_cli/mac.html#try-the-mac-app) if it appears in TestFlight. Use **⇧⌘N** for Quick Add and **⌘F** to find your task. You can start for free without installing anything else.
+**For the full Apple app**, [start with the Mac app](https://schaafd.github.io/todo_cli/mac.html#try-the-mac-app). Use **⇧⌘N** for Quick Add and **⌘F** to find your task. You can start for free without installing anything else.
 
 **For the free Terminal dashboard**, [install the commands](../../INSTALLATION.md#task-zen-for-iphone-and-icloud-drive) and run `todo-zen --local tui`. Press **F2** for a short practice task. [Local tools and Mac companion](../../docs/TaskZenSearch.md)

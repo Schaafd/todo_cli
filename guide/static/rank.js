@@ -13,6 +13,9 @@ const guideSearch = (() => {
   };
   // Terms a user may try before knowing the exact name on a screen.
   const keywords = {
+    'install.html#install-from-the-app-store': ['app store', 'install task zen', 'get task zen', 'download task zen', 'iphone install', 'ipad install'],
+    'install.html#install-with-testflight': ['testflight invitation', 'beta invitation', 'install beta'],
+    'install.html#update-in-place': ['update task zen', 'update the app', 'update app'],
     'start.html': ['get started', 'quick start', 'first task', 'new task', 'tutorial'],
     'lists.html#find-the-controls': ['buttons', 'screen tour', 'icons', 'navigation', 'where to tap', 'toolbar'],
     'start.html#start-from-a-mac-keyboard': ['local only', 'offline on mac', 'no icloud', 'start in shell'],

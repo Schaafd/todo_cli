@@ -4,9 +4,9 @@ Add a task, find it in Today and check it off. You can do this offline, with no 
 
 ## Choose how to start
 
-- **iPhone, Duo or iPad** · [Install Task Zen with TestFlight](install.md#install-with-testflight), then try the welcome tour below.
+- **iPhone, Duo or iPad** · [Install Task Zen](install.md#install-from-the-app-store), then try the welcome tour below.
 - **Mac app** · [Start with the Mac tour](mac.md#try-the-mac-app). Use a mouse or keyboard. You can skip the command line entirely.
-- **Mac Terminal** · [Practice in the free dashboard](#start-from-a-mac-keyboard). You can start here without a TestFlight invitation.
+- **Mac Terminal** · [Practice in the free dashboard](#start-from-a-mac-keyboard). The commands work independently of the Apple app.
 
 In the app’s welcome tour, select the circle beside **Pick up film**. Select it again to undo. This example never enters your lists. Choose **Next** to see the shortcuts or **Skip** to start right away.
 

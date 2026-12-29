@@ -1,6 +1,16 @@
 # Install and update
 
-Task Zen 1.5 runs on iPhone and iPhone Duo with iOS 17 or later, iPad with iPadOS 17 or later and Mac with macOS 14 or later. Each app can work on its own. The private beta requires a TestFlight invitation. A Task Zen profile and a subscription are optional.
+Task Zen 1.5 runs on iPhone and iPhone Duo with iOS 17 or later, iPad with iPadOS 17 or later and Mac with macOS 14 or later. Each app can work on its own. You can start for free without a Task Zen profile or subscription.
+
+## Install from the App Store
+
+The first release is planned for the U.S. If you have an invitation before launch, [install with TestFlight](#install-with-testflight).
+
+1. Once Task Zen is available, open the **App Store** on your iPhone, iPad or Mac. Search for **Task Zen – Calm To-Do Lists**. Look for the subtitle **Daily planner & focus timer**.
+2. Choose **Get**, confirm with Apple if asked, then choose **Open**. If you installed it before, you may see a cloud icon instead.
+3. Try the checkmark in the welcome tour or skip ahead. Select **Continue for free** and [add your first task](start.md). You can decide about notifications and sync later.
+
+A fresh installation starts with its own local workspace. If you already use Task Zen elsewhere, [restore purchases](plus.md#restore-a-purchase) to recover Plus and packs. To bring your tasks over, [connect your existing iCloud Drive folder](icloud.md) with Plus or [import a copy](files.md) for free. Use one method to avoid duplicates.
 
 ## Install with TestFlight
 
@@ -14,15 +24,19 @@ On iPhone or iPad, open Task Zen once, then try [a free Home Screen widget or a 
 
 ## Update in place
 
-Open **TestFlight** and choose **Update** for Task Zen. Keep the current installation so the new build can open its workspace. For a copy installed through the App Store, update through the App Store.
+**App Store** · Find Task Zen in the App Store and choose **Update** if available. On Mac you can also use the **Updates** tab. **Open** means the store has no newer version for that device.
+
+**Invited testers** · Open **TestFlight → Task Zen → Update**. Test purchases stay in Apple’s sandbox. They won’t unlock the public app.
+
+Keep the current installation so the update can open its workspace. Deleting the app can erase local tasks and snapshots.
 
 Before a major change, let sync finish and [export your entire workspace](files.md#save-a-copy) to a private folder. A local snapshot helps undo changes while the app is installed.
 
 ## Check sync after updating
 
-Folder sync now needs [Task Zen Plus](plus.md). The free app keeps your local tasks and Apple Reminders connection. If a folder was linked before the update, look for **Folder sync paused** under **Sync & backup**. Restore Plus to resume. Check the folder name before syncing, especially if you also have a test workspace.
+Folder sync needs [Task Zen Plus](plus.md). The free app keeps your local tasks and Apple Reminders connection. If a folder was linked before the update, look for **Folder sync paused** under **Sync & backup**. Restore Plus to resume. Check the folder name before syncing, especially if you also have a test workspace.
 
-Already tested a plan or pack? [Restore your TestFlight purchases](plus.md#purchases-in-testflight) on the updated device. A single restore checks both shops. For a first test purchase, confirm Apple’s sheet says it’s for testing at no charge. Beta purchases stay separate from live billing.
+Missing a plan or pack? Open **Settings → Task Zen Plus → Restore Purchases** once with the original purchase account. This checks both Plus and packs. [See what to do if Apple takes time to respond](plus.md#if-checkout-is-paused). Invited testers can [check sandbox purchases](plus.md#purchases-in-testflight).
 
 ## Try the new controls
 
@@ -33,7 +47,7 @@ You can try the update without changing any of your tasks.
 3. In **Settings → Task effects**, select **Done**, **Delete** or **Blocked**. Try **Preview** to see the effect on a sample row. The [interactive example here](effects.md#try-it-here) works even before you install.
 4. Find **Settings → Replay welcome** to see the tour. Existing installations skip it on launch. You can [stay on the free plan](plus.md#compare-features).
 
-For a problem with the beta, use **Send Beta Feedback** in TestFlight. Include the build number and what you tapped. [Keep task details private](support.md#contact-support).
+Need help? [Contact support](support.md#contact-support) with your app version and what you tapped. Invited testers can use **Send Beta Feedback** in TestFlight. Leave out personal task details.
 
 ## What changes on a larger screen
 

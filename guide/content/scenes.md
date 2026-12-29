@@ -65,7 +65,7 @@ Rainlit Kyoto, Alpine Air and Cosmic Drift each pair three backgrounds with an o
 ## Use a scene and sound pack
 
 1. Open the list where you want to try a scene. Choose **… → Settings → Scene & sound packs** and tap a collection.
-2. Switch between the three thumbnails. Under **Listen**, tap a track. An unowned pack offers a 15-second preview. The private beta uses Apple’s test purchase sheet. A pack stays locked until a test purchase or restore succeeds.
+2. Switch between the three thumbnails. Under **Listen**, tap a track. An unowned pack offers a 15-second preview. A pack stays locked until Apple verifies your purchase or restore. [TestFlight purchases](plus.md#purchases-in-testflight) only unlock the beta.
 3. With access, choose **Use on** followed by the list’s name. To apply a scene to a whole project or as your default, go back to **Scene & sound** and choose that scope.
 4. Play one track from the pack or open [Soundscapes](music.md#mix-piano-and-rain) to combine a score and ambience. A specific music choice continues across lists. Choose **Follow the scene** to hear the matching score when you change backgrounds.
 
