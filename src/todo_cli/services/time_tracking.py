@@ -22,6 +22,7 @@ from ..access import device_state
 from ..config import get_config
 from ..domain import Todo
 from .analytics import AnalyticsTimeframe
+from .export import spreadsheet_field
 
 
 class TimeTrackingType(Enum):
@@ -773,7 +774,7 @@ class TimeAnalyzer:
         import io
 
         output = io.StringIO()
-        writer = csv.writer(output)
+        writer = csv.writer(output, quoting=csv.QUOTE_NONNUMERIC)
 
         # Header
         writer.writerow(
@@ -801,11 +802,11 @@ class TimeAnalyzer:
                     entry.start_time.time().isoformat(),
                     entry.end_time.time().isoformat() if entry.end_time else "Active",
                     f"{entry.get_duration_hours():.2f}",
-                    entry.project or "",
-                    ";".join(entry.tags),
-                    entry.context or "",
+                    spreadsheet_field(entry.project or ""),
+                    spreadsheet_field(";".join(entry.tags)),
+                    spreadsheet_field(entry.context or ""),
                     entry.tracking_type.value,
-                    entry.description,
+                    spreadsheet_field(entry.description),
                     entry.focus_level or "",
                     entry.energy_level or "",
                     entry.interruptions,

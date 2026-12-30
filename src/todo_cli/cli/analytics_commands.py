@@ -34,6 +34,7 @@ from ..services.dashboard import (
     DashboardManager,
     WidgetType,
 )
+from ..services.export import spreadsheet_field
 from ..services.plugins import PluginManager, PluginStatus, PluginType
 from ..services.project_analytics import (
     ProjectAnalyzer,
@@ -140,9 +141,10 @@ def analytics_overview(timeframe: str, format: str, export: Optional[str], force
             output = json.dumps(report.to_dict(), indent=2)
         elif format == "csv":
             buffer = io.StringIO(newline="")
-            writer = csv.writer(buffer, lineterminator="\n")
+            writer = csv.writer(buffer, quoting=csv.QUOTE_NONNUMERIC)
             writer.writerow(["metric", "value"])
-            writer.writerows(report.productivity_score.to_dict().items())
+            for key, value in report.productivity_score.to_dict().items():
+                writer.writerow([spreadsheet_field(key), spreadsheet_field(value)])
             output = buffer.getvalue()
         else:  # text format
             output = _format_analytics_report(report)
@@ -451,7 +453,7 @@ def _report_path(path, force):
 def _export_to_csv(data: Dict[str, Any], output_path: str):
     """Write one row per scalar with its section and nested metric path."""
     buffer = io.StringIO(newline="")
-    writer = csv.writer(buffer)
+    writer = csv.writer(buffer, quoting=csv.QUOTE_NONNUMERIC)
     writer.writerow(["section", "metric", "value"])
 
     def emit(section, path, value):
@@ -462,7 +464,7 @@ def _export_to_csv(data: Dict[str, Any], output_path: str):
             for index, child in enumerate(value):
                 emit(section, [*path, str(index)], child)
         else:
-            writer.writerow([section, ".".join(path), value])
+            writer.writerow([spreadsheet_field(section), spreadsheet_field(".".join(path)), spreadsheet_field(value)])
 
     for section, value in data.items():
         emit(section.upper(), [], value)

@@ -23,6 +23,7 @@ from ..config import get_config
 from ..domain import Todo, TodoStatus
 from ..utils.datetime import ensure_aware, now_utc
 from .analytics import AnalyticsTimeframe
+from .export import spreadsheet_field
 from .time_tracking import TimeEntry, TimeTracker
 
 
@@ -858,11 +859,11 @@ class ProjectAnalyzer:
         import io
 
         output = io.StringIO()
-        writer = csv.writer(output)
+        writer = csv.writer(output, quoting=csv.QUOTE_NONNUMERIC)
 
         # Project summary
         writer.writerow(["Project Analytics Summary"])
-        writer.writerow(["Project", dashboard.project_name])
+        writer.writerow(["Project", spreadsheet_field(dashboard.project_name)])
         writer.writerow(["Health Score", f"{dashboard.health_score.overall_score:.1f}"])
         writer.writerow(["Completion", f"{dashboard.health_score.completion_percentage:.1f}%"])
         writer.writerow(["Total Tasks", dashboard.total_tasks])

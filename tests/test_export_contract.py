@@ -1,6 +1,7 @@
 """An export is useful only when the destination can read what was saved."""
 
 import csv
+import io
 import json
 from datetime import datetime, timezone
 
@@ -92,6 +93,40 @@ def test_export_requires_opt_in_to_replace_a_file(export):
     assert export("json")[0].exit_code != 0 and output.read_text() == "manual report"
     assert export("json", "--force", "--no-metadata")[0].exit_code == 0
     assert "custom_fields" not in json.loads(output.read_text())["todos"][0]
+
+
+def test_analytics_csv_keeps_untrusted_metrics_and_values_literal(tmp_path):
+    from todo_cli.cli.analytics_commands import _export_to_csv
+
+    path = tmp_path / "metrics.csv"
+    _export_to_csv({"@group": {"＝test": "  +note", "count": -3}}, str(path))
+    with path.open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.reader(stream))
+    assert rows[1] == ["\t@GROUP", "\t＝test", "\t  +note"]
+    assert rows[2] == ["\t@GROUP", "count", "-3"]
+
+
+def test_project_report_csv_treats_project_as_a_name(isolated_cli_config):
+    from todo_cli.services.project_analytics import ProjectAnalyzer
+
+    analyzer = ProjectAnalyzer()
+    dashboard = analyzer.generate_project_dashboard("@studio", [])
+    rows = list(csv.reader(io.StringIO(analyzer.export_project_data(dashboard, "csv"))))
+    assert rows[1] == ["Project", "\t@studio"]
+
+
+def test_time_report_csv_keeps_labels_as_text(isolated_cli_config):
+    from todo_cli.services.time_tracking import TimeAnalyzer, TimeEntry
+
+    entry = TimeEntry("entry", datetime(2026, 1, 2, 10), datetime(2026, 1, 2, 11),
+                      project="=home", tags=["+reading", "art"], context="＠here", description="-draft")
+    output = TimeAnalyzer(None)._export_to_csv([entry])
+    row = next(csv.DictReader(io.StringIO(output)))
+    assert row["Project"] == "\t=home"
+    assert row["Tags"] == "\t+reading;art"
+    assert row["Context"] == "\t＠here"
+    assert row["Description"] == "\t-draft"
+    assert row["Duration (hours)"] == "1.00"
 
 
 def test_pdf_wraps_the_entire_title(tmp_path):
