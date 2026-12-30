@@ -14,7 +14,7 @@ from . import access
 from .config import ConfigModel
 from .core.errors import StorageError, ValidationError
 from .domain import Priority, Project, Todo, TodoStatus
-from .safe_files import PROJECT_BYTES, read_regular, require_directory, require_regular
+from .safe_files import PROJECT_BYTES, project_files, read_regular, require_directory, require_regular
 from .utils.datetime import ensure_aware, max_utc, min_utc, now_utc
 from .validation import validate_display, validate_project_name, validate_removal, validate_todo_id
 
@@ -385,7 +385,9 @@ class Storage:
         self.config = config
         # One server instance can be used by independent request threads.
         self._transaction = local()
+        self._folders: tuple[tuple[int, int], ...] | None = None
         self._ensure_directories()
+        self._folders = self._check_paths()
 
     @contextmanager
     def transaction(self):
@@ -410,6 +412,7 @@ class Storage:
         try:
             self._check_paths()
             yield self
+            self._check_paths()
         except BaseException as error:
             for path, original in reversed(state.originals.items()):
                 try:
@@ -429,12 +432,21 @@ class Storage:
             state.expected = None
             lock.release()
 
-    def _check_paths(self) -> None:
+    def _check_paths(self) -> tuple[tuple[int, int], ...]:
         root = Path(self.config.data_dir)
         try:
-            for directory in (root, root / "projects", Path(self.config.backup_dir)):
-                require_directory(directory)
+            # A transaction's rollback must never touch an identically named
+            # copy in a folder that replaced the one we opened.
+            folders = tuple(
+                (info.st_dev, info.st_ino)
+                for directory in (root, root / "projects")
+                if (info := require_directory(directory)) is not None
+            )
+            if self._folders is not None and folders != self._folders:
+                raise StorageError("The workspace folder changed. Reopen it before editing.")
+            require_directory(Path(self.config.backup_dir))
             require_regular(root / ".write.lock", missing=True)
+            return folders
         except (OSError, ValueError) as error:
             raise StorageError(f"Unsafe workspace path. {error}") from error
 
@@ -538,18 +550,9 @@ class Storage:
     def list_projects(self) -> List[str]:
         """List all available projects."""
         projects_dir = Path(self.config.data_dir) / "projects"
-        if not projects_dir.exists():
-            return []
-
         self._check_paths()
-        if any(projects_dir.glob("*.md.icloud")):
-            raise StorageError("Download all project files in Finder before editing this workspace.")
-        files = sorted(projects_dir.glob("*.md"))
         try:
-            for path in files:
-                require_regular(path)
-                if path.suffix != ".md" or path.stem.strip() != path.stem:
-                    raise ValueError("Use project names without surrounding spaces and a lowercase .md extension.")
+            files = project_files(projects_dir)
         except (OSError, ValueError) as error:
             raise StorageError(f"Cannot list projects. {error}") from error
         return [path.stem for path in files]

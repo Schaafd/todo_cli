@@ -9,7 +9,7 @@ import yaml
 
 from . import access
 from .core.errors import TodoCliError
-from .safe_files import PROJECT_BYTES, WORKSPACE_BYTES, read_regular, require_directory, require_regular
+from .safe_files import PROJECT_BYTES, WORKSPACE_BYTES, project_files, read_regular, require_directory, require_regular
 
 HELP = """Free local workspace
   todo-zen --local tui           Open a free workspace. Press F2 to practice.
@@ -65,9 +65,7 @@ def _check_pages(folder: Path) -> list[Path]:
     pages = folder / "projects"
     if folder.is_symlink() or not pages.is_dir() or pages.is_symlink():
         raise ValueError(f"Cannot open {pages}. Check iCloud Drive, or start fresh with --init.")
-    if any(pages.glob("*.md.icloud")):
-        raise ValueError("Choose Keep Downloaded for this workspace in Finder, then retry.")
-    files = sorted(pages.glob("*.md"))
+    files = project_files(pages)
     size = 0
     for page in files:
         info = require_regular(page)

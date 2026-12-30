@@ -12,9 +12,30 @@ WORKSPACE_BYTES = 64 * 1024 * 1024
 MAX_TASKS = 50_000
 
 
-def require_directory(path: Path) -> None:
-    if path.is_symlink() or (path.exists() and not path.is_dir()):
+def require_directory(path: Path) -> os.stat_result | None:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISDIR(info.st_mode):
         raise ValueError("Choose a regular folder without links.")
+    return info
+
+
+def project_files(folder: Path) -> list[Path]:
+    """List the same downloaded Markdown files on case-sensitive and insensitive volumes."""
+    projects = []
+    for entry in folder.iterdir():
+        name = entry.name.lower()
+        if name.endswith(".md.icloud"):
+            raise ValueError("Choose Keep Downloaded for this workspace in Finder, then retry.")
+        if not name.endswith(".md"):
+            continue
+        if entry.suffix != ".md" or entry.stem.strip() != entry.stem:
+            raise ValueError("Use project names without surrounding spaces and a lowercase .md extension.")
+        require_regular(entry)
+        projects.append(entry)
+    return sorted(projects)
 
 
 def require_regular(path: Path, *, missing: bool = False) -> os.stat_result | None:
@@ -43,8 +64,8 @@ def read_regular(path: Path, limit: int) -> tuple[bytes, os.stat_result]:
             raise ValueError(f"File exceeds the {limit:,} byte limit.")
         data = handle.read(limit + 1)
         after = os.fstat(handle.fileno())
-        if (len(data) != info.st_size or after.st_size != info.st_size or after.st_mtime_ns != info.st_mtime_ns
-                or not os.path.samestat(path.lstat(), info)):
+        if (len(data) != info.st_size or after.st_nlink != 1 or after.st_size != info.st_size
+                or after.st_mtime_ns != info.st_mtime_ns or not os.path.samestat(path.lstat(), info)):
             raise ValueError("The file changed while it was being read. Refresh and try again.")
         return data, after
 

@@ -21,6 +21,7 @@ from ..domain import Priority, Project, Todo, TodoStatus
 from ..domain.order import ORDER, manual_key, reordered
 from ..domain.schedule import PRESETS
 from ..presentation import agenda_key
+from ..safe_files import project_files
 from ..services.operation_history import OperationRecord
 from ..services.query_engine import QueryEngine
 from ..storage import Storage
@@ -423,10 +424,11 @@ def check_workspace(config: ConfigModel) -> None:
     ]
     if any(path.is_symlink() for path in paths):
         raise ValidationError("Task tools require ordinary workspace, backup and metadata paths.")
-    if any(pages.glob("*.md.icloud")):
-        raise ValidationError("Download all project files in Finder before using this workspace.")
-    if any(entry.is_symlink() or not entry.is_file() for entry in pages.glob("*.md")):
-        raise ValidationError("Task tools require regular, downloaded project files.")
+    try:
+        if pages.exists():
+            project_files(pages)
+    except (OSError, ValueError) as error:
+        raise ValidationError(f"Cannot check project files. {error}") from error
 
 
 @contextmanager

@@ -122,6 +122,58 @@ def test_storage_rechecks_folders_and_cloud_placeholders_after_launch(tmp_path):
     assert not list(elsewhere.iterdir())
 
 
+@pytest.mark.parametrize("name", [".studio.MD.icloud", "studio.md.ICLOUD", "studio.MD", "studio.Md"])
+def test_clients_never_silently_skip_a_project(tmp_path, name):
+    from todo_cli.application.task_tools import check_workspace
+    from todo_cli.core.errors import ValidationError
+    from todo_cli.zen import _check_pages
+
+    folder = tmp_path / "data"
+    config = ConfigModel(data_dir=str(folder), backup_dir=str(tmp_path / "backups"))
+    storage = Storage(config)
+    source = folder / "projects" / name
+    source.write_text("# Studio\n")
+    with pytest.raises(StorageError):
+        storage.list_projects()
+    with pytest.raises(ValueError):
+        _check_pages(folder)
+    with pytest.raises(ValidationError):
+        check_workspace(config)
+    assert source.read_text() == "# Studio\n"
+
+
+def test_a_moved_projects_folder_needs_a_fresh_transaction(tmp_path):
+    config = ConfigModel(data_dir=str(tmp_path / "data"), backup_dir=str(tmp_path / "backups"))
+    storage = Storage(config)
+    pages = config.get_project_path("studio").parent
+    with pytest.raises(StorageError, match="changed"):
+        with storage.transaction():
+            project, tasks = storage.load_project("studio")
+            pages.rename(tmp_path / "old")
+            pages.mkdir()
+            storage.save_project(project, tasks)
+    assert not list(pages.iterdir())
+    replacement = Storage(config)
+    with replacement.transaction():
+        replacement.save_project(Project("studio"), [Todo(1, "Second look")])
+    assert replacement.list_projects() == ["studio"]
+
+
+def test_rollback_does_not_delete_a_replacement_folders_copy(tmp_path):
+    config = ConfigModel(data_dir=str(tmp_path / "data"), backup_dir=str(tmp_path / "backups"))
+    storage = Storage(config)
+    path = config.get_project_path("studio")
+    with pytest.raises(RuntimeError, match="cancel"):
+        with storage.transaction():
+            storage.save_project(Project("studio"), [Todo(1, "Take a walk")])
+            contents = path.read_bytes()
+            path.parent.rename(tmp_path / "moved")
+            path.parent.mkdir()
+            path.write_bytes(contents)
+            raise RuntimeError("cancel")
+    assert path.exists() and path.read_bytes() == contents
+
+
 def test_external_changes_win_over_stale_commit_and_rollback(tmp_path):
     config = ConfigModel(data_dir=str(tmp_path / "data"))
     storage = Storage(config)
