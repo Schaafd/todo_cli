@@ -20,7 +20,7 @@ Plan dinner #home: choose a menu, invite Sam, buy groceries
 
 Tap **Review**. Look for one parent named **Plan dinner** with three steps in the home project. Reorder or edit them before adding. The app looks for actions already in your text, on your device.
 
-For an existing task, open it and select **Subtasks → Generate steps from text**. Review the suggestions, choose **Stage**, then **Save** the parent. You can also type individual subtasks and use **Subtask** above the keyboard to reach the next field. The parent and staged changes save together.
+For an existing task, open it and select **Subtasks → Generate steps from text**. Review the suggestions, choose **Stage**, then **Save** the parent. You can also type individual subtasks and use **Subtask** above the keyboard to reach the next field. The parent and staged changes save together. Use **Back** on the review screen to revise the steps. Before staging, **Cancel → Keep editing** returns you to your draft. **Discard draft** clears only the steps you just typed.
 
 ## Wait for another task
 

@@ -1,10 +1,23 @@
 # Security and reliability review
 
-Task Zen 1.5 · December 23, 2026 · [Tester checklist](TestFlight.md) · [Privacy](Privacy.md)
+Task Zen 1.5 · Updated December 30, 2026 · [Tester checklist](TestFlight.md) · [Privacy](Privacy.md)
 
 This dated review covers the 1.5 beta app, widgets, shared file format, Mac companion, CLI, TUI, local integrations and delivery workflow. It combines source review, regression tests and local builds using disposable workspaces. It does not certify every device or external provider. Keep the private beta separate from a decision to release publicly.
 
-## Changes prompted by the review
+## December 30 follow-up
+
+These changes are on the review branch. Check the installed build before following the new menu paths. The older release candidate keeps the board and sort icons above the list.
+
+| What could go wrong | Protection in this update | Check with sample data |
+| --- | --- | --- |
+| A notification switches projects under an unfinished draft | Wait until the editor or selection closes, then recheck the notification against the latest task | Start an edit in one project and open a reminder for another. Save the first edit and check both projects. |
+| Back discards text in the subtask generator | Ask before discarding, including when opened from the parent editor | Enter two steps, cancel, choose Keep editing, then review, stage and save. |
+| Adding a date or project changes other parts of a title | Replace only the intended field and keep other recognized values and escaped text | Type a timed task, change its date and check the time, project and reminder. |
+| A folder changes between sync preview and writing | Recheck the selected folder and projects directory. Stop on incomplete downloads and unexpected file types. | Use a separate test folder. Change it after preview and verify that a new preview is required. |
+| A file used by the workspace, an attachment or a widget is replaced by a link or folder | Read bounded ordinary files and keep cleanup from descending into folders | Run the storage, media and widget checks against a disposable profile. |
+| A backup target changes during confirmation, or a safety copy cannot be restored | Recheck the destination and selected files. Stop before replacing projects if the safety copy exceeds the read limit or contains duplicate task IDs. | Run the [backup checks](../../tests/test_backup_cli.py) and [storage checks](../../tests/test_storage_hardening.py). |
+
+## Earlier 1.5 checks
 
 | Risk | What changed | How to check it |
 | --- | --- | --- |
