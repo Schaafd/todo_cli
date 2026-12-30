@@ -98,7 +98,7 @@ The iPhone 17 simulator shows the fall, splash and spreading wave during a list 
 
 These iPhone simulator examples use sample data. The pictured import skips a duplicate. The Daytrip file below has three tasks.
 
-1. **Finish a test task.** Check a task in Today and watch the line cross it. Listen for [Check](../../guide/media/Check.wav) or your chosen chime. After a brief pause the row should disappear. In **Today → sliders → Keep completed in Today**, bring it back. Reopen it with one tap and try the same steps in Terminal. You can change the behavior and sound in **Settings → Task effects**.
+1. **Finish a test task.** Check a task in Today and watch the line cross it. Listen for [Check](../../guide/media/Check.wav) or your chosen chime. After a brief pause the row should disappear. In **Today → View → Keep completed in Today**, bring it back. Reopen it with one tap and try the same steps in Terminal. You can change the behavior and sound in **Settings → Task effects**.
 2. **Tap the Focus dial.** Tap **25:00** once to start and again to pause. Close the sheet, switch mode and return to Focus. Tap the circle again to resume. Choose **End session** to log whole minutes or discard the time.
 3. **Play a song.** Open **Focus → My songs → Choose from Apple Music**. Pick two songs, play one and pause it. Open **Soundscapes → My songs** and look for the same choices. Add a Spotify song with **Add a song link** and open it. You may need to tap Play in Spotify. Remove one pick and confirm it remains in your music library.
 4. **Try a file.** Save [Daytrip.csv](examples/Daytrip.csv) to Files. Choose **… → Import & export → Import**. Preview three tasks in Daytrip with one complete. Use a new test project if that name is taken. Connected folders and lists can receive imported tasks. Confirm only if you want the sample. Export the full project as JSON outside your synced folder, preview it again, then cancel. Expect three duplicates to be skipped. Tap **… → Undo** to reverse the original import before making another edit. [Format guide](README.md#import-and-export)
@@ -137,7 +137,7 @@ Use **… → Settings → Task Zen Plus**. The US plans cost $4.99 monthly and 
 After the test purchase, check each Plus feature.
 
 1. Choose **… → Scene & sound**. Give two lists different backgrounds, such as **Animals → White egret** and **Art → Water lilies**. Switch lists. Try **Prism warp**, then **Off**.
-2. Choose **+ → Subtasks**. Enter `Plan dinner: choose a menu, invite Sam, buy groceries`. Check the parent and three steps in Review, then save. Open the parent again and check the steps.
+2. Choose **+ → Add task → Subtasks**. Enter `Plan dinner: choose a menu, invite Sam, buy groceries`. Check the parent and three steps in Review, then save. Open the parent again and check the steps.
 3. Open the board. Hold a card’s title until it lifts and drag it to **Blocked** at the top. Return to the list to verify the new status.
 4. In 1.5 or later, give a task a 45-minute estimate and a due date of tomorrow. Open **… → Activity → Week ahead**. Tap tomorrow, select the task and log 20 minutes. Return to the day and check that the remaining estimate fell to 25 minutes. Tasks without an estimate have a separate count.
 

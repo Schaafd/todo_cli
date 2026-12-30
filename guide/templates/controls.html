@@ -1,20 +1,21 @@
 {# The coordinates refer to the 639 × 1390 in-app Today screenshot. #}
 {% set controls = [
-  ('list', 'List title', 'Switch lists or projects.', 179,250,286,107, '#pick-the-right-list', 'Compare lists'),
-  ('speak', 'Microphone', 'Speak a task or start a timer.', 363,101,84,84, 'widgets.html#speak-a-task-or-a-timer', 'Try a voice command'),
-  ('music', 'Music note', 'Play or pause. Slash means off.', 445,101,84,84, 'music.html', 'Mix music and nature'),
-  ('more', 'More (…)', 'Open settings and sync.', 526,101,84,84, 'icloud.html', 'Set up iCloud Drive'),
-  ('progress', 'Progress ring', 'Review your activity.', 21,651,278,94, 'activity.html', 'Read your week'),
-  ('planner', 'Calendar', 'Reschedule past-due tasks.', 377,653,80,86, 'planning.html#reschedule-all-overdue-tasks', 'Plan overdue work'),
-  ('board', 'Board', 'Switch to cards with Plus.', 453,651,92,94, 'organize.html#move-cards-on-a-board', 'Try a board'),
-  ('sliders', 'Sliders', 'Sort, filter or select.', 536,651,88,94, '#sort-filter-or-select-several', 'Work with several tasks'),
+  ('portals', 'Portals', 'Choose a list or project.', 17,98,176,90, '#pick-the-right-list', 'Compare lists'),
+  ('music', 'Music note', 'Play or pause. Slash means off.', 453,103,81,81, 'music.html', 'Mix music and nature'),
+  ('more', 'More (…)', 'Open settings and sync.', 525,103,81,81, 'icloud.html', 'Set up iCloud Drive'),
+  ('progress', 'Progress or count', 'Review your activity.', 24,653,262,86, 'activity.html', 'Read your week'),
+  ('planner', 'Overdue', 'Plan late tasks across projects.', 358,656,144,82, 'planning.html#reschedule-all-overdue-tasks', 'Plan overdue work'),
+  ('view', 'View', 'Sort, filter, select or open a Plus board.', 500,656,115,82, '#sort-filter-or-select-several', 'Change the list'),
   ('finish', 'Task circle', 'Complete or reopen.', 16,740,86,87, '#keep-completed-tasks-in-today', 'Keep checkmarks in Today'),
-  ('tools', 'Dock', 'Find Focus or Terminal.', 17,1210,472,129, 'focus.html', 'Start a timer'),
-  ('new', 'Add (+)', 'Capture one task or many.', 499,1211,124,125, 'capture.html', 'Write a task in one line')
+  ('search', 'Search', 'Find a task or save a filter.', 44,1220,104,108, 'search.html', 'Find a task'),
+  ('focus', 'Focus', 'Start a timer.', 155,1220,102,108, 'focus.html', 'Try a focus session'),
+  ('terminal', 'Terminal', 'Switch to commands.', 261,1220,108,108, 'commands.html', 'Learn the commands'),
+  ('speak', 'Speak', 'Dictate a task or start a timer.', 373,1220,103,108, 'widgets.html#speak-a-task-or-a-timer', 'Try a voice command'),
+  ('new', 'Add (+)', 'Tap for one. Hold for more options.', 500,1215,120,116, 'capture.html', 'Write a task in one line')
 ] %}
 <figure class="control-demo">
   <a class="device" data-zoom href="media/Today.jpg" aria-label="Enlarge the Today screen with the selected control highlighted">
-    <img src="media/Today.jpg" width="639" height="1390" alt="Today in Calm. The microphone, slashed music note and More menu sit above the list title. Progress, rescheduling, board and sort sit above tasks. The dock and Add button are below.">
+    <img src="media/Today.jpg" width="639" height="1390" alt="Today in Calm. Portals, music and More sit at the top. The task count, Overdue and View are above the list. Search, Focus, Terminal, Speak and Add are along the bottom.">
     <svg class="js-only" viewBox="0 0 639 1390" aria-hidden="true" fill="none" stroke="#ffb268" stroke-width="9">
       {% for key, title, hint, x, y, w, h, href, action in controls %}
       <rect data-spot="{{ key }}" x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" rx="{{ 42 if w > 138 else 64 }}"{% if not loop.first %} hidden{% endif %}/>

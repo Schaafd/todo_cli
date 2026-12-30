@@ -4,7 +4,13 @@ Open **Portals** or tap the list heading in Calm. Choose **Lists** to change wha
 
 ## Find the controls
 
-In Calm, tap the **microphone** to [speak a task or a timer](widgets.md#speak-a-task-or-a-timer). The **music note** controls playback. A slash through the note means it’s off. Tap **…** for settings and sync. Above the tasks, look for the progress ring on the left and the board and sliders on the right. A calendar with a small clock appears when there’s [overdue work to reschedule](planning.md#reschedule-all-overdue-tasks) and enough room. The bottom dock opens Portals, Search, Focus and Terminal. Tap **+** beside it for quick entry.
+In Calm, choose **Portals** at the top left to switch lists or projects. The **music note** plays or pauses your soundscape. A slash means it’s off. Choose **…** for settings, sync and more.
+
+- **Add or speak.** Tap **+** to type. The microphone beside it lets you [speak a task or start a timer](widgets.md#speak-a-task-or-a-timer). Search, Focus and Terminal share the bottom bar.
+- **Change the list.** Tap **View** above the tasks to sort, filter, select several or [open a board](organize.md#move-cards-on-a-board). On a narrow screen, look for the sliders.
+- **Review the day.** Tap the task count or progress ring for [Activity](activity.md). When something is late, the overdue button opens the [planner](planning.md#reschedule-all-overdue-tasks). It includes missed times today across projects. On a small screen, look for the calendar with a clock.
+
+Still seeing the previous layout? Look for the microphone at the top, Portals at the bottom, and the board and sliders above your tasks.
 
 ## Move the list to the right or left
 
@@ -31,7 +37,7 @@ Each task has a single home project. It can show up in several lists. Pinning a 
 | Archived | Items you set aside with Archive. |
 | All tasks | Every status, including archived items. Project and search filters still apply. |
 
-With a keyboard, [keys 1 through 9](keyboard.md#jump-to-a-list) open the first nine views. Tap the progress ring for [Activity](activity.md).
+With a keyboard, [keys 1 through 9](keyboard.md#jump-to-a-list) open the first nine views.
 
 ## Work across projects
 
@@ -41,15 +47,15 @@ Open **Portals → Projects** to see each project’s open count. Tap a project.
 
 ## Keep completed tasks in Today
 
-Tap the sliders above the Today list and turn on **Keep completed in Today**. A task completed today qualifies even if it was overdue, undated or checked off on a synced device. The open count still reflects what’s left. At local midnight, yesterday’s checkmarks leave Today. Your history stays in **Completed**.
+In Today, choose **View → Keep completed in Today**. A task completed today qualifies even if it was overdue, undated or checked off on a synced device. The open count still reflects what’s left. At local midnight, yesterday’s checkmarks leave Today. Your history stays in **Completed**.
 
 Tap the check to reopen a task. If its due day is different, look for it in **All open**. On a [board](organize.md#move-cards-on-a-board), finished cards move into **Done**.
 
 ## Sort, filter or select several
 
-Use the sliders next to the progress ring. Choose **Sort by** for Agenda, Priority, ID, Title or Manual. Try **Manual** to [rearrange tasks](organize.md#put-tasks-in-order). Use **Filter** to [search](search.md) within a list.
+Choose **View → Sort by** for Agenda, Priority, ID, Title or Manual. Try **Manual** to [rearrange tasks](organize.md#put-tasks-in-order). Use **Filter** to [search](search.md) within a list.
 
-Choose **Select tasks** and tap the rows you want. **All** selects the visible results. Check the count before applying a change. **Cancel** clears the selection.
+Choose **View → Select tasks** and tap the rows you want. **All** selects the visible results. Check the count before applying a change. **Cancel** clears the selection.
 
 ## Find something missing
 

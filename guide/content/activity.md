@@ -1,6 +1,6 @@
 # Activity and Week ahead
 
-Tap the progress ring above your tasks or choose **… → Activity**. In Terminal, type `info`. The heading tells you whether you’re looking at one project or all projects.
+Tap the task count or progress ring above your tasks or choose **… → Activity**. In Terminal, type `info`. The heading tells you whether you’re looking at one project or all projects.
 
 ## Read your week
 

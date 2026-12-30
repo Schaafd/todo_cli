@@ -36,7 +36,7 @@ Already have a workspace? [Check which folder to use](mac.md#choose-a-workspace)
 
 1. Open [Task Zen](install.md) on iPhone, Duo, iPad or Mac. If you see a numbered list, tap **calm** to return to the landscape.
 2. Tap the list title or **Portals**, then **Lists → Today**. If a project is open, use the **Across projects** section. [See the controls on an iPhone](lists.md#find-the-controls).
-3. Choose **+** or press **⇧⌘N** on Mac. Select **Single** and leave **Recognize fields** on. Type the line below.
+3. Choose **+** or press **⇧⌘N** on Mac. Quick Add starts with one task. Leave **Recognize fields** on. Type the line below.
 
 ~~~capture
 Choose a trail #daytrip due today est:20m
@@ -48,7 +48,7 @@ Check the preview. **Choose a trail** is the title. The task belongs to the **da
 
 ## Make a change
 
-Tap the title, add a note such as “Find a loop near the lake” and tap **Save**. Touch and hold the row for **Details**, **Focus on this** and other actions. The circle next to the title is for finishing work.
+Tap the title, expand **Additional notes**, write “Find a loop near the lake” and tap **Save**. Touch and hold the row for **Details**, **Focus on this** and other actions. The circle next to the title is for finishing work.
 
 Tap **Portals → Projects**, then open **daytrip**. The note you wrote in Today is here, too. A project holds the task. A list, like Today, shows tasks that meet a condition.
 
@@ -68,7 +68,7 @@ Close the details and tap **calm**. You can switch modes whenever you like. The 
 
 1. Tap the circle by **Choose a trail**. A check appears, a line crosses the title and the row briefly stays visible. In Terminal, tap the brackets.
 2. Tap **Undo** on the message, or choose **… → Undo** before another change. The task reopens.
-3. Want to keep the checkmarks? Open **Today**, tap the sliders by the progress ring and enable **Keep completed in Today**. Finish the task again. It will stay until local midnight.
+3. Want to keep the checkmarks? Open **Today**, choose **View → Keep completed in Today** and turn it on. Finish the task again. It will stay until local midnight.
 
 To reopen it later, go to **Portals → Lists → Completed** and tap the check. You can also [try different effects and sounds for one row](effects.md#try-it-here).
 

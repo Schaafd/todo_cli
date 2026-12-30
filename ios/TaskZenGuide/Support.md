@@ -16,7 +16,7 @@ You can also [report a bug publicly on GitHub](https://github.com/Schaafd/todo_c
 
 ## Where did my task go?
 
-Tap the list heading and choose **All tasks**. Clear the search and project filters. Look in **Completed** if you checked it off. Tap its circle to reopen it. In **Today**, open the sliders and turn on **Keep completed in Today** to keep finished work visible until midnight.
+Tap the list heading and choose **All tasks**. Clear the search and project filters. Look in **Completed** if you checked it off. Tap its circle to reopen it. In **Today**, open **View** (or the sliders) and turn on **Keep completed in Today** to keep finished work visible until midnight.
 
 **… → Undo** reverses your last edit, including a batch or file import. For a larger recovery, see [Restore a workspace](README.md#recover-a-workspace).
 

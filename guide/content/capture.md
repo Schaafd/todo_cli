@@ -1,6 +1,10 @@
 # Add tasks and reminders
 
-Use **+ → Single** to write a task the way you’d say it. A preview separates the title, project, due time and alert. You can correct any surprises before you tap **Add**.
+Tap **+** and write a task the way you’d say it. Quick Add starts with a single task. A preview separates the title, project, due time and alert. You can correct any surprises before you tap **Add**.
+
+Use **Today** or **Tomorrow** to change the due date. Tap **…** by the date buttons for a project, priority, pin or estimate. If space is tight, **Add fields** holds those options and the dates.
+
+Choose [Full editor](#open-the-full-editor) to keep working on the same draft. If you tap **Cancel** after typing, choose **Keep editing** to go back or **Discard draft** to clear it.
 
 Prefer to decide on a date later? Save the task, then choose [Find a day](planning.md#find-a-day-for-one-task) in its editor. You can also [format the title and attach a photo](writing.md).
 
@@ -62,11 +66,21 @@ Send proofs #studio @print due Friday ~high est:20m [pin]
 | `est:20m` | Estimate 20 minutes. `est:2h` and `energy:low` are useful for [planning](activity.md). |
 | `[pin]` | Include this task in Pinned while it’s open. |
 
-Tap the saved title to edit the description, additional notes, tags, contexts, URL, time estimate or priority. Separate names with commas. Use **Planning → Repeat** for daily, weekdays, weekly, monthly or yearly repeats. Completing a Task Zen repeat creates the next occurrence. Keep a repeating schedule in one place to avoid copies in Reminders.
+## Open the full editor
+
+Tap **+ → Full editor** to continue a draft, or hold **+** and choose **Full editor** to start there. Tap a saved title for the description, project, dates, reminders and priority. Other fields open in groups. If a group has saved information, it opens automatically.
+
+- **Tags, people & estimate** holds tags, contexts, assignees and estimates. Separate names with commas.
+- **Additional notes** keeps extra details separate from the description.
+- **Dependencies** lets a task [wait for another task](organize.md#wait-for-another-task).
+- **Location, URL & archive** holds the place, a web address and the archive switch.
+- **Planning, repeats & time → Repeat** sets daily, weekday, weekly, monthly or yearly schedules.
+
+Completing a Task Zen repeat creates the next occurrence. Keep a repeating schedule in one place to avoid copies in Reminders.
 
 ## Turn a note into tasks
 
-1. Tap **+ → Multiple**. Paste a checklist, one line per item. You can also separate items with semicolons or use a phrase like the one below.
+1. Choose **+ → Add task → Multiple**. You can also hold **+** and choose **Add multiple tasks**. Paste a checklist, one line per item. You can also separate items with semicolons or use a phrase like the one below.
 2. Tap **Review**. Check the split and dates. Edit each title or use **…** to reorder or remove a row. **Back** returns the edited lines to the input.
 3. Tap **Add** with the count. One **Undo** reverses that batch. Split longer lists into groups of up to 100.
 

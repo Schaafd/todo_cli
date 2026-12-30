@@ -25,4 +25,4 @@ The end alert leaves out the task’s title. Music has its [own timer](music.md#
 
 Choose **End session → Log whole minutes** to keep the time already spent. For instance, 8 minutes and 45 seconds adds 8 minutes. Choose **Discard time** to keep it out of your totals.
 
-After the timer finishes, open Task Zen and tap the progress ring for **Activity**. Look under **Focus on this device** for finished sessions and Open focus time. Open a task’s **Planning → Minutes spent** to check its logged time. That number can sync to your Mac with the task. The running timer stays on the device where you started it.
+After the timer finishes, open Task Zen and tap the task count or progress ring for **Activity**. Look under **Focus on this device** for finished sessions and Open focus time. Open a task’s **Planning → Minutes spent** to check its logged time. That number can sync to your Mac with the task. The running timer stays on the device where you started it.

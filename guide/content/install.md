@@ -42,7 +42,7 @@ Missing a plan or pack? Open **Settings → Task Zen Plus → Restore Purchases*
 
 You can try the update without changing any of your tasks.
 
-1. On iPhone or iPad, hold the [Task Zen app icon](widgets.md#hold-the-app-icon) and choose **Open Today**. On Mac, close any open editor and press **2** for Today. In Calm, look for the microphone and music note in the top corner. A slash means soundscapes are off.
+1. On iPhone or iPad, hold the [Task Zen app icon](widgets.md#hold-the-app-icon) and choose **Open Today**. On Mac, close any open editor and press **2** for Today. In Calm, look for the microphone beside **+** and the music note at the top. A slash means soundscapes are off.
 2. Switch between **Terminal** and **Calm**. Choose a different [portal animation](scenes.md#preview-a-portal) or turn it off in Settings.
 3. In **Settings → Task effects**, select **Done**, **Delete** or **Blocked**. Try **Preview** to see the effect on a sample row. The [interactive example here](effects.md#try-it-here) works even before you install.
 4. Find **Settings → Replay welcome** to see the tour. Existing installations skip it on launch. You can [stay on the free plan](plus.md#compare-features).
