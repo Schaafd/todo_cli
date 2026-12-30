@@ -161,9 +161,7 @@ templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 def ensure_backup_dir(storage: Optional[Storage] = None) -> Path:
     """Respect the currently selected CLI or Task Zen profile, including reloads."""
-    folder = (storage.config if storage is not None else get_config()).get_backup_path()
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder
+    return (storage if storage is not None else Storage(get_config())).backup_directory()
 
 
 def sanitize_backup_filename(filename: str) -> str:

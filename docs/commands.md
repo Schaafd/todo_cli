@@ -203,6 +203,8 @@ Use the complete filename from `backup list` if several backups match. Preview f
 
 `todo backup clean --keep 10 --dry-run` previews removal of old snapshots. Omit `--dry-run` only after reviewing the list. `backup auto-setup` prints scheduling guidance. No scheduler runs at startup.
 
+If a folder or snapshot changes during confirmation, reopen the workspace, run `todo backup list` and preview again. A safety copy must fit the 64 MiB restore limit. The terminal tries compact JSON before stopping an oversized restore. If you see a duplicate task ID, use `todo doctor validate` to locate it. Keep a separate copy of the original project files before repairing them.
+
 Run `todo info` to confirm the active profile, data directory and number of projects. Use `todo doctor validate` to inspect data and `todo doctor stats` for counts and paths. `todo doctor fix-datetimes` reports potential repairs. Review a backup before applying `--fix`.
 
 ## Other commands

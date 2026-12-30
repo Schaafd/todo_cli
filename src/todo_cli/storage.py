@@ -388,6 +388,7 @@ class Storage:
         self._folders: tuple[tuple[int, int], ...] | None = None
         self._ensure_directories()
         self._folders = self._check_paths()
+        self._backup_info = self.config.get_backup_path().lstat()
 
     @contextmanager
     def transaction(self):
@@ -580,6 +581,17 @@ class Storage:
                 suggestion="Check file permissions and try again.",
             ) from e
 
+    def backup_directory(self) -> Path:
+        """Keep backups in the folder opened for this profile, even across a long export."""
+        folder = self.config.get_backup_path()
+        try:
+            info = require_directory(folder)
+        except (OSError, ValueError) as error:
+            raise StorageError("Cannot safely access the backup folder.") from error
+        if info is None or not os.path.samestat(info, self._backup_info):
+            raise StorageError("The backup folder changed. Reopen this workspace and try again.")
+        return folder
+
     def backup_project(self, project_name: str, backup_path: Optional[Path] = None) -> bool:
         """Create a backup of a project file."""
         project_name = validate_project_name(project_name)
@@ -589,15 +601,21 @@ class Storage:
         if data is None:
             return False
         try:
+            automatic = backup_path is None
             if backup_path is None:
                 timestamp = now_utc().strftime("%Y-%m-%d_%H-%M-%S-%f")
-                backup_path = self.config.get_backup_path(timestamp) / f"{project_name}.md"
+                backup_path = self.backup_directory() / timestamp / f"{project_name}.md"
             require_directory(backup_path.parent)
             require_regular(backup_path, missing=True)
             if backup_path.resolve() == project_path.resolve():
                 raise ValueError("Choose a different destination for the backup.")
             backup_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if automatic:
+                self.backup_directory()
             write_bytes_atomic(backup_path, data)
+            if automatic:
+                # A successful copy can authorize deletion of its source.
+                self.backup_directory()
             return True
         except Exception as e:
             raise StorageError(

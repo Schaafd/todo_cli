@@ -20,6 +20,7 @@ from todo_cli.web.server import (
     sanitize_backup_filename,
 )
 from todo_cli.config import ConfigModel
+from todo_cli.core.errors import StorageError
 from todo_cli.domain.project import Project
 from todo_cli.storage import Storage
 from todo_cli.domain.todo import Todo
@@ -217,3 +218,12 @@ def test_snapshots_reject_links_and_handle_malformed_metadata(backup_dir):
         assert client.post("/api/backups/damaged.json/restore").status_code == 400
     assert Storage(server.get_config()).list_projects() == []
 
+
+
+def test_backup_listing_is_bound_to_the_open_profile(backup_dir):
+    storage = Storage(server.get_config())
+    backup_dir.rename(backup_dir.with_name("previous"))
+    backup_dir.mkdir()
+    (backup_dir / "unrelated.json").write_text("{}")
+    with pytest.raises(StorageError, match="changed"):
+        list_backup_files(storage)

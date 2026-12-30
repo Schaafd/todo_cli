@@ -217,3 +217,78 @@ def test_project_backups_refuse_linked_destinations(tmp_path):
         storage.backup_project("inbox", destination)
     assert destination.is_symlink()
     assert target.read_text() == "untouched"
+
+
+@pytest.mark.parametrize("action", ["project", "snapshot"])
+def test_backup_never_writes_into_a_replaced_destination(tmp_path, monkeypatch, action):
+    from todo_cli.application import backups
+
+    storage = Storage(ConfigModel(data_dir=str(tmp_path / "data")))
+    storage.save_project(Project("inbox"), [Todo(1, "Keep this local")])
+    folder = storage.config.get_backup_path()
+
+    def replace_folder():
+        folder.rename(tmp_path / "original")
+        folder.mkdir()
+
+    if action == "project":
+        replace_folder()
+        with pytest.raises(StorageError, match="changed"):
+            storage.delete_project("inbox")
+    else:
+        build = backups.build_backup_payload
+
+        def moved(*args):
+            snapshot = build(*args)
+            replace_folder()
+            return snapshot
+
+        monkeypatch.setattr(backups, "build_backup_payload", moved)
+        with pytest.raises(StorageError, match="changed"):
+            with storage.transaction():
+                backups.save_snapshot(storage, "manual")
+    assert not list(folder.iterdir())
+    assert storage.config.get_project_path("inbox").is_file()
+
+
+def test_safety_copy_must_fit_restore_budget_before_changing_any_project(tmp_path, monkeypatch):
+    from todo_cli.application import backups
+
+    storage = Storage(ConfigModel(data_dir=str(tmp_path / "data")))
+    storage.save_project(Project("inbox"), [Todo(1, "Original 🌊")])
+    source = storage.config.get_project_path("inbox")
+    original = source.read_bytes()
+    monkeypatch.setattr(backups, "WORKSPACE_BYTES", 100)
+    with pytest.raises(StorageError, match="too large"):
+        backups.restore_snapshot(storage, {"inbox": (Project("inbox"), [Todo(1, "New")])})
+    assert source.read_bytes() == original
+    assert not list(storage.config.get_backup_path().iterdir())
+
+
+def test_backup_with_duplicate_ids_is_not_reported_as_recoverable(tmp_path):
+    from todo_cli.application import backups
+
+    storage = Storage(ConfigModel(data_dir=str(tmp_path / "data")))
+    for name in ("home", "studio"):
+        storage.save_project(Project(name), [Todo(1, "Two different rows", project=name)])
+    with pytest.raises(StorageError, match="Duplicate"):
+        with storage.transaction():
+            backups.save_snapshot(storage, "manual")
+    assert not list(storage.config.get_backup_path().iterdir())
+
+
+def test_compact_copy_is_used_if_readable_and_full_format_exceeds_limit(tmp_path, monkeypatch):
+    import json
+
+    from todo_cli.application import backups
+
+    storage = Storage(ConfigModel(data_dir=str(tmp_path / "data")))
+    storage.save_project(Project("inbox"), [Todo(1, "Original 🌊")])
+    payload = backups.build_backup_payload(storage)
+    monkeypatch.setattr(backups, "build_backup_payload", lambda *_: payload)
+    size = len(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode())
+    monkeypatch.setattr(backups, "WORKSPACE_BYTES", size)
+    with storage.transaction():
+        path = backups.save_snapshot(storage, "manual")
+    assert path.stat().st_size == size
+    assert backups.read_backup(path)["inbox"][1][0].text == "Original 🌊"

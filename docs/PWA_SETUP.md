@@ -30,6 +30,8 @@ Choose **Refresh backups** to see new files. To restore, choose **Restore** next
 
 Restoring replaces the projects in the selected file, keeps unrelated projects and resets undo history. The app checks every record before any change, then saves the current projects under a name ending in `pre_restore_safety.json`. Use that safety copy to undo a restore. For a preview in the terminal, use `todo backup restore FILENAME --dry-run`.
 
+If the backup folder changed, check the path and refresh the page before trying again. The web app stops a restore if the safety copy exceeds 64 MiB or contains duplicate task IDs. See [backup and recovery](commands.md#back-up-and-restore) for checks you can run in the terminal.
+
 Older web versions always wrote to `~/.todo/backups`. If a snapshot appears to be missing after updating, check that folder. Verify which profile it belongs to before copying it to another profile’s backup directory. The update leaves existing snapshots in place.
 
 ## Verify changes

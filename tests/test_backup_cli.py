@@ -82,3 +82,58 @@ def test_backup_paths_and_cleanup_have_a_narrow_scope(backup):
     assert call("backup", "create", "--name", "../../outside").exit_code != 0
     assert call("backup", "clean", "--keep", "-1").exit_code != 0
     assert "unrelated" not in call("backup", "clean", "--dry-run", "--keep", "0").output
+
+
+@pytest.mark.parametrize("change", ["folder", "file", "contents"])
+def test_cleanup_rejects_replacements_while_confirming(backup, monkeypatch, change):
+    call, _data, directory = backup
+    assert call("backup", "create", "--name", "second").exit_code == 0
+    target = next(directory.glob("*trial.json"))
+
+    def confirm(_question):
+        if change == "folder":
+            directory.rename(directory.with_name("old-backups"))
+            directory.mkdir()
+        elif change == "file":
+            target.rename(directory / "old-copy")
+        target.write_text("Unrelated data")
+        return True
+
+    monkeypatch.setattr("click.confirm", confirm)
+    result = call("backup", "clean", "--keep", "0")
+    assert result.exit_code != 0 and "changed" in result.output.lower(), result.output
+    assert target.read_text() == "Unrelated data"
+    if change != "folder":
+        assert len(list(directory.glob("*second.json"))) == 1
+
+
+def test_restore_uses_the_workspace_that_was_previewed(backup, monkeypatch):
+    call, data, _backups = backup
+    project = data / "projects" / "home.md"
+
+    def confirm(_question):
+        project.parent.rename(data / "previous")
+        project.parent.mkdir()
+        return True
+
+    monkeypatch.setattr("click.confirm", confirm)
+    result = call("backup", "restore", "trial")
+    assert result.exit_code != 0 and "changed" in result.output.lower(), result.output
+    assert not list(project.parent.iterdir())
+
+
+@pytest.mark.parametrize("portable", [False, True])
+def test_cleanup_deletes_only_confirmed_older_snapshots(backup, monkeypatch, portable):
+    call, _data, directory = backup
+    assert call("backup", "create", "--name", "second").exit_code == 0
+    protected = next(directory.glob("*second.json"))
+    original = protected.read_bytes()
+    (directory / "unrelated.json").write_text("{}")
+    if portable:
+        monkeypatch.setattr("os.supports_dir_fd", set())
+    monkeypatch.setattr("click.confirm", lambda *_: True)
+    result = call("backup", "clean", "--keep", "1")
+    assert result.exit_code == 0 and "Deleted 1" in result.output, result.output
+    assert not list(directory.glob("*trial.json"))
+    assert protected.read_bytes() == original
+    assert (directory / "unrelated.json").read_text() == "{}"

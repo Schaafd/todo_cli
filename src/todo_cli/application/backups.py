@@ -10,7 +10,7 @@ from ..core.errors import StorageError, TodoCliError, ValidationError
 from ..domain import Project, Todo
 from ..safe_files import WORKSPACE_BYTES, read_regular
 from ..services.operation_history import OperationHistory
-from ..storage import Storage, write_text_atomic
+from ..storage import Storage, write_bytes_atomic
 from ..utils.datetime import now_utc
 from ..validation import validate_project_name, validate_task_text, validate_todo_id
 
@@ -32,8 +32,13 @@ def build_backup_payload(storage: Storage, kind: str = "manual") -> dict[str, An
     """Read every project under the caller's write lock or fail without a partial backup."""
     stamp = now_utc()
     projects = {}
+    ids: set[int] = set()
     for project_name in storage.list_projects():
         project, tasks = storage.load_project(project_name)
+        for task in tasks:
+            if task.id in ids:
+                raise StorageError(f"Duplicate task ID {task.id}. Resolve it before creating a restorable backup.")
+            ids.add(task.id)
         projects[project_name] = {"project": project.to_dict(), "todos": [task.to_dict() for task in tasks]}
     return {
         "projects": projects,
@@ -54,11 +59,20 @@ def save_snapshot(storage: Storage, kind: str, name: str | None = None) -> Path:
     filename = f"{now_utc():%Y%m%d_%H%M%S_%f}_{kind}{suffix}.json"
     if not filename.isprintable() or "/" in filename or "\\" in filename:
         raise ValidationError("Choose a file name without folders or control characters.")
-    path = storage.config.get_backup_path() / filename
+    storage.backup_directory()
+    payload = build_backup_payload(storage, kind)
+    # The reader enforces a byte budget. A safety snapshot that exceeds it
+    # cannot be used to recover from a restore, even if the write succeeded.
+    encoded = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+    if len(encoded) > WORKSPACE_BYTES:
+        encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        if len(encoded) > WORKSPACE_BYTES:
+            raise StorageError("This snapshot is too large to restore. No task files were changed.")
+    path = storage.backup_directory() / filename
     if path.is_symlink() or path.exists():
         raise StorageError(f"Backup already exists: {path.name}")
-    payload = build_backup_payload(storage, kind)
-    write_text_atomic(path, json.dumps(payload, ensure_ascii=False, indent=2))
+    write_bytes_atomic(path, encoded)
+    storage.backup_directory()
     return path
 
 
