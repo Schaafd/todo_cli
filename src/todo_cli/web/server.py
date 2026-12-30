@@ -11,12 +11,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Any, Union
 
-from fastapi import FastAPI, HTTPException, Request, Depends, status
+from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect, WebSocketException, status
+from starlette.requests import HTTPConnection
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from ..access import device_state
-from .privacy import LocalBrowserPolicy
+from .privacy import LocalBrowserPolicy, is_loopback, on_device
 from pydantic import BaseModel, Field, StrictInt
 import uvicorn
 
@@ -130,12 +131,21 @@ class ErrorResponse(BaseModel):
     instance: str
 
 
-def _workspace_access() -> None:
-    """Long-running servers must check the workspace boundary on each request."""
+_LOCAL_ONLY = "Task Zen workspaces can only be served on localhost."
+
+
+def _workspace_access(connection: HTTPConnection) -> None:
+    """A reload may change the active profile without changing the listening address."""
+    local = on_device(connection)
     try:
-        access.check_workspace_path(Path(get_config().data_dir))
+        config = get_config()
+        access.check_workspace_path(Path(config.data_dir))
+        if not local and access.uses_private_profile(config):
+            raise ValidationError(_LOCAL_ONLY)
     except ValidationError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
+        if connection.scope["type"] == "websocket":
+            raise WebSocketException(code=1008) from exc
+        raise HTTPException(status_code=403, detail=str(exc) if local else _LOCAL_ONLY) from exc
 
 
 # Initialize FastAPI app
@@ -1112,48 +1122,61 @@ async def get_my_activity_api(user_id: str, limit: int = 50):
 
 
 # WebSocket endpoint for real-time updates
-from fastapi import WebSocket, WebSocketDisconnect
+class _WorkspaceUpdates:
+    """Recheck before server-initiated updates, even when the client is idle."""
+
+    def __init__(self, websocket: WebSocket):
+        self.websocket = websocket
+
+    async def send_text(self, message: str) -> None:
+        try:
+            _workspace_access(self.websocket)
+        except WebSocketException as exc:
+            await self.websocket.close(code=exc.code)
+            raise
+        await self.websocket.send_text(message)
 
 
 @app.websocket("/ws/{user_id}")
 async def websocket_endpoint(websocket: WebSocket, user_id: str):
     """WebSocket endpoint for real-time collaboration updates."""
+    if not user_id.isprintable():
+        raise WebSocketException(code=1008)
     await websocket.accept()
-    username = user_id  # simplified; a real app would look up username
-    connection_id = await realtime_manager.connect(websocket, user_id, username)
+    connection_id = await realtime_manager.connect(_WorkspaceUpdates(websocket), user_id, user_id)
     try:
         while True:
-            data = await websocket.receive_text()
-            try:
-                _workspace_access()
-            except HTTPException:
-                await websocket.close(code=1008)
+            frame = await websocket.receive()
+            if frame["type"] == "websocket.disconnect":
                 break
+            _workspace_access(websocket)
+            data = frame.get("text")
+            if not data:
+                continue
             try:
                 msg = json.loads(data)
-            except json.JSONDecodeError:
+            except (ValueError, RecursionError):
                 continue
             if not isinstance(msg, dict):
                 continue
             action = msg.get("action")
-            if action == "subscribe":
+            if action == "ping":
+                await websocket.send_json({"type": "pong"})
+            elif action in ("subscribe", "unsubscribe"):
                 project_id = msg.get("project_id")
-                if project_id:
-                    await realtime_manager.subscribe_project(connection_id, project_id)
-                    await websocket.send_text(json.dumps({
-                        "type": "subscribed",
-                        "project_id": project_id,
-                    }))
-            elif action == "unsubscribe":
-                project_id = msg.get("project_id")
-                if project_id:
-                    await realtime_manager.unsubscribe_project(connection_id, project_id)
-                    await websocket.send_text(json.dumps({
-                        "type": "unsubscribed",
-                        "project_id": project_id,
-                    }))
-            elif action == "ping":
-                await websocket.send_text(json.dumps({"type": "pong"}))
+                # Keep numeric IDs in replies, but use the service's string keys.
+                if type(project_id) not in (str, int) or not project_id:
+                    continue
+                key = str(project_id)
+                if not key.strip() or not key.isprintable():
+                    continue
+                if action == "subscribe":
+                    await realtime_manager.subscribe_project(connection_id, key)
+                    reply = "subscribed"
+                else:
+                    await realtime_manager.unsubscribe_project(connection_id, key)
+                    reply = "unsubscribed"
+                await websocket.send_json({"type": reply, "project_id": project_id})
     except WebSocketDisconnect:
         pass
     finally:
@@ -1231,6 +1254,8 @@ def _load_web_app() -> FastAPI:
 
 def start_server(host: str = "127.0.0.1", port: int = 8000, debug: bool = False):
     """Start against the selected profile, including in reload workers."""
+    if not is_loopback(host) and access.uses_private_profile(get_config()):
+        raise ValidationError(_LOCAL_ONLY)
     if not debug:
         uvicorn.run(app, host=host, port=port)
         return

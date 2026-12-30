@@ -27,7 +27,7 @@ def shared_profile(isolated_cli_config):
 
     app.dependency_overrides[get_todo_storage] = lambda: storage
     try:
-        with TestClient(app) as client:
+        with TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 51000)) as client:
             yield run, client, storage
     finally:
         app.dependency_overrides.pop(get_todo_storage, None)
@@ -178,11 +178,12 @@ def test_web_requests_are_same_origin_and_private(shared_profile):
     assert client.get("/api/tasks").headers["cache-control"] == "no-store"
     assert client.get("/health").headers["cache-control"] == "no-store"
     assert client.get("/").headers["x-frame-options"] == "DENY"
-    assert client.get("/api/tasks", headers={"Origin": "http://testserver"}).status_code == 200
+    assert client.get("/api/tasks", headers={"Origin": "http://127.0.0.1:8000"}).status_code == 200
     assert client.get("/api/tasks", headers={"Origin": "https://example.org"}).status_code == 403
     assert client.get("/api/tasks", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
     assert client.get("/", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 200
     assert client.post("/api/backups", headers={"Origin": "null"}).status_code == 403
+    assert client.get("/api/tasks", headers={"Host": "example.org"}).status_code == 403
     assert client.get("/api/backups").json() == []
 
 
@@ -232,3 +233,119 @@ def test_local_web_cli_refuses_accidental_public_binding(shared_profile, monkeyp
     monkeypatch.setattr(server, "start_server", lambda **kw: pytest.fail("Allowed network exposure"))
     result = CliRunner().invoke(main, ["web", "start", "--host", "0.0.0.0"])
     assert result.exit_code != 0 and "--allow-lan" in result.output
+
+
+@pytest.mark.parametrize("private", ["task_zen", "icloud"])
+@pytest.mark.parametrize("address,peer", [
+    ("192.0.2.10", "127.0.0.1"),
+    ("127.0.0.1", "192.0.2.10"),
+    ("192.0.2.10", "192.0.2.11"),
+])
+def test_private_workspace_stays_on_device_after_web_reload(shared_profile, monkeypatch, private, address, peer):
+    """Exercise the ASGI boundary in memory. No real sockets or iCloud files."""
+    from starlette.websockets import WebSocketDisconnect
+    from todo_cli.web import server
+
+    run, local, storage = shared_profile
+    run("quick", "Sample draft")
+    profile = storage.config
+    monkeypatch.setattr(server, "get_config", lambda: profile)
+    with TestClient(app, base_url=f"http://{address}:8000", client=(peer, 51000)) as other:
+        # Standalone LAN sharing still works until the active profile changes.
+        assert other.get("/api/tasks").status_code == 200
+        with other.websocket_connect(f"ws://{address}:8000/ws/example") as stream:
+            stream.send_json({"action": "ping"})
+            assert stream.receive_json() == {"type": "pong"}
+            if private == "task_zen":
+                profile.task_zen = True
+            else:
+                monkeypatch.setattr("todo_cli.access.in_icloud", lambda _: True)
+            stream.send_json({"action": "ping"})
+            with pytest.raises(WebSocketDisconnect) as closed:
+                stream.receive_json()
+            assert closed.value.code == 1008
+        for response in (other.get("/api/tasks"), other.post("/api/tasks", json={"title": "Wrong device"})):
+            assert response.status_code == 403
+            assert "Sample draft" not in response.text and str(profile.data_dir) not in response.text
+        with pytest.raises(WebSocketDisconnect) as refused, other.websocket_connect(f"ws://{address}:8000/ws/example"):
+            pytest.fail("A new connection should also be refused")
+        assert refused.value.code == 1008
+        assert local.get("/api/tasks").status_code == 200
+        with local.websocket_connect("ws://127.0.0.1:8000/ws/example") as stream:
+            stream.send_json({"action": "ping"})
+            assert stream.receive_json() == {"type": "pong"}
+        assert [item.text for item in storage.get_all_todos()] == ["Sample draft"]
+
+
+def test_direct_web_start_keeps_the_private_profile_local(shared_profile, monkeypatch):
+    from todo_cli.core.errors import ValidationError
+    from todo_cli.web import server
+
+    profile = shared_profile[2].config
+    profile.task_zen = True
+    monkeypatch.setattr(server, "get_config", lambda: profile)
+    calls = []
+    monkeypatch.setattr(server.uvicorn, "run", lambda *_, **kwargs: calls.append(kwargs["host"]))
+    for host in ("localhost", "::1", "127.0.0.1"):
+        server.start_server(host=host)
+    for host in ("0.0.0.0", "::", "192.0.2.10"):
+        with pytest.raises(ValidationError, match="localhost"):
+            server.start_server(host=host)
+    assert calls == ["localhost", "::1", "127.0.0.1"]
+
+
+@pytest.mark.parametrize("delivery", ["user", "project"])
+def test_server_updates_cannot_follow_a_remote_client_into_a_private_profile(shared_profile, monkeypatch, delivery):
+    from starlette.websockets import WebSocketDisconnect
+    from todo_cli.web import server
+
+    profile = shared_profile[2].config
+    monkeypatch.setattr(server, "get_config", lambda: profile)
+    updates = server.realtime_manager
+    with TestClient(app, client=("192.0.2.10", 51000)) as remote, remote.websocket_connect("/ws/example") as stream:
+        stream.send_json({"action": "subscribe", "project_id": "garden"})
+        assert stream.receive_json() == {"type": "subscribed", "project_id": "garden"}
+        profile.task_zen = True
+        # No incoming ping to trigger a new access check.
+        if delivery == "user":
+            remote.portal.call(updates.send_to_user, "example", "update", {"title": "Private"})
+        else:
+            remote.portal.call(updates.broadcast_to_project, "garden", "update", {"title": "Private"})
+        with pytest.raises(WebSocketDisconnect) as closed:
+            stream.receive_json()
+        assert closed.value.code == 1008
+    assert "garden" not in updates.project_subscribers
+
+
+def test_local_workspace_rejects_unusable_subscriptions_without_losing_the_stream(shared_profile):
+    with shared_profile[1].websocket_connect("ws://127.0.0.1:8000/ws/example") as stream:
+        for action in ("subscribe", "unsubscribe"):
+            for bad in (["garden"], {"garden": 1}, "bad\nname"):
+                stream.send_json({"action": action, "project_id": bad})
+        stream.send_json({"action": "subscribe", "project_id": "garden"})
+        assert stream.receive_json() == {"type": "subscribed", "project_id": "garden"}
+        stream.send_json({"action": "unsubscribe", "project_id": "garden"})
+        assert stream.receive_json() == {"type": "unsubscribed", "project_id": "garden"}
+
+
+def test_local_stream_accepts_project_numbers_and_ignores_binary_frames(shared_profile):
+    with shared_profile[1].websocket_connect("ws://127.0.0.1:8000/ws/example") as stream:
+        stream.send_bytes(b"bad frame")
+        stream.send_text("{")
+        stream.send_json({"action": "subscribe", "project_id": 21})
+        stream.send_json({"action": "ping"})
+        assert stream.receive_json() == {"type": "subscribed", "project_id": 21}
+        assert stream.receive_json() == {"type": "pong"}
+
+
+def test_private_workspace_handles_ipv6_and_does_not_trust_forwarding_headers(shared_profile, monkeypatch):
+    from todo_cli.web import server
+    profile = shared_profile[2].config
+    profile.task_zen = True
+    monkeypatch.setattr(server, "get_config", lambda: profile)
+    with TestClient(app, base_url="http://[::1]:8000", client=("::1", 51000)) as local:
+        assert local.get("/api/tasks").status_code == 200
+    headers = {"Host": "localhost", "X-Forwarded-For": "127.0.0.1", "Origin": "http://localhost"}
+    for peer in (None, ("192.0.2.7", 51000)):
+        with TestClient(app, base_url="http://127.0.0.1:8000", client=peer) as other:
+            assert other.get("/api/tasks", headers=headers).status_code == 403

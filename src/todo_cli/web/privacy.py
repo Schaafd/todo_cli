@@ -8,7 +8,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 
-def _loopback(host: str | None) -> bool:
+def is_loopback(host: str | None) -> bool:
     if not host:
         return False
     if host.lower().rstrip(".") == "localhost":
@@ -19,10 +19,17 @@ def _loopback(host: str | None) -> bool:
         return False
 
 
+def on_device(connection: HTTPConnection) -> bool:
+    """Require loopback at both ends, independently of the Host and Origin headers."""
+    server = connection.scope.get("server")
+    peer = connection.client
+    return bool(server and is_loopback(server[0]) and peer and is_loopback(peer.host))
+
+
 def _local_request(request: HTTPConnection) -> bool:
     server = request.scope.get("server")
     try:
-        if server and _loopback(server[0]) and not _loopback(request.url.hostname):
+        if server and is_loopback(server[0]) and not is_loopback(request.url.hostname):
             return False
         scheme = "https" if request.url.scheme in {"https", "wss"} else "http"
         origin = f"{scheme}://{request.url.netloc}"

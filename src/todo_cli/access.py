@@ -10,6 +10,7 @@ import hashlib
 from itertools import pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING
+from unicodedata import normalize
 
 from .core.errors import ValidationError
 from .safe_files import require_directory
@@ -58,6 +59,12 @@ def in_icloud(root: Path) -> bool:
     return False
 
 
+def _profile_path(path: Path) -> Path:
+    # resolve() can preserve the caller's case and Unicode spelling on macOS.
+    # Use this only for classifying the location, never to open or write a file.
+    return Path(normalize("NFC", str(path)).casefold())
+
+
 def uses_private_profile(config: ConfigModel) -> bool:
     client.check_scope(Path(config.data_dir))
     path = Path(config.data_dir)
@@ -65,7 +72,9 @@ def uses_private_profile(config: ConfigModel) -> bool:
         return True
     local = Path.home() / "Library/Application Support/Task Zen/Local"
     try:
-        return path.expanduser().resolve().is_relative_to(local.resolve())
+        path = path.expanduser()
+        return (_profile_path(path.absolute()).is_relative_to(_profile_path(local))
+                or _profile_path(path.resolve()).is_relative_to(_profile_path(local.resolve())))
     except (OSError, RuntimeError):
         raise ValidationError("Can’t verify the workspace path. Choose a folder without file links.") from None
 

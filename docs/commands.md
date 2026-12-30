@@ -23,7 +23,7 @@ Use `todo-zen --local` in front of a task command to work offline. Leave out `--
 | `todo-zen open voice --link` | Print a navigation link to a draft. A link never starts recording. |
 | `todo-zen info` | Check which folder is connected. Both Terminal commands work without a plan. [Compare with the Apple app](https://schaafd.github.io/todo_cli/plus.html#free-terminal-commands). |
 
-The web interface stays on the local computer by default. The standalone `todo web start --allow-lan --host ADDRESS` option exposes an unauthenticated server and should only be used on a trusted network. Task Zen profiles require a local address.
+The web interface stays on the local computer by default. The standalone `todo web start --allow-lan --host ADDRESS` option exposes an unauthenticated server and should only be used on a trusted network. Task Zen and iCloud workspaces require a local connection. If the server reloads with a private profile, remote browsers lose access, including live updates.
 
 ## Capture
 

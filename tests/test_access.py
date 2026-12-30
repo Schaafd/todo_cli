@@ -70,6 +70,24 @@ def test_no_terminal_receipt_commands_or_installer_claims():
     assert "plus" not in main.commands
 
 
+def test_local_workspace_spelling_and_alias_do_not_enable_network_sharing(tmp_path, monkeypatch):
+    home = tmp_path / "Café"
+    monkeypatch.setenv("HOME", str(home))
+    local = home / "Library/Application Support/Task Zen/Local"
+    local.mkdir(parents=True)
+    alias = tmp_path / "alias"
+    alias.symlink_to(local, target_is_directory=True)
+    variants = [local, alias, home / "library/application support/task zen/LOCAL",
+                tmp_path / "Cafe\u0301/Library/Application Support/Task Zen/Local"]
+    config = ConfigModel(data_dir=str(local), backup_dir=str(tmp_path / "backups"))
+    for workspace in variants:
+        for path in (workspace, workspace / "nested"):
+            config.data_dir = str(path)
+            assert access.uses_private_profile(config), path
+    ordinary = ConfigModel(data_dir=str(local.parent / "Local notes"), backup_dir=str(tmp_path / "backups"))
+    assert not access.uses_private_profile(ordinary)
+
+
 def test_invalid_path_fails_closed_when_resolving_workspace(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(Path, "resolve", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("loop")))
