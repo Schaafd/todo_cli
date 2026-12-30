@@ -11,6 +11,8 @@ These changes are on the review branch. Check the installed build before followi
 | What could go wrong | Protection in this update | Check with sample data |
 | --- | --- | --- |
 | A notification switches projects under an unfinished draft | Wait until the editor or selection closes, then recheck the notification against the latest task | Start an edit in one project and open a reminder for another. Save the first edit and check both projects. |
+| An editor loses its Save button on a short screen | Keep confirmation controls visible on scroll | On a folded Duo, type in Tags and save while the keyboard is open. Reopen the task and check the tags. |
+| The Add button blends into an inactive Mac window | Retain the scene color under the glass | Compare Calm and board view with another window in front. The plus sign should remain visible. |
 | Back discards text in the subtask generator | Ask before discarding, including when opened from the parent editor | Enter two steps, cancel, choose Keep editing, then review, stage and save. |
 | Adding a date or project changes other parts of a title | Replace only the intended field and keep other recognized values and escaped text | Type a timed task, change its date and check the time, project and reminder. |
 | A folder changes between sync preview and writing | Recheck the selected folder and projects directory. Stop on incomplete downloads and unexpected file types. | Let a second device create or replace an empty projects folder after preview. Verify that a fresh preview is required. |

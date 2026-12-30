@@ -8,7 +8,7 @@ In Calm, choose **Portals** at the top left to switch lists or projects. The **m
 
 - **Add or speak.** Tap **+** to type. The microphone beside it lets you [speak a task or start a timer](widgets.md#speak-a-task-or-a-timer). Search, Focus and Terminal share the bottom bar.
 - **Change the list.** Tap **View** above the tasks to sort, filter, select several or [open a board](organize.md#move-cards-on-a-board). On a narrow screen, look for the sliders.
-- **Review the day.** Tap the task count or progress ring for [Activity](activity.md). When something is late, the overdue button opens the [planner](planning.md#reschedule-all-overdue-tasks). It includes missed times today across projects. On a small screen, look for the calendar with a clock.
+- **Review the day.** Tap the task count or progress ring for [Activity](activity.md). From any list, **… → Reschedule overdue** opens the [planner](planning.md#reschedule-all-overdue-tasks) for all projects, including missed times today. When something is late, Today and Overdue also show a shortcut beside View. Look for the overdue count, **Plan overdue** or a calendar with a clock.
 
 Still seeing the previous layout? Look for the microphone at the top, Portals at the bottom, and the board and sliders above your tasks.
 
