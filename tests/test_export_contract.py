@@ -129,6 +129,27 @@ def test_time_report_csv_keeps_labels_as_text(isolated_cli_config):
     assert row["Duration (hours)"] == "1.00"
 
 
+@pytest.mark.parametrize("fmt", ["json", "txt", "pdf"])
+def test_export_preserves_a_report_created_while_rendering(export, isolated_cli_config, monkeypatch, fmt):
+    import os
+
+    output = isolated_cli_config[0].parent / f"report.{fmt}"
+    sync = os.fsync
+
+    def another_writer(fd):
+        sync(fd)
+        if any(output.parent.glob(f".{output.name}.*.tmp")) and not output.exists():
+            output.write_bytes(b"the earlier report")
+
+    monkeypatch.setattr(os, "fsync", another_writer)
+    result, _ = export(fmt)
+    assert result.exit_code != 0
+    assert output.read_bytes() == b"the earlier report"
+    assert not list(output.parent.glob(f".{output.name}.*.tmp"))
+    assert export(fmt, "--force")[0].exit_code == 0
+    assert output.read_bytes() != b"the earlier report"
+
+
 def test_pdf_wraps_the_entire_title(tmp_path):
     import shutil
     import subprocess

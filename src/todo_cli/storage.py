@@ -1,5 +1,6 @@
 """Storage layer for Todo CLI using markdown files with YAML frontmatter."""
 
+import errno
 import json
 import os
 import re
@@ -345,13 +346,44 @@ class ProjectMarkdownFormat:
         return project, todos
 
 
-def write_text_atomic(path: Path, content: str) -> None:
+def write_text_atomic(path: Path, content: str, *, replace: bool = True) -> None:
     """Store UTF-8 without platform newline conversion, including iCalendar CRLF."""
-    write_bytes_atomic(path, content.encode("utf-8"))
+    write_bytes_atomic(path, content.encode("utf-8"), replace=replace)
 
 
-def write_bytes_atomic(path: Path, content: bytes) -> None:
-    """Write via a same-directory temp file and atomic replace."""
+def _publish_new(tmp: Path, path: Path) -> None:
+    """Publish a complete report or backup without replacing a concurrent writer."""
+    if os.name == "nt":
+        tmp.rename(path)  # Windows rename refuses an existing destination.
+        return
+    try:
+        os.link(tmp, path)
+    except OSError as error:
+        if error.errno not in {errno.EPERM, errno.ENOSYS, errno.ENOTSUP, errno.EOPNOTSUPP}:
+            raise
+        # Some removable volumes cannot link files. Reserve the name with
+        # exclusive creation before moving the finished file into place.
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            reservation = os.fstat(fd)
+            current = path.lstat()
+            if not os.path.samestat(reservation, current) or current.st_size or current.st_nlink != 1:
+                raise FileExistsError(f"The destination changed. Choose another name for {path.name}.")
+            try:
+                tmp.replace(path)
+            except OSError:
+                current = path.lstat()
+                if not current.st_size and os.path.samestat(reservation, current):
+                    path.unlink()
+                raise
+        finally:
+            os.close(fd)
+    else:
+        tmp.unlink()
+
+
+def write_bytes_atomic(path: Path, content: bytes, *, replace: bool = True) -> None:
+    """Stage beside the destination. Only overwrite when explicitly allowed."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = None
 
@@ -368,7 +400,10 @@ def write_bytes_atomic(path: Path, content: bytes) -> None:
             tmp_file.flush()
             os.fsync(tmp_file.fileno())
 
-        tmp_path.replace(path)
+        if replace:
+            tmp_path.replace(path)
+        else:
+            _publish_new(tmp_path, path)
     except Exception:
         if tmp_path is not None:
             try:
@@ -612,7 +647,7 @@ class Storage:
             backup_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             if automatic:
                 self.backup_directory()
-            write_bytes_atomic(backup_path, data)
+            write_bytes_atomic(backup_path, data, replace=not automatic)
             if automatic:
                 # A successful copy can authorize deletion of its source.
                 self.backup_directory()

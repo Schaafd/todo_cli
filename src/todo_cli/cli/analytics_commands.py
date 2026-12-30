@@ -150,7 +150,7 @@ def analytics_overview(timeframe: str, format: str, export: Optional[str], force
             output = _format_analytics_report(report)
 
         if export:
-            write_text_atomic(_report_path(export, force), output)
+            write_text_atomic(_report_path(export, force), output, replace=force)
             click.echo(f"Analytics exported to {export}")
         else:
             click.echo(output, nl=format != "csv")
@@ -427,9 +427,9 @@ def export_analytics(type: str, format: str, output: Optional[str], timeframe: s
 
         target = _report_path(output, force)
         if format == "json":
-            write_text_atomic(target, json.dumps(export_data, indent=2, default=str))
+            write_text_atomic(target, json.dumps(export_data, indent=2, default=str), replace=force)
         else:
-            _export_to_csv(export_data, target)
+            _export_to_csv(export_data, target, replace=force)
 
         click.echo(f"Analytics exported to: {output}")
 
@@ -450,7 +450,7 @@ def _report_path(path, force):
     return target
 
 
-def _export_to_csv(data: Dict[str, Any], output_path: str):
+def _export_to_csv(data: Dict[str, Any], output_path: str, *, replace: bool = True):
     """Write one row per scalar with its section and nested metric path."""
     buffer = io.StringIO(newline="")
     writer = csv.writer(buffer, quoting=csv.QUOTE_NONNUMERIC)
@@ -468,7 +468,7 @@ def _export_to_csv(data: Dict[str, Any], output_path: str):
 
     for section, value in data.items():
         emit(section.upper(), [], value)
-    write_text_atomic(Path(output_path), buffer.getvalue())
+    write_text_atomic(Path(output_path), buffer.getvalue(), replace=replace)
 
 
 # Plugin management commands

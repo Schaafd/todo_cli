@@ -71,7 +71,10 @@ def save_snapshot(storage: Storage, kind: str, name: str | None = None) -> Path:
     path = storage.backup_directory() / filename
     if path.is_symlink() or path.exists():
         raise StorageError(f"Backup already exists: {path.name}")
-    write_bytes_atomic(path, encoded)
+    try:
+        write_bytes_atomic(path, encoded, replace=False)
+    except FileExistsError as error:
+        raise StorageError(f"Backup already exists: {path.name}") from error
     storage.backup_directory()
     return path
 

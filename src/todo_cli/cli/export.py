@@ -117,12 +117,13 @@ def export(
         if access.uses_private_profile(config):
             selected = [portable(t) for t in selected]
         if format_type == "txt" or (format_type in {"md", "markdown"} and access.uses_private_profile(config) and include_metadata):
-            write_text_atomic(destination, checklist(selected, plain=format_type == "txt"))
+            write_text_atomic(destination, checklist(selected, plain=format_type == "txt"), replace=force)
         else:
             export_manager.export_todos(
                 selected,
                 export_format,
                 output_path=str(destination),
+                replace=force,
                 include_completed=include_completed,
                 include_metadata=include_metadata,
                 project_name=title,

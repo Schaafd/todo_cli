@@ -13,9 +13,11 @@ These changes are on the review branch. Check the installed build before followi
 | A notification switches projects under an unfinished draft | Wait until the editor or selection closes, then recheck the notification against the latest task | Start an edit in one project and open a reminder for another. Save the first edit and check both projects. |
 | Back discards text in the subtask generator | Ask before discarding, including when opened from the parent editor | Enter two steps, cancel, choose Keep editing, then review, stage and save. |
 | Adding a date or project changes other parts of a title | Replace only the intended field and keep other recognized values and escaped text | Type a timed task, change its date and check the time, project and reminder. |
-| A folder changes between sync preview and writing | Recheck the selected folder and projects directory. Stop on incomplete downloads and unexpected file types. | Use a separate test folder. Change it after preview and verify that a new preview is required. |
+| A folder changes between sync preview and writing | Recheck the selected folder and projects directory. Stop on incomplete downloads and unexpected file types. | Let a second device create or replace an empty projects folder after preview. Verify that a fresh preview is required. |
 | A file used by the workspace, an attachment or a widget is replaced by a link or folder | Read bounded ordinary files and keep cleanup from descending into folders | Run the storage, media and widget checks against a disposable profile. |
 | A backup target changes during confirmation, or a safety copy cannot be restored | Recheck the destination and selected files. Stop before replacing projects if the safety copy exceeds the read limit or contains duplicate task IDs. | Run the [backup checks](../../tests/test_backup_cli.py) and [storage checks](../../tests/test_storage_hardening.py). |
+| Two Terminal exports or backups choose the same name | Preserve the first file. Deleting a project requires a new safety copy. | Run the [export checks](../../tests/test_export_contract.py) and [storage checks](../../tests/test_storage_hardening.py) in an isolated profile. |
+| A spreadsheet treats a project name or note as a formula | Use the same text protection in analytics CSV as in task exports | Export a sample time report with a tag named @studio and check the label. |
 
 ## Earlier 1.5 checks
 

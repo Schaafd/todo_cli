@@ -1,5 +1,7 @@
 """Storage hardening tests."""
 
+import os
+
 import pytest
 
 from todo_cli.config import ConfigModel
@@ -292,3 +294,64 @@ def test_compact_copy_is_used_if_readable_and_full_format_exceeds_limit(tmp_path
         path = backups.save_snapshot(storage, "manual")
     assert path.stat().st_size == size
     assert backups.read_backup(path)["inbox"][1][0].text == "Original 🌊"
+
+
+def test_same_backup_name_cannot_replace_a_recovery_copy_on_delete(tmp_path, monkeypatch):
+    from datetime import datetime, timezone
+
+    storage = Storage(ConfigModel(data_dir=str(tmp_path / "data")))
+    frozen = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    monkeypatch.setattr("todo_cli.storage.now_utc", lambda: frozen)
+    storage.save_project(Project("inbox"), [Todo(1, "First version")])
+    storage.backup_project("inbox")
+    copy, = storage.backup_directory().glob("*/inbox.md")
+    original = copy.read_bytes()
+    storage.save_project(Project("inbox"), [Todo(1, "Second version")])
+    with pytest.raises(StorageError):
+        storage.delete_project("inbox")
+    assert copy.read_bytes() == original
+    assert storage.load_project("inbox")[1][0].text == "Second version"
+
+
+def test_exclusive_export_on_a_volume_without_hard_links(tmp_path, monkeypatch):
+    import errno
+    from todo_cli.storage import write_bytes_atomic
+
+    def unsupported(*args, **kwargs):
+        raise OSError(errno.ENOTSUP, "Links unavailable")
+
+    monkeypatch.setattr(os, "link", unsupported)
+    output = tmp_path / "report.csv"
+    write_bytes_atomic(output, b"first", replace=False)
+    with pytest.raises(FileExistsError):
+        write_bytes_atomic(output, b"second", replace=False)
+    assert output.read_bytes() == b"first"
+    assert list(tmp_path.iterdir()) == [output]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows rename already prevents replacement")
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_exclusive_write_cleans_only_its_own_empty_reservation(tmp_path, monkeypatch, interrupted):
+    import errno
+    from pathlib import Path
+    from todo_cli.storage import write_bytes_atomic
+
+    def unsupported(*args, **kwargs):
+        raise OSError(errno.ENOTSUP, "Links unavailable")
+
+    def cannot_publish(self, target):
+        if interrupted:
+            target.unlink()
+            target.write_bytes(b"another editor")
+        raise OSError("Cannot publish")
+
+    monkeypatch.setattr(os, "link", unsupported)
+    monkeypatch.setattr(Path, "replace", cannot_publish)
+    output = tmp_path / "report.csv"
+    with pytest.raises(OSError, match="Cannot publish"):
+        write_bytes_atomic(output, b"report", replace=False)
+    if interrupted:
+        assert output.read_bytes() == b"another editor"
+    else:
+        assert not output.exists()
+    assert not list(tmp_path.glob("*.tmp"))

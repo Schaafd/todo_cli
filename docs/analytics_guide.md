@@ -37,6 +37,10 @@ todo analytics export projects --format csv -o projects.csv
 
 `overview` sends the report to the terminal unless you provide `--export`. Its CSV contains `metric,value`. `export` writes a file for `analytics`, `time`, `projects` or `all`. Its CSV contains `section,metric,value` with nested fields separated by dots. Use fresh filenames or `--force` to replace an existing report. For actual task records, use `todo export json`.
 
+If another export creates the same file while this one runs, the first file stays in place. Pick a new filename to keep both. Use `--force` only when you intend to replace the report.
+
+CSV reports put a tab in front of labels or notes that a spreadsheet could read as formulas, such as `@studio`. Numbers stay numeric. Choose JSON for a program that needs the exact original text.
+
 ## Build a dashboard
 
 ```sh

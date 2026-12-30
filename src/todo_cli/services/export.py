@@ -752,7 +752,10 @@ class ExportManager:
             ExportFormat.PDF: PDFExporter(),
         }
 
-    def export_todos(self, todos: List[Todo], format: ExportFormat, output_path: Optional[str] = None, **kwargs) -> str:
+    def export_todos(
+        self, todos: List[Todo], format: ExportFormat, output_path: Optional[str] = None,
+        *, replace: bool = True, **kwargs,
+    ) -> str:
         """Export todos in specified format"""
         if format not in self.exporters:
             raise ValueError(f"Export format {format.value} not supported")
@@ -767,9 +770,9 @@ class ExportManager:
 
         if output_path:
             if format == ExportFormat.PDF:
-                self._write_pdf_to_file(content, output_path)
+                self._write_pdf_to_file(content, output_path, replace=replace)
             else:
-                self._write_to_file(content, output_path)
+                self._write_to_file(content, output_path, replace=replace)
 
         return content
 
@@ -806,17 +809,17 @@ class ExportManager:
             return "txt"
         return self.exporters[format].get_file_extension()
 
-    def _write_to_file(self, content: str, file_path: str):
+    def _write_to_file(self, content: str, file_path: str, *, replace: bool = True):
         from ..storage import write_text_atomic
 
-        write_text_atomic(Path(file_path), content)
+        write_text_atomic(Path(file_path), content, replace=replace)
 
-    def _write_pdf_to_file(self, base64_content: str, file_path: str):
+    def _write_pdf_to_file(self, base64_content: str, file_path: str, *, replace: bool = True):
         import base64
 
         from ..storage import write_bytes_atomic
 
-        write_bytes_atomic(Path(file_path), base64.b64decode(base64_content, validate=True))
+        write_bytes_atomic(Path(file_path), base64.b64decode(base64_content, validate=True), replace=replace)
 
 
 def create_backup_export(todos: List[Todo], projects: List[Dict[str, Any]], backup_dir: str) -> Dict[str, str]:
